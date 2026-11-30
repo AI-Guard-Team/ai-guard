@@ -1,7 +1,7 @@
-"""Dört iç uç. Yüz uçlarının kararları app/face_service.py'de, kamera analizi app/frame_service.py'de (D4);
-ses analizi D5'te bağlanacak.
+"""Dört iç uç. Yüz uçlarının kararları app/face_service.py'de, kamera analizi app/frame_service.py'de (D4),
+ses analizi app/audio_service.py'de (D5).
 
-Günlüğe yalnızca uç, sonuç kodu ve süre yazılır; görüntü, vektör ve skor yazılmaz (MIMARI-KARARLAR K-27, KVKK).
+Günlüğe yalnızca uç, sonuç kodu ve süre yazılır; görüntü, ses, vektör ve skor yazılmaz (MIMARI-KARARLAR K-27, KVKK).
 """
 import logging
 import time
@@ -10,7 +10,7 @@ from contextlib import contextmanager
 import numpy as np
 from fastapi import APIRouter, Request
 
-from app import face_service, frame_service
+from app import audio_service, face_service, frame_service
 from app.config import get_settings
 from app.errors import ServiceError
 from app.models import Models
@@ -116,5 +116,18 @@ async def analyze_frame(req: AnalyzeFrameRequest, request: Request):
 
 
 @router.post("/analyze/audio", response_model=AnalyzeAudioResponse)
-async def analyze_audio(req: AnalyzeAudioRequest):
-    raise _not_ready()  # D5
+async def analyze_audio(req: AnalyzeAudioRequest, request: Request):
+    models = _models(request)
+    with _audit("/internal/analyze/audio") as outcome:
+        th = audio_service.AudioThresholds.from_config(get_settings().thresholds)
+        r = audio_service.analyze(models, req.chunk, req.format, th)
+        outcome["code"] = "OK"
+    return AnalyzeAudioResponse(
+        sessionId=req.sessionId,
+        ts=req.ts,
+        speech=r.speech,
+        prob=r.prob,
+        speechSec=r.speech_sec,
+        durationSec=r.duration_sec,
+        processingMs=r.processing_ms,
+    )

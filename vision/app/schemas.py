@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.audio import MAX_AUDIO_B64
 from app.images import MAX_FRAME_B64, MAX_PHOTO_B64
 
 VECTOR_DIM = 512  # ArcFace çıktı boyutu
@@ -116,7 +117,8 @@ class AnalyzeFrameResponse(BaseModel):
 # ---------- /internal/analyze/audio ----------
 class AnalyzeAudioRequest(BaseModel):
     sessionId: str = Field(min_length=1)
-    chunk: str = Field(min_length=1)
+    # Üst sınır api'deki 256 KiB'ın base64 karşılığı; aşan istek VALIDATION_ERROR (contracts.md 6. bölüm).
+    chunk: str = Field(min_length=1, max_length=MAX_AUDIO_B64, description="Base64 WAV ya da WebM/Opus")
     format: Literal["wav", "webm"]
     ts: str
 
