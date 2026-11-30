@@ -1463,6 +1463,7 @@ Ekibin 30 Kasım'da sitede kamerayla yaptığı denemede çıkan maddeler ("AI G
 - Çıkış eskisi gibi `FULLSCREEN_EXIT` olarak kaydediliyor (K-30).
 - Tam ekranı desteklemeyen tarayıcıda bu ekran çıkmıyor.
 - Eski küçük "Tam ekrana geç" ikonu kaldırıldı.
+- **Ekran kilidi (1 Aralık):** Sınav sürerken ve tam ekrandayken Esc tuşu kilitleniyor (Keyboard Lock API, Chrome ve Edge). Tam ekrandan çıkmak için Esc basılı tutulmalı, tek basış yetmiyor. Sınav bitince (teslim, süre bitti, oturum kapandı) kilit kalkıyor ve tam ekrandan kendiliğinden çıkılıyor; önceden sınav bittikten sonra da tam ekranda kalınıyordu. Tarayıcı Alt+Tab ve Windows tuşu gibi işletim sistemi kısayollarını engelleyemiyor; bunlar `TAB_BLUR` olarak kaydediliyor. Kod: `useExamLock` (`useBrowserState.ts`).
 
 **Doğrulamada yeşil gösterge.** Kimlik doğrulama geçince kamera çerçevesi ve oval yeşile dönüyor ve "Kimliğiniz doğrulandı" yazısı çıkıyor. 1,2 sn sonra sınav ekranına geçiliyor. Renk tek başına anlam taşımıyor; yazı da var.
 

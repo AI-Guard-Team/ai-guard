@@ -14,7 +14,7 @@ import { ExamTimeLine, ExamTimer } from './ExamTimer'
 import { QuestionCard } from './QuestionCard'
 import { QuestionNavigator } from './QuestionNavigator'
 import { SubmitDialog } from './SubmitDialog'
-import { useCameraPermission, useFullscreen } from './useBrowserState'
+import { useCameraPermission, useExamLock, useFullscreen } from './useBrowserState'
 import { useExamMonitoring } from './useExamMonitoring'
 import { ANSWERABLE, FINISHED, RUNNING, useExamSession } from './useExamSession'
 import { defineMessages, useMessages } from '../../i18n/messages'
@@ -61,6 +61,8 @@ export function ExamPage() {
   const index = questions.length === 0 ? 0 : Math.min(questionIndex, questions.length - 1)
   const question = questions[index]
   const answered = questions.filter((item) => selections.get(item.id) != null).length
+  // Sınav sürerken ekran kilitli (Esc tek basışta tam ekrandan çıkarmaz); bitince kilit kalkar ve tam ekrandan çıkılır.
+  useExamLock(state !== undefined && RUNNING.has(state) && !timeUp, fullscreen.fullscreen)
 
   const toggleMark = (id: string) =>
     setMarked((current) => {
