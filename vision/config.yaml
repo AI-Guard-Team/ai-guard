@@ -44,4 +44,12 @@ frame:
   phone_confidence: 0.5
 
 audio:
-  vad_threshold: null      # D5: Silero VAD olasılık eşiği
+  # D5: Silero VAD olasılık eşiği; speech = prob >= vad_threshold. (Kart bu ayara speech_threshold diyor; sözleşmedeki
+  # ad korundu.) 0,5: Silero'nun get_speech_timestamps varsayılanı (threshold=0.5). prob, tek pencerenin değil en az
+  # min_speech_sec boyunca kesintisiz korunan olasılığın değeridir (app/audio_service.py, K-51).
+  # Deney 2'de gerçek sınav ortamı kayıtlarıyla yeniden bakılacak.
+  vad_threshold: 0.5
+  # D5: konuşma sayılması için eşiğin art arda en az bu kadar saniye geçilmesi gerekir (32 ms'lik pencereler,
+  # 0,25 sn → 8 pencere). Tek bir gürültü penceresi (tıkırtı, darbe) speech üretmesin. 0,25: Silero'nun
+  # min_speech_duration_ms=250 varsayılanı.
+  min_speech_sec: 0.25

@@ -746,7 +746,7 @@ GAB 3.3.5'teki model listesi aynen korunuyor: OpenCV, MediaPipe, YOLO nano, Sile
 | YOLO11n (COCO) | `yolo11n.onnx` | Ultralytics `yolo11n.pt` (v8.4.0), 640, opset 17 | onnxruntime | AGPL-3.0 (ağırlıklar dahil) |
 | Silero VAD | `silero_vad.onnx` (v6.2.3) | snakers4/silero-vad | onnxruntime | MIT |
 
-Çalışma zamanı paketleri: `numpy`, `onnxruntime`, `mediapipe`, `opencv-contrib-python` (tek opencv paketi; mediapipe bu adı istiyor). `torch`, `torchvision`, `ultralytics`, `uniface` ve `silero-vad` servise girmiyor.
+Çalışma zamanı paketleri: `numpy`, `onnxruntime`, `mediapipe`, `opencv-contrib-python` (tek opencv paketi; mediapipe bu adı istiyor) ve ses çözme için `av` (PyAV, D5, K-51). `torch`, `torchvision`, `ultralytics`, `uniface` ve `silero-vad` servise girmiyor.
 
 **D1 kartından sapmalar**
 
@@ -1509,6 +1509,30 @@ Galeri ve açıklama metni ("video kaydı yapılmaz") bu yüzden eklendi.
 
 ---
 
+## K-51 · Sınav sırası ses analizi: ses çözme ve konuşma kararı (D5)
+
+Görüntü servisinin `/internal/analyze/audio` ucu (`docs/contracts.md` 6. bölüm, v0.6). Kod: `vision/app/audio.py` (çözme), `vision/app/audio_service.py` (karar). Olay kuralı (`SPEECH`) ve ses gelmeyen oturum (S-24) api'nin D5 parçasında.
+
+| Karar | Gerekçe |
+|---|---|
+| Silero VAD, onnxruntime ile (`silero_vad.onnx` v6.2.3); torch ve torchaudio yok | K-28'deki model ve paket seçimi; imaj küçük kalıyor |
+| WebM/Opus ve WAV tek yoldan, PyAV (`av==18.1.1`) ile bellekte çözülüyor; 16 kHz'e `AudioResampler` ile iniyor | FFmpeg wheel'in içinde, apt paketi gerekmiyor. Python 3.11'deki `wave` float ve WAVE_FORMAT_EXTENSIBLE WAV'ı açamıyor; `soundfile` ikinci bir native bağımlılık olurdu. PyAV BSD-3, gömülü FFmpeg LGPL-3.0+ (`--enable-gpl` yok) |
+| Demuxer biçime göre zorla seçiliyor (`matroska` / `wav`), veri `BytesIO`'dan okunuyor; ilk baytlar `format` ile uyuşmalı; codec beyaz listesi (Opus / PCM) | FFmpeg biçimi kendisi tahmin etmiyor (ör. çalma listesi biçimleri dosya ya da ağ okuması yapabilir); geçici dosya yok |
+| Çözme akış hâlinde, süre 10 sn'yi geçince kesiliyor (`INVALID_AUDIO`); `chunk` en fazla 256 KiB (`VALIDATION_ERROR`) | api'deki 256 KiB sınırı (K-30); 256 KiB'lık düşük bit hızlı Opus dakikalarca ses taşıyabilir |
+| Stereo kanallar eşit ağırlıkla ortalanıyor | FFmpeg'in mono'ya indirmesi kanalları −3 dB ile topluyor; aynı sesli iki kanal 1,41 kat yükseliyordu |
+| `prob` = art arda `k` penceredeki en düşük olasılıkların en büyüğü (`k = ⌈min_speech_sec / 32 ms⌉`); `speech = prob ≥ vad_threshold` | Tek bir gürültü penceresi yanlış alarm üretmesin; aynı zamanda sözleşmedeki `speech = prob ≥ vad_threshold` cümlesi birebir geçerli kalıyor. Pencerelerin en yükseği alınsaydı "prob 0,9 ama speech false" çelişkisi çıkardı |
+| `vad_threshold: 0.5`, `min_speech_sec: 0.25` | Silero'nun `get_speech_timestamps` varsayılanları (`threshold=0.5`, `min_speech_duration_ms=250`). Histerezis (`threshold − 0,15`) kullanılmıyor; sözleşmedeki eşitliği bozardı. Kart bu ayara `speech_threshold` diyor; sözleşmedeki ve config'deki ad korundu |
+| Silero durumu her istekte sıfırlanıyor | Vision durumsuz (S-20); parçalar farklı işçilere gidebiliyor |
+
+**Kabul ölçümü.** Konuşma örneği Silero VAD deposunun kendi test kaydı (`tests/data/test.wav`, MIT, 60 sn, 16 kHz mono); repoya girmiyor, `scripts/download_models.py --test-audio` sha256 ile indiriyor (CLAUDE.md). Kayıt 1 sn'lik parçalara bölünüp uca WAV ve tarayıcıdaki gibi WebM/Opus (32 kbps) olarak gönderildi. Etiketler kaydın tamamı Silero'dan durum taşınarak tek akış hâlinde geçirilerek belirlendi.
+- Konuşma parçaları: WAV 53/53, WebM 53/53. Kayıttaki oda sesi (4 sn, −48…−57 dB): 0/4 yanlış alarm. WAV ve WebM 60 parçanın hepsinde aynı kararı verdi.
+- Kodda üretilen sessizlik ve gürültüler (dijital sessizlik; beyaz, pembe, kahverengi gürültü −60…−30 dBFS; 50 Hz uğultu; tıklama; klavye) ve 200 rastgele tohumlu parça: yanlış alarm yok, en yüksek `prob` 0,012.
+- İşlem süresi: ortalama ~11 ms, p95 ≤ 13 ms (i5-12450H, pilde, `VISION_ORT_THREADS=1`).
+
+**Sınırlılıklar.** Sentetik gürültülerin hiçbiri tek bir pencerede bile 0,5'e ulaşmadı; 250 ms kuralını kayıttaki 3–4 pencerelik kısa parçalar sınadı (ikisi de elendi). Bu kuralın bedeli: 250 ms'den kısa konuşma tek başına `speech` üretmiyor; sürekli konuşma komşu parçalarda yakalanıyor. Konuşma örneği tek bir konuşmacının temiz İngilizce kaydı; yakın ve uzak mikrofon, Türkçe, fısıltı ve gerçek sınav ortamındaki ses (TV, sokak, başka biri) **Deney 2'de** ölçülmeli; eşik değişirse yalnızca `config.yaml` değişir. Tarayıcı kaydı her parçada yeniden başlattığı için parçalar arasında birkaç ms kayboluyor ve her parça Opus kodlayıcı gecikmesiyle başlıyor; ölçümde etkisi görülmedi.
+
+---
+
 ## Kartlarda geçmeyen GAB kuralları
 
 Trello kartları güncel GAB'a göre yazıldı, ama aşağıdaki kurallar kart metinlerinde geçmiyor. İlgili kartı uygularken bunlar da kapsama dahil.
@@ -1568,7 +1592,7 @@ Trello kartları güncel GAB'a göre yazıldı, ama aşağıdaki kurallar kart m
 | S-19 | Yüz doğrulamada `passed` kararını kim veriyor: vision mı, API mi? `Verification.Passed` yorumu "sonuç sunucuda eşiklere göre belirleniyor" diyor | Ayşe (A3), Dilan (D2) | **Çözüldü (A3):** kararı vision veriyor (`config.yaml`), API skorları, sonucu ve `reason`'ı kaydediyor; API'de eşik yok (K-27) |
 | S-20 | Kamera olay kuralları ("art arda 3 ölçümde yüz yok", "art arda 5 ölçümde bakış sapması") nerede çalışacak? | Ayşe, Dilan (D4) | **Çözüldü (D4):** kurallar API'de (CameraEpisodeTracker), bölüm bitince süresiyle tek kayıt (K-45) |
 | S-21 | `POST /internal/analyze/frame` isteğinde `referenceVector` D4 kartında yok, ama vision vektör saklamadığı için 60 sn'lik kimlik kontrolünde gerekli | Ayşe, Dilan (D4) | Yalnızca `tasks` içinde `identity` varken gönderilsin; vision bu durumda alanı zorunlu tutuyor |
-| S-22 | Ses parçasının uzunluğu ve biçimi belirlenmedi | Yağmur (S4), Dilan (D5) | **Çözüldü (S4):** ~1 sn WebM/Opus, her parça kendi başına tam dosya; API WebM ve WAV kabul ediyor, en fazla 256 KiB (K-30). Vision 16 kHz mono'ya kendisi dönüştürüyor |
+| S-22 | Ses parçasının uzunluğu ve biçimi belirlenmedi | Yağmur (S4), Dilan (D5) | **Çözüldü (S4):** ~1 sn WebM/Opus, her parça kendi başına tam dosya; API WebM ve WAV kabul ediyor, en fazla 256 KiB (K-30). Vision 16 kHz mono'ya kendisi dönüştürüyor. D5'te doğrulandı: vision her parçayı ayrı çözüyor, WebM'de Opus ve WAV'da PCM kabul ediyor, en fazla 10 sn (K-51) |
 | S-23 | Biyometrik rıza geri alınınca `AgentPairing` ve `IdentityVerification` adımındaki oturumlar iptal edilemiyor: durum makinesinde bu adımlardan `Cancelled` geçişi yok (GAB 3.4.4) | Ayşe (A3), Esma (E4) | Şimdilik oturum olduğu adımda kalıyor, vektör silindiği için doğrulamayı geçemiyor ve son başlangıç zamanını kaçıran takılı oturumlarla (K-24'teki S-16) aynı şekilde ele alınıyor. Tabloya bu iki geçişin eklenmesi önerilir |
 | S-24 | Tarayıcı ses parçasını WebM/Opus olarak kaydedemiyorsa (`MediaRecorder` yok ya da `audio/webm` desteklenmiyor) ses gönderilmiyor; kareler gidiyor | Yağmur (S4), Dilan (D5) | D5'te kare gelirken ses gelmeyen oturum için `MONITORING_GAP` üretilmesi; gerekirse tarayıcıda WAV'a dönüştürme. Desteklenen tarayıcılar `docs/tarayici-deneme-notlari.md`'deki S4 denemesiyle belirlenecek |
 | S-25 | GAB 3.3.8: "Silinen veriler en geç 7 gün içinde yedeklerden de çıkar" | Yağmur (E1b), Ayşe | **Çözüldü (A5, K-50):** proje yedek almıyor; elle alınan yedek en fazla 7 gün, şifreli diskte (README "Veritabanı yedekleri") |

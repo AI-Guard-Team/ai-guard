@@ -1,6 +1,7 @@
 # Görüntü/Ses Servisi (vision) – JSON Sözleşmesi
 
-> **Durum:** TASLAK v0.5 · 26 Kasım 2026 · Hazırlayan: Dilan Özmen
+> **Durum:** TASLAK v0.6 · 1 Aralık 2026 · Hazırlayan: Dilan Özmen
+> v0.6 (D5): `analyze/audio` uygulandı: `prob`, `speechSec`, `durationSec` tanımları, 250 ms kuralı, boyut ve süre sınırı, `INVALID_AUDIO`, süre (MIMARI-KARARLAR K-51)
 > v0.5 (D4, api): olay bölümleri (süreyle, bitişte tek kayıt), `startedAt`/`durationSec` tanımı, bakış serisinde tekil yüz kaybı kuralı, `MONITORING_GAP`'in tek bölüm olması (MIMARI-KARARLAR K-45)
 > v0.4 (D4): `analyze/frame` uygulandı: görev başına alanlar, `null` kuralları, telefon eşiği, kimlik eşiği, kanıt karesi, yaw/pitch işareti, süre
 > v0.3 (D2): boyut sınırları, `qualityScore` tanımı, `verify` karar kuralları, `referenceVector` doğrulaması
@@ -19,8 +20,8 @@ Bu belge, ana arka uç (`api`, .NET) ile görüntü/ses servisi (`vision`, FastA
 | Kimlik doğrulama | `/internal/*` isteklerinde `X-Service-Key: <VISION_SERVICE_KEY>` başlığı (CLAUDE.md, `.env.example`). Eksik veya yanlışsa `401`. Anahtar tanımlı değilse servis açılmaz. |
 | Gövde | `Content-Type: application/json`, UTF-8. |
 | Görüntü | **Base64 kodlu** görüntü (`data:` öneki olmadan). Kamera kareleri JPEG; kayıt fotoğrafı JPEG, PNG veya WebP olabilir (S2). Biçim dosyanın ilk baytlarından anlaşılır; her iki uçta da üç biçim kabul edilir. EXIF yönü uygulanır (yan kaydedilmiş telefon fotoğrafı dik okunur). |
-| Boyut sınırları | api'deki sınırlarla aynı (`ImageFile`): fotoğraf 5 MiB, kare 1 MiB. Base64 karşılıkları şemada üst sınırdır: `image` en fazla 6 990 508, her `frames` öğesi en fazla 1 398 104 karakter; aşan istek `VALIDATION_ERROR`. Çözülmüş görüntünün uzun kenarı en fazla **6000 piksel**; kenar başlıktan, çözmeden önce okunur, aşan görüntü `INVALID_IMAGE`. |
-| Ses | **Base64 kodlu** WAV veya WebM/Opus parçası. Servis 16 kHz mono'ya kendisi dönüştürür. |
+| Boyut sınırları | api'deki sınırlarla aynı (`ImageFile`): fotoğraf 5 MiB, kare 1 MiB. Base64 karşılıkları şemada üst sınırdır: `image` en fazla 6 990 508, her `frames` öğesi en fazla 1 398 104 karakter; aşan istek `VALIDATION_ERROR`. Çözülmüş görüntünün uzun kenarı en fazla **6000 piksel**; kenar başlıktan, çözmeden önce okunur, aşan görüntü `INVALID_IMAGE`. Ses parçası 256 KiB (api'deki `SessionMediaService.MaxAudioBytes`); `chunk` en fazla 349 528 karakter, aşan istek `VALIDATION_ERROR`. Çözülmüş ses en fazla 10 sn; aşan ses `INVALID_AUDIO`. |
+| Ses | **Base64 kodlu** WAV (PCM) veya WebM/Opus parçası; biçim istekteki `format` alanıyla bildirilir ve ilk baytlar buna uymalıdır (WebM: EBML `1A 45 DF A3`, WAV: `RIFF….WAVE`). Servis 16 kHz mono'ya kendisi dönüştürür; stereo kanallar eşit ağırlıkla ortalanır. |
 | Zaman | `ts`: ISO 8601, UTC, milisaniyeli (ör. `2026-11-24T10:15:30.250Z`). Servis değeri aynen geri döner. |
 | Yüz vektörü | 512 adet `float`, L2 ile normalize (birim uzunlukta). Servis vektörü **saklamaz**; şifreleme ve saklama arka ucun işidir (A3). |
 | Saklama | Servis gelen görüntü ve sesi diske yazmaz, işlendikten sonra bellekten atar. |
@@ -38,7 +39,7 @@ Tanımsız yol veya yanlış HTTP yöntemi FastAPI'nin varsayılan yanıtını d
 |---|---|---|
 | 401 | `UNAUTHORIZED` | `X-Service-Key` eksik veya yanlış |
 | 422 | `VALIDATION_ERROR` | Gövde sözleşmeye uymuyor (eksik alan, yanlış tür) |
-| 422 | `INVALID_IMAGE` / `INVALID_AUDIO` | Base64 veya dosya çözülemedi; görüntü JPEG/PNG/WebP değil ya da kenarı 6000 pikseli aşıyor |
+| 422 | `INVALID_IMAGE` / `INVALID_AUDIO` | Base64 veya dosya çözülemedi; görüntü JPEG/PNG/WebP değil ya da kenarı 6000 pikseli aşıyor; ses: base64 çözülemedi, ilk baytlar `format` ile uyuşmuyor, WebM'de Opus / WAV'da PCM değil, örnek yok ya da 10 sn'yi aşıyor |
 | 422 | `NO_FACE` / `MULTIPLE_FACES` / `FACE_TOO_SMALL` / `IMAGE_TOO_BLURRY` | Yalnızca `enroll` ucunda (Bölüm 3) |
 | 500 | `INTERNAL_ERROR` | Beklenmeyen hata |
 | 503 | `MODELS_NOT_READY` | Modeller henüz yüklenmedi |
@@ -244,8 +245,27 @@ Arka uç olayı `EventService.RecordSystemEventAsync` ile `SystemEvent(Type, Sta
   "processingMs": 35
 }
 ```
-- `speech` = `prob ≥ vad_threshold` (`config.yaml`). Konuşmacı tanıma yapılmaz, ses saklanmaz.
-- Arka uç `speech = true` olan parçalardan `SPEECH` olayı üretir; kaynak `EventCatalog`'dan gelir (K-16).
+- `chunk`: base64, en fazla 256 KiB (349 528 karakter; aşan istek `VALIDATION_ERROR`). S4'teki tarayıcı ~1 sn'lik, kendi başına tam WebM/Opus dosyaları gönderiyor (48 kHz, 32 kbps; kayıt her parçada yeniden başlıyor, S-22).
+- `format`: `webm` ya da `wav`; başka değer `VALIDATION_ERROR`. İlk baytlar uymazsa **422 `INVALID_AUDIO`**.
+- Çözülemeyen, Opus/PCM olmayan, örneği olmayan ya da 10 sn'den uzun ses **422 `INVALID_AUDIO`** (model çalışmaz).
+- `sessionId` ve `ts` yanıtta aynen döner; servis durumsuz, Silero'nun durumu her istekte sıfırlanır (S-20).
+
+Alanlar (kod: `vision/app/audio_service.py`; eşikler ve gerekçeleri `vision/config.yaml` `audio` bölümü):
+
+| Alan | Tanım |
+|---|---|
+| `prob` (0–1) | Silero 32 ms'lik pencere başına olasılık verir. `prob` = art arda `k` penceredeki en düşük olasılıkların en büyüğü, `k = ⌈audio.min_speech_sec / 0,032⌉` (0,25 sn → 8; parça daha kısaysa bütün pencereler). Yani en az 0,25 sn kesintisiz korunan en yüksek olasılık; tek bir gürültü penceresi `prob`'u yükseltmez |
+| `speech` | `prob ≥ audio.vad_threshold` (0,5; sınır değer konuşma). "En az `k` ardışık pencere eşiği geçiyor" ile aynı |
+| `speechSec` | Eşiği geçen ve en az `k` pencere süren bölümlerin toplam süresi; `speech = false` ise 0, `durationSec`'i aşmaz |
+| `durationSec` | 16 kHz'e dönüştürülmüş sesin süresi (örnek sayısı / 16000); son pencerenin dolgusu sayılmaz |
+| `processingMs` | Çözme dahil, ağ hariç |
+
+- Sayılar yuvarlanmaz. Konuşmacı tanıma ve metne dökme yok; ses diske yazılmaz, istek bitince bellekten atılır.
+- Günlüğe yalnızca uç, sonuç kodu ve süre yazılır; ses, olasılık ve oturum kimliği yazılmaz (K-27).
+- Hatalar: 401 `UNAUTHORIZED`, 422 `VALIDATION_ERROR` / `INVALID_AUDIO`, 503 `MODELS_NOT_READY` (Bölüm 1).
+- Arka uç `speech = true` olan parçalardan `SPEECH` olayı üretir; kaynak `EventCatalog`'dan gelir (K-16). Olay kuralı api'nin D5 parçasında.
+
+**Süre** (`processingMs`; 1 sn'lik parça, `VISION_ORT_THREADS=1`, i5-12450H, pilde, ısınma sonrası): WAV ortalama 10,8 ms (p95 12, n=178), WebM/Opus 11,5 ms (p95 13, n=72).
 
 ---
 

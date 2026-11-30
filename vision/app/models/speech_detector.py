@@ -4,7 +4,8 @@ silero-vad paketindeki OnnxWrapper.audio_forward'ın numpy karşılığı (paket
 - Her çağrıda durum sıfırlanır (2, 1, 128); servis durumsuz, her ses parçası bağımsız (S-20).
 - Ses 512 örneklik pencerelere bölünür, son pencere sıfırla doldurulur.
 - Her pencerenin önüne bir önceki pencerenin son 64 örneği eklenir (ilkinde sıfır): modele 576 örnek gider.
-Konuşma var/yok kararı `config.yaml`'daki `vad_threshold` ile uçta verilir (D5). Ses çözme (WebM → PCM) D5'te.
+Konuşma var/yok kararı `config.yaml`'daki `vad_threshold` ve `min_speech_sec` ile app/audio_service.py'de, ses çözme
+(WebM/WAV → 16 kHz mono) app/audio.py'de (D5).
 """
 
 from __future__ import annotations
