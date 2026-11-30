@@ -1299,3 +1299,14 @@
     transition: none;
   }
 }
+
+/* Kullanıcı listesinde adayın kayıt fotoğrafı durumu (fotoğrafı yönetici yüklüyor). */
+.user-photo-status {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.candidate-photo {
+  display: grid;
+  gap: var(--space-4);
+}

@@ -178,3 +178,9 @@
   color: #fff;
   box-shadow: 0 10px 22px -10px rgb(224 69 127 / 70%);
 }
+
+/* "Nasıl işler?" adımları (fotoğrafı yönetici yüklüyor). */
+.photo-step-text {
+  color: var(--color-muted);
+  padding-left: calc(16px + var(--space-2));
+}

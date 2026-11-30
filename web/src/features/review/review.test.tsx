@@ -251,13 +251,31 @@ describe('dosya incelemesi', () => {
     expect(await screen.findByText('Bu oturum için zaten karar verilmiş.', {}, { timeout: 2_500 })).toBeInTheDocument()
   })
 
-  it('karar gerekmeyen oturumda karar bölümü çıkmaz', async () => {
+  it('karar gerekmeyen oturumda karar düğmeleri çıkmaz ama karar bölümü nedenini söyler', async () => {
     mockFetch((url) => (url === '/api/review/sessions/s1' ? jsonResponse(200, detail({ status: 'Completed', flags: [] })) : jsonResponse(404)))
     signInAs('Reviewer')
     await renderApp('/review/sessions/s1')
 
     await screen.findByRole('heading', { name: 'Elif Yılmaz' })
     expect(screen.queryByRole('heading', { name: 'Dosyayı karara bağlayın' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Karar' })).toBeInTheDocument()
+    expect(screen.getByText('Bu dosya için karar gerekmiyor')).toBeInTheDocument()
+  })
+
+  it('risk skoru grafiğini ve kanıt karelerini ayrı bölümlerde gösterir; kareye tıklayınca olay seçilir', async () => {
+    const tab = { ...phoneEvent, id: 'e2', type: 'TAB_BLUR', source: 'Browser', evidenceUrl: null, startedAt: '2026-11-20T09:10:00Z' }
+    mockFetch((url) =>
+      url === '/api/review/sessions/s1'
+        ? jsonResponse(200, detail({ events: [tab, phoneEvent], scoreHistory: [{ at: '2026-11-20T09:06:00Z', score: 22 }, { at: '2026-11-20T09:10:00Z', score: 18 }] }))
+        : jsonResponse(404),
+    )
+    signInAs('Reviewer')
+    await renderApp('/review/sessions/s1')
+
+    expect(await screen.findByRole('img', { name: /Risk skorunun zaman içindeki değişimi: 2 ölçüm, son skor 18/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Kanıt kareleri' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Telefon kanıt karesi/ }))
+    expect(screen.getByRole('heading', { name: 'Olay ayrıntısı: Telefon' })).toBeInTheDocument()
   })
 
   it('karar verilmiş oturumda kararı gösterir; karar ve yanlış alarm düğmesi çıkmaz', async () => {

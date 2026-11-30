@@ -102,6 +102,14 @@ internal static class BiometricTestHelpers
             Microsoft.Extensions.Options.Options.Create(Settings), clock);
     }
 
+    /// <summary>Aday rıza verir, kayıt fotoğrafı yüklenir (yönetici yerine adayın kendi kimliğiyle; denetim kaydı için yeterli).</summary>
+    public static async Task EnrollAsync(AppDbContext db, Guid candidateId, IFaceService? faces = null, string version = ConsentText.InitialBiometricVersion)
+    {
+        var enrollment = Enrollment(db, faces ?? new FakeFaceService());
+        Assert.Equal(ConsentGrantStatus.Granted, await enrollment.GrantConsentAsync(candidateId, version));
+        Assert.Equal(EnrollStatus.Enrolled, (await enrollment.EnrollAsync(candidateId, candidateId, Jpeg())).Status);
+    }
+
     /// <summary>Atanmış aday ve verilen adımda bekleyen, henüz başlamamış oturum.</summary>
     public static async Task<ExamSession> PendingSessionAsync(AppDbContext db, SessionState state, bool enrolled = true)
     {
@@ -115,9 +123,7 @@ internal static class BiometricTestHelpers
         // Fotoğraf, oturum doğrulama adımına gelmeden yükleniyor (sonrasında değiştirilemiyor).
         if (enrolled)
         {
-            var result = await Enrollment(db, new FakeFaceService()).EnrollAsync(
-                candidate.Id, true, ConsentText.InitialBiometricVersion, Jpeg());
-            Assert.Equal(EnrollStatus.Enrolled, result.Status);
+            await EnrollAsync(db, candidate.Id);
         }
 
         session.State = state;

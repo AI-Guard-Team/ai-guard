@@ -46,7 +46,8 @@ public class AccessMatrixTests
 
         // Atandığı sınavı çözme, kendi rızasını verme ve geri alma: Aday.
         ["GET api/me/biometric"] = AccessPolicies.TakeExam,
-        ["POST api/me/photo"] = AccessPolicies.TakeExam,
+        ["POST api/me/biometric-consent"] = AccessPolicies.TakeExam,
+        ["POST api/users/{id:guid}/photo"] = AccessPolicies.Manage,
         ["DELETE api/me/biometric-consent"] = AccessPolicies.TakeExam,
         ["POST api/exams/{examId:guid}/sessions"] = AccessPolicies.TakeExam,
         ["GET api/sessions/{id:guid}"] = AccessPolicies.TakeExam,

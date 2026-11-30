@@ -55,3 +55,13 @@
   max-width: 24rem;
   font-size: var(--font-size-sm);
 }
+
+/* Kimlik doğrulandı: oval düz yeşil çizgi, kutunun çevresinde yeşil halka. */
+.camera-view.is-verified {
+  box-shadow: 0 0 0 4px var(--color-success);
+}
+
+.camera-view.is-verified .camera-guide {
+  border-style: solid;
+  border-color: var(--color-success);
+}

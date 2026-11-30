@@ -83,12 +83,24 @@ public sealed class UserService(IAppDbContext db, IEmailSender email, TimeProvid
         }
 
         var users = await query.OrderBy(u => u.FullName).ToListAsync(ct);
+        var ids = users.Select(u => u.Id).ToList();
+        // Kayıt fotoğrafını yönetici yüklüyor; listede hangi adayın rızası ve fotoğrafı var görünsün.
+        var photos = await db.ReferenceFaceTemplates.AsNoTracking()
+            .Where(t => ids.Contains(t.UserId))
+            .ToDictionaryAsync(t => t.UserId, t => t.CreatedAt, ct);
+        var consenting = (await db.ConsentRecords.AsNoTracking()
+            .Where(c => ids.Contains(c.UserId) && c.Type == ConsentType.Biometric && c.WithdrawnAt == null)
+            .Select(c => c.UserId)
+            .Distinct()
+            .ToListAsync(ct)).ToHashSet();
         return users.Select(u => new UserSummary(
             u.Id, u.FullName, u.Email, u.Role, u.IsActive,
             u.InviteAcceptedAt is not null ? InviteStatus.Accepted
                 : u.InviteExpiresAt > now ? InviteStatus.Pending : InviteStatus.Expired,
             u.CreatedAt,
-            u.LastLoginAt)).ToList();
+            u.LastLoginAt,
+            consenting.Contains(u.Id),
+            photos.TryGetValue(u.Id, out var photoAt) ? photoAt : null)).ToList();
     }
 
     public async Task<UserOperationResult> UpdateAsync(Guid actorId, Guid userId, UpdateUserRequest request, CancellationToken ct = default)

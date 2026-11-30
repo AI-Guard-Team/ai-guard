@@ -20,7 +20,7 @@ const messages = defineMessages({
     start: 'Sınav öncesi adımlara geç',
     resumePreflight: 'Hazırlığa devam et',
     resumeExam: 'Sınava dön',
-    uploadPhoto: 'Kayıt fotoğrafı yükle',
+    uploadPhoto: 'Kayıt fotoğrafı durumu',
   },
   en: {
     startFailed: 'The exam could not be started. Please try again.',
@@ -32,7 +32,7 @@ const messages = defineMessages({
     start: 'Go to pre-exam steps',
     resumePreflight: 'Continue preparation',
     resumeExam: 'Back to exam',
-    uploadPhoto: 'Upload reference photo',
+    uploadPhoto: 'Reference photo status',
   },
 })
 import './ExamCard.css'

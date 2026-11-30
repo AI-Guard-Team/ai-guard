@@ -102,3 +102,24 @@ export async function pairAgent(sessionId: string, timeoutMs = AGENT_PAIR_TIMEOU
   }
   throw rejected ?? new PairingError('rejected', pick(messages).rejected)
 }
+
+/** Ajanın açık olup olmadığını anlamak için beklenen en uzun süre. */
+export const AGENT_PROBE_TIMEOUT_MS = 1_500
+
+/**
+ * Bu bilgisayarda güvenlik ajanı çalışıyor mu (ekip kararı 30 Kasım: ajan açıksa kendiliğinden eşleştir). Ajanın
+ * yalnızca 127.0.0.1'deki eşleştirme adresine yanıt verip vermediğine bakılır; içerik okunmaz, kod gönderilmez.
+ * `no-cors` yanıtı okunamaz ama bağlantı kurulduysa istek başarılı sayılır; ajan kapalıysa fetch hata verir.
+ */
+export async function isAgentReachable(timeoutMs = AGENT_PROBE_TIMEOUT_MS): Promise<boolean> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    await fetch(AGENT_PAIR_URL, { method: 'GET', mode: 'no-cors', cache: 'no-store', signal: controller.signal })
+    return true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}

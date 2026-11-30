@@ -61,11 +61,11 @@ describe('Sınavlarım', () => {
     expect(within(card('Sınav d')).getByRole('link', { name: 'Sınava dön' })).toHaveAttribute('href', '/exams/s-d')
   })
 
-  it('kayıt fotoğrafı yoksa uyarır ve sınav yerine fotoğraf yüklemeye yönlendirir', async () => {
+  it('kayıt fotoğrafı yoksa uyarır ve sınav yerine fotoğraf durumuna yönlendirir', async () => {
     await open([exam('a')], undefined, false)
 
-    expect(await screen.findByText('Kayıt fotoğrafınızı yükleyin')).toBeInTheDocument()
-    expect(within(card('Sınav a')).getByRole('link', { name: 'Kayıt fotoğrafı yükle' })).toHaveAttribute('href', '/profile/photo')
+    expect(await screen.findByText('Kayıt fotoğrafınız henüz yüklenmedi')).toBeInTheDocument()
+    expect(within(card('Sınav a')).getByRole('link', { name: 'Kayıt fotoğrafı durumu' })).toHaveAttribute('href', '/profile/photo')
     expect(within(card('Sınav a')).queryByRole('button', { name: 'Sınav öncesi adımlara geç' })).not.toBeInTheDocument()
   })
 

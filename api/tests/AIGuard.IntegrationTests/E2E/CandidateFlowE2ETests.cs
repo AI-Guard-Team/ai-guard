@@ -100,16 +100,15 @@ public class CandidateFlowE2ETests(PostgresFixture fx) : IClassFixture<PostgresF
         await Step("aday atama", HttpStatusCode.Created, admin.PostAsJsonAsync($"/api/exams/{exam.Id}/assignments",
             new { userId = created.Id, role = "Candidate" }));
 
-        // 4. Kayıt fotoğrafı (A3): ayrı biyometrik rızayla.
+        // 4. Kayıt fotoğrafı (A3): aday biyometrik açık rıza verir, fotoğrafı yönetici yükler (ekip kararı 30 Kasım).
+        await Step("biyometrik rıza", HttpStatusCode.NoContent, candidate.PostAsJsonAsync("/api/me/biometric-consent",
+            new { textVersion = ConsentText.InitialBiometricVersion }));
         using (var photo = new MultipartFormDataContent())
         {
             var file = new ByteArrayContent(BiometricTestHelpers.Jpeg());
             file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
             photo.Add(file, "photo", "kayit.jpg");
-            photo.Add(new StringContent("true"), "consent");
-            photo.Add(new StringContent(ConsentText.InitialBiometricVersion), "consentTextVersion");
-            var upload = await candidate.PostAsync("/api/me/photo", photo);
-            Assert.True(upload.IsSuccessStatusCode, $"E2E adımı \"kayıt fotoğrafı\": {(int)upload.StatusCode} {await upload.Content.ReadAsStringAsync()}");
+            await Step("kayıt fotoğrafı", HttpStatusCode.NoContent, admin.PostAsync($"/api/users/{created.Id}/photo", photo));
         }
 
         // 5. Sınava başla (E4): oturum ConsentPending.

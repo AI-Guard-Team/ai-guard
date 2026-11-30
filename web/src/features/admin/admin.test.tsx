@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { jsonResponse, mockFetch } from '../../test/fetch'
 import { renderApp, signInAs } from '../../test/renderApp'
 import { windowPhase } from './examWindow'
@@ -80,6 +80,71 @@ describe('yönetici ekranları', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/users' && init?.method === 'POST')).toBe(true))
     const post = fetchMock.mock.calls.find(([url, init]) => url === '/api/users' && init?.method === 'POST')
     expect(JSON.parse(post![1]!.body as string)).toEqual({ fullName: 'Ayşe Demir', email: 'ayse@kurum.edu.tr', role: 'Reviewer' })
+  })
+
+  describe('kayıt fotoğrafını yönetici yükler (ekip kararı 30 Kasım)', () => {
+    const user = (overrides: Record<string, unknown>) => ({
+      id: 'u1',
+      fullName: 'Deniz Aday',
+      email: 'deniz@kurum.edu.tr',
+      role: 'Candidate',
+      isActive: true,
+      inviteStatus: 'Accepted',
+      createdAt: '2026-11-01T10:00:00Z',
+      lastLoginAt: null,
+      biometricConsent: false,
+      photoEnrolledAt: null,
+      ...overrides,
+    })
+    const originalGetContext = HTMLCanvasElement.prototype.getContext
+    const originalToBlob = HTMLCanvasElement.prototype.toBlob
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      HTMLCanvasElement.prototype.getContext = originalGetContext
+      HTMLCanvasElement.prototype.toBlob = originalToBlob
+    })
+
+    it('rıza vermemiş adayın fotoğrafı yüklenemez; listede durumu yazar', async () => {
+      mockFetch((url) => (url === '/api/users' ? jsonResponse(200, [user({})]) : jsonResponse(200, [])))
+      signInAs('Admin')
+      await renderApp('/admin/users')
+
+      expect(await screen.findByText('Biyometrik rıza yok')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Kayıt fotoğrafı' }))
+      const dialog = screen.getByRole('dialog')
+      expect(within(dialog).getByText('Aday biyometrik açık rıza vermedi')).toBeInTheDocument()
+      expect(within(dialog).queryByRole('button', { name: 'Dosya seç' })).not.toBeInTheDocument()
+    })
+
+    it('seçilen fotoğraf kırpılıp adayın fotoğraf ucuna gider', async () => {
+      // jsdom görüntü çözemiyor: kırpma ve küçültme sahte canvas ile geçilir.
+      vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 600, height: 800, close() {} })))
+      HTMLCanvasElement.prototype.getContext = (() => ({ drawImage() {} })) as unknown as typeof HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.toBlob = (callback) => callback?.(new Blob([new Uint8Array(32)], { type: 'image/jpeg' }))
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:foto', revokeObjectURL: () => undefined }))
+      const fetchMock = mockFetch((url, init) => {
+        if (url === '/api/users/u1/photo' && init.method === 'POST') return new Response(null, { status: 204 })
+        if (url === '/api/users') return jsonResponse(200, [user({ biometricConsent: true })])
+        return jsonResponse(200, [])
+      })
+      signInAs('Admin')
+      await renderApp('/admin/users')
+
+      expect(await screen.findByText('Fotoğraf bekleniyor')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Kayıt fotoğrafı' }))
+      await userEvent.upload(screen.getByLabelText('Fotoğraf dosyası seç'), new File([new Uint8Array(4)], 'vesikalik.jpg', { type: 'image/jpeg' }))
+      const area = await screen.findByRole('group', { name: /Kırpma alanı/ })
+      const image = area.querySelector('img') as HTMLImageElement
+      Object.defineProperty(image, 'naturalWidth', { value: 1200 })
+      Object.defineProperty(image, 'naturalHeight', { value: 1600 })
+      fireEvent.load(image)
+      await userEvent.click(screen.getByRole('button', { name: 'Fotoğrafı yükle' }))
+
+      await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/users/u1/photo' && init?.method === 'POST')).toBe(true))
+      const body = fetchMock.mock.calls.find(([url]) => url === '/api/users/u1/photo')![1]!.body as FormData
+      expect(body.get('photo')).toBeInstanceOf(File)
+      expect(await screen.findByRole('status')).toHaveTextContent('Deniz Aday için kayıt fotoğrafı yüklendi.')
+    })
   })
 
   const riskMocks = (locked: boolean) =>

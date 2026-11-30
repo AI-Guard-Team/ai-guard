@@ -22,12 +22,17 @@ export const CONSENT_TEXTS = {
  * Rıza metni ve biyometrik durum isteklerini yanıtlar; diğer istekler `next`'e gider.
  * Böylece her test yalnızca kendi ilgilendiği ucu yazar.
  */
-export function withCandidateBasics(next: FetchHandler, options: { enrolled?: boolean } = {}): FetchHandler {
+export function withCandidateBasics(next: FetchHandler, options: { enrolled?: boolean; consentGiven?: boolean } = {}): FetchHandler {
   return (url, init) => {
     if (url === '/api/consent-texts/Biometric') return jsonResponse(200, CONSENT_TEXTS.Biometric)
     if (url === '/api/consent-texts/Session') return jsonResponse(200, CONSENT_TEXTS.Session)
     if (url === '/api/me/biometric' && (init.method ?? 'GET') === 'GET') {
-      return jsonResponse(200, options.enrolled ? { enrolled: true, enrolledAt: '2026-11-20T10:00:00Z', consentTextVersion: 'kvkk-biometric-v2' } : { enrolled: false })
+      return jsonResponse(
+        200,
+        options.enrolled
+          ? { enrolled: true, enrolledAt: '2026-11-20T10:00:00Z', consentTextVersion: 'kvkk-biometric-v2', consentGiven: true }
+          : { enrolled: false, consentGiven: options.consentGiven === true },
+      )
     }
     return next(url, init)
   }

@@ -23,6 +23,7 @@ import { ContributionBars } from './ContributionBars'
 import { DecisionPanel } from './DecisionPanel'
 import { EvidencePanel } from './EvidencePanel'
 import { NotesPanel } from './NotesPanel'
+import { RiskChart } from './RiskChart'
 import { SignalStrip } from './SignalStrip'
 import './review.css'
 
@@ -58,6 +59,18 @@ const messages = defineMessages({
     audited: 'Bu dosyayı açmanız denetim kaydına yazıldı.',
     notes: 'Değerlendirici notları',
     decide: 'Dosyayı karara bağlayın',
+    decisionTitle: 'Karar',
+    decidedBy: (name: string, at: string) => `${name}, ${at}`,
+    noDecisionNeeded: 'Bu dosya için karar gerekmiyor',
+    noDecisionNeededText: 'Oturumda işaret yok ve risk skoru eşiğin altında kaldı. Yalnızca riskli ya da işaretli dosyalar karara bağlanır.',
+    notStarted: 'Oturum tamamlanmadı; karar sınav bittikten sonra verilir.',
+    reviewerOnly: 'Karar yalnızca sınava atanmış değerlendirici tarafından verilir.',
+    riskChart: 'Risk skorunun zaman içindeki değişimi',
+    riskChartInfo: 'Çizgi sunucunun hesapladığı oturum skorunu gösterir; olay oldukça yükselir, zamanla azalır. Eşiği aşan oturum incelemeye düşer.',
+    evidenceGallery: 'Kanıt kareleri',
+    evidenceGalleryInfo: 'Olay başına bir kare saklanır (video kaydı yapılmaz). Bir kareye tıklayınca olayın ayrıntısı açılır.',
+    noEvidence: 'Bu oturumda kanıt karesi yok. Kare yalnızca kamera olaylarında ve başarısız kimlik doğrulamada saklanır.',
+    evidenceOf: (label: string, time: string) => `${label} kanıt karesi, ${time}`,
     howToDecide: 'Karar nasıl verilir?',
     howToDecideItems: [
       'Temiz, Şüpheli ya da İhlal seçin; isterseniz gerekçe yazın.',
@@ -100,6 +113,18 @@ const messages = defineMessages({
     audited: 'Opening this file was written to the audit log.',
     notes: 'Reviewer notes',
     decide: 'Decide this file',
+    decisionTitle: 'Decision',
+    decidedBy: (name: string, at: string) => `${name}, ${at}`,
+    noDecisionNeeded: 'No decision is needed for this file',
+    noDecisionNeededText: 'The session has no flags and its risk score stayed below the threshold. Only risky or flagged files are decided.',
+    notStarted: 'The session is not completed; the decision is made after the exam ends.',
+    reviewerOnly: 'Only the reviewer assigned to the exam makes the decision.',
+    riskChart: 'Risk score over time',
+    riskChartInfo: 'The line shows the session score calculated by the server; it rises with events and decreases over time. A session above the threshold goes to review.',
+    evidenceGallery: 'Evidence frames',
+    evidenceGalleryInfo: 'One frame is kept per event (no video is recorded). Click a frame to open the event details.',
+    noEvidence: 'There are no evidence frames in this session. Frames are kept only for camera events and failed identity checks.',
+    evidenceOf: (label: string, time: string) => `${label} evidence frame, ${time}`,
     howToDecide: 'How do I decide?',
     howToDecideItems: [
       'Choose Clean, Suspicious or Violation; add a justification if you like.',
@@ -167,6 +192,7 @@ export function SessionDetailPage() {
   const canDecide = isReviewer && detail.status === 'AwaitingReview'
   const canMark = isReviewer && detail.status !== 'Decided' && !detail.monitoringDataDeletedAt
   // Açılışta skora en çok katkı yapan olay seçili: ayrıntı kartı hiç boş kalmaz.
+  const evidence = detail.events.filter((item) => item.evidenceUrl)
   const strongest = [...detail.events].sort((a, b) => b.contribution - a.contribution)[0] ?? null
   const selectedEvent = selected ? (detail.events.find((item) => item.id === selected.id) ?? strongest) : strongest
 
@@ -305,17 +331,106 @@ export function SessionDetailPage() {
         </DocumentCard>
       )}
 
+      {!detail.monitoringDataDeletedAt ? (
+        <div className="case-grid case-grid-even">
+          <DocumentCard
+            title={m.riskChart}
+            aside={
+              <InfoTip title={m.riskChart} align="end">
+                <p>{m.riskChartInfo}</p>
+              </InfoTip>
+            }
+          >
+            <RiskChart points={detail.scoreHistory} start={start} end={end} />
+          </DocumentCard>
+          <DocumentCard
+            title={m.evidenceGallery}
+            aside={
+              <InfoTip title={m.evidenceGallery} align="end">
+                <p>{m.evidenceGalleryInfo}</p>
+              </InfoTip>
+            }
+          >
+            {evidence.length === 0 ? (
+              <p className="table-empty">{m.noEvidence}</p>
+            ) : (
+              <ul className="evidence-gallery">
+                {evidence.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" className={item.id === selectedEvent?.id ? 'is-selected' : undefined} onClick={() => select(item)}>
+                      <img src={item.evidenceUrl ?? undefined} alt={m.evidenceOf(eventLabel(item.type), formatTimeSeconds(item.startedAt))} onError={reload} />
+                      <span>
+                        {eventLabel(item.type)} · {formatTimeSeconds(item.startedAt)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </DocumentCard>
+        </div>
+      ) : null}
+
       <div className="case-grid">
-        <DocumentCard
-          title={m.why(Math.round(detail.riskScore))}
-          aside={
-            <InfoTip title={m.whyTitle} align="end">
-              <p>{m.whyText}</p>
-            </InfoTip>
-          }
-        >
-          <ContributionBars events={detail.events} selectedType={selectedEvent?.type ?? null} onSelect={select} />
-        </DocumentCard>
+        {/* Solda skor gerekçesi ve karar, sağda olay ayrıntısı ve notlar (ekip geri bildirimi 30 Kasım). */}
+        <div className="case-main">
+          <DocumentCard
+            title={m.why(Math.round(detail.riskScore))}
+            aside={
+              <InfoTip title={m.whyTitle} align="end">
+                <p>{m.whyText}</p>
+              </InfoTip>
+            }
+          >
+            <ContributionBars events={detail.events} selectedType={selectedEvent?.type ?? null} onSelect={select} />
+          </DocumentCard>
+
+          {canDecide ? (
+            <DocumentCard
+              title={m.decide}
+              emphasis
+              aside={
+                <InfoTip title={m.howToDecide} align="end">
+                  <ul>
+                    {m.howToDecideItems.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </InfoTip>
+              }
+            >
+              <DecisionPanel
+                sessionId={detail.sessionId}
+                onDecided={() => {
+                  setJustDecided(true)
+                  reload()
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                }}
+              />
+            </DocumentCard>
+          ) : (
+            <DocumentCard title={m.decisionTitle}>
+              {detail.decision ? (
+                <div className="decision-summary">
+                  <StatusBadge tone={DECISION_TONE[detail.decision.decision]} dot>
+                    {DECISION_LABEL[detail.decision.decision]}
+                  </StatusBadge>
+                  {detail.decision.note ? <p>{detail.decision.note}</p> : null}
+                  <p className="kicker">{m.decidedBy(detail.decision.reviewerName, formatDateTime(detail.decision.decidedAt))}</p>
+                </div>
+              ) : detail.status === 'AwaitingReview' ? (
+                <p className="table-empty">{m.reviewerOnly}</p>
+              ) : detail.status === 'NotStarted' ? (
+                <p className="table-empty">{m.notStarted}</p>
+              ) : (
+                <div className="decision-summary">
+                  <strong>{m.noDecisionNeeded}</strong>
+                  <p className="table-empty">{m.noDecisionNeededText}</p>
+                </div>
+              )}
+            </DocumentCard>
+          )}
+        </div>
 
         <div className="case-side">
           <DocumentCard title={selectedEvent ? m.eventDetailOf(eventLabel(selectedEvent.type)) : m.eventDetail}>
@@ -333,31 +448,6 @@ export function SessionDetailPage() {
           </DocumentCard>
         </div>
       </div>
-
-      {canDecide ? (
-        <DocumentCard
-          title={m.decide}
-          emphasis
-          aside={
-            <InfoTip title={m.howToDecide} align="end">
-              <ul>
-                {m.howToDecideItems.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </InfoTip>
-          }
-        >
-          <DecisionPanel
-            sessionId={detail.sessionId}
-            onDecided={() => {
-              setJustDecided(true)
-              reload()
-              window.scrollTo({ top: 0, behavior: 'smooth' })
-            }}
-          />
-        </DocumentCard>
-      ) : null}
 
       <Modal open={confirmMark !== null} title={m.markTitle} onClose={() => setConfirmMark(null)}>
         <p>{m.markText(confirmMark ? `${eventLabel(confirmMark.type)} (${formatTimeSeconds(confirmMark.startedAt)}) ` : '')}</p>

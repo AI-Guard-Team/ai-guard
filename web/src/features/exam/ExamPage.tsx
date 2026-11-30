@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Maximize, Send } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Send } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { Alert } from '../../components/Alert'
@@ -7,13 +7,14 @@ import { Button } from '../../components/Button'
 import { Skeleton } from '../../components/Skeleton'
 import { useCamera } from '../camera/useCamera'
 import { agentChip, cameraChip, connectionChip } from './examChips'
-import { FinishedPanel, NotStartedPanel, OfflineBanner, PermissionPanel, ReconnectPanel, TimeUpPanel } from './ExamInterruptions'
+import { ExamCameraPreview } from './ExamCameraPreview'
+import { FinishedPanel, FullscreenPanel, NotStartedPanel, OfflineBanner, PermissionPanel, ReconnectPanel, TimeUpPanel } from './ExamInterruptions'
 import { ExamStatusChips } from './ExamStatusChips'
 import { ExamTimeLine, ExamTimer } from './ExamTimer'
 import { QuestionCard } from './QuestionCard'
 import { QuestionNavigator } from './QuestionNavigator'
 import { SubmitDialog } from './SubmitDialog'
-import { useCameraPermission, useFullscreen } from './useBrowserState'
+import { useCameraPermission, useExamLock, useFullscreen } from './useBrowserState'
 import { useExamMonitoring } from './useExamMonitoring'
 import { ANSWERABLE, FINISHED, RUNNING, useExamSession } from './useExamSession'
 import { defineMessages, useMessages } from '../../i18n/messages'
@@ -22,7 +23,6 @@ import './ExamPage.css'
 const messages = defineMessages({
   tr: {
     question: (current: string, total: string) => `· Soru ${current}/${total}`,
-    fullscreen: 'Tam ekrana geç',
     submit: 'Sınavı teslim et',
     waitingMedia: 'Sorular kamera ve mikrofon açılınca görünür. Tarayıcı izin isterse "İzin ver"i seçin.',
     previous: 'Önceki',
@@ -30,7 +30,6 @@ const messages = defineMessages({
   },
   en: {
     question: (current: string, total: string) => `· Question ${current}/${total}`,
-    fullscreen: 'Enter full screen',
     submit: 'Submit exam',
     waitingMedia: 'The questions appear once the camera and microphone are on. If the browser asks for permission, choose "Allow".',
     previous: 'Previous',
@@ -62,6 +61,8 @@ export function ExamPage() {
   const index = questions.length === 0 ? 0 : Math.min(questionIndex, questions.length - 1)
   const question = questions[index]
   const answered = questions.filter((item) => selections.get(item.id) != null).length
+  // Sınav sürerken ekran kilitli (Esc tek basışta tam ekrandan çıkarmaz); bitince kilit kalkar ve tam ekrandan çıkılır.
+  useExamLock(state !== undefined && RUNNING.has(state) && !timeUp, fullscreen.fullscreen)
 
   const toggleMark = (id: string) =>
     setMarked((current) => {
@@ -101,11 +102,6 @@ export function ExamPage() {
         <ExamTimer remaining={remaining} />
         <div className="exam-topbar-actions">
           <ExamStatusChips chips={chips} />
-          {state === 'InProgress' && !fullscreen.fullscreen && fullscreen.supported ? (
-            <Button variant="ghost" className="exam-fullscreen" onClick={fullscreen.enter} aria-label={m.fullscreen} title={m.fullscreen}>
-              <Maximize size={18} aria-hidden="true" />
-            </Button>
-          ) : null}
           {/* Düğme her zaman yer kaplar; sınav sürmüyorsa görünmez ve tıklanamaz (yüklemede çubuk uzamasın). */}
           {state !== undefined && RUNNING.has(state) ? (
             <Button disabled={exam.pending} onClick={() => setConfirming(true)} icon={<Send size={18} aria-hidden="true" />}>
@@ -139,6 +135,18 @@ export function ExamPage() {
           <NotStartedPanel sessionId={sessionId} />
         ) : timeUp ? (
           <TimeUpPanel />
+        ) : view.state === 'InProgress' && fullscreen.supported && !fullscreen.fullscreen ? (
+          // Sınav tam ekranda yapılır (ekip kararı 30 Kasım). Tarayıcı tam ekranı yalnızca tıklamayla açtığı için çıkılınca
+          // sorular gizlenip dönüş düğmesi gösteriliyor; süre işliyor, çıkış FULLSCREEN_EXIT olarak kaydediliyor.
+          <div className="exam-veiled">
+            <div className="exam-veil-paper" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <FullscreenPanel onEnter={fullscreen.enter} />
+          </div>
         ) : view.state === 'PermissionPending' ? (
           <div className="exam-veiled">
             {/* Sorular çizilmiyor (S4); arkadaki bulanık kâğıt yalnızca süs, içinde soru metni yok. */}
@@ -202,6 +210,8 @@ export function ExamPage() {
           </>
         )}
       </main>
+
+      {monitoring.stream && RUNNING.has(state ?? '') ? <ExamCameraPreview stream={monitoring.stream} /> : null}
 
       <SubmitDialog
         open={confirming}

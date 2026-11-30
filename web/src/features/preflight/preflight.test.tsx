@@ -133,13 +133,14 @@ describe('sınav öncesi sihirbazı', () => {
     expect(await screen.findByRole('heading', { name: 'Güvenlik ajanını çalıştırın' })).toBeInTheDocument()
   })
 
-  it('kodu ekrana yazmadan ajana gönderir; sunucu ilerleyince hazırlık adımına geçer', async () => {
+  it('ajan açıksa düğmeye basmadan kodu ekrana yazmadan ajana gönderir; sunucu ilerleyince hazırlık adımına geçer', async () => {
     let paired = false
     const fetchMock = await open(
       server('AgentPairing', (url, init) => {
         if (url.includes('/agent-code')) return jsonResponse(201, { code: CODE, expiresAt: '2026-11-25T12:02:00Z' })
         if (url === AGENT_PAIR_URL) {
-          paired = true
+          // GET: sayfanın ajan yoklaması (no-cors); POST: eşleştirme kodu.
+          if (init.method === 'POST') paired = true
           return jsonResponse(200, { status: 'paired' })
         }
         if (url.endsWith('/agent') && isGet(init) && paired) {
@@ -148,13 +149,25 @@ describe('sınav öncesi sihirbazı', () => {
         return undefined!
       }),
     )
-    await screen.findByRole('heading', { name: 'Güvenlik ajanını çalıştırın' })
-    await userEvent.click(screen.getByRole('button', { name: 'Ajanla eşleştir' }))
-
-    expect(await screen.findByRole('heading', { name: 'Sınava başlamadan önce' })).toBeInTheDocument()
+    // Ajan yoklaması yanıt verdiği için aday hiçbir düğmeye basmadan eşleştirme yapılıyor.
+    expect(await screen.findByRole('heading', { name: 'Sınava başlamadan önce' }, { timeout: 5_000 })).toBeInTheDocument()
     expect(screen.queryByText(CODE)).not.toBeInTheDocument()
-    expect(JSON.parse(fetchMock.mock.calls.find(([url]) => url === AGENT_PAIR_URL)![1]!.body as string)).toEqual({ code: CODE })
+    const post = fetchMock.mock.calls.find(([url, init]) => url === AGENT_PAIR_URL && init?.method === 'POST')
+    expect(JSON.parse(post![1]!.body as string)).toEqual({ code: CODE })
     expect(screen.getByText('Güvenlik ajanı eşleşti')).toBeInTheDocument()
+  })
+
+  it('ajan kapalıyken "Ajan bekleniyor" yerine ajanın bulunamadığını ve ne yapılacağını söyler', async () => {
+    await open(
+      server('AgentPairing', (url) => {
+        if (url === AGENT_PAIR_URL) throw new TypeError('Failed to fetch')
+        return undefined!
+      }),
+    )
+
+    expect(await screen.findByText('Ajan bu bilgisayarda bulunamadı')).toBeInTheDocument()
+    expect(screen.queryByText('Ajan bekleniyor')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ajanla eşleştir' })).toBeEnabled()
   })
 
   it('ajan bulunamazsa nedenini söyler ve gerekçeyle noAgent devam eder', async () => {

@@ -1,4 +1,4 @@
-import { ArrowLeft, Camera, CircleCheckBig, ScanFace, TimerOff, VideoOff, WifiOff } from 'lucide-react'
+import { ArrowLeft, Camera, CircleCheckBig, Maximize, ScanFace, TimerOff, VideoOff, WifiOff } from 'lucide-react'
 import type { RefObject } from 'react'
 import { Link } from 'react-router'
 import { Alert } from '../../components/Alert'
@@ -11,6 +11,10 @@ const messages = defineMessages({
     offline: 'Bağlantınız koptu.',
     offlineTail: 'Süre sunucuda işlemeye devam ediyor.',
     queued: (n: number) => ` Bekleyen cevap: ${n}.`,
+    fullscreenTitle: 'Sınav tam ekranda yapılır',
+    fullscreenText: 'Tam ekrandan çıktınız. Sorular tam ekrana dönünce yeniden görünür; süreniz işlemeye devam ediyor.',
+    fullscreenHint: 'Tam ekrandan çıkışlar değerlendiriciye bildirilir.',
+    fullscreenAction: 'Tam ekrana dön',
     permissionTitle: 'Kamera ve mikrofon izni gerekli',
     permissionText: 'Kamera ve mikrofon izni geri alındığı için sorular gizlendi. Süre işlemeye devam ediyor. İzin verince sorular yeniden açılır.',
     permissionHint: 'İzinsiz geçen süre kaydedilir ve değerlendiriciye gösterilir.',
@@ -39,6 +43,10 @@ const messages = defineMessages({
     offline: 'Your connection dropped.',
     offlineTail: 'The timer keeps running on the server.',
     queued: (n: number) => ` Answers waiting: ${n}.`,
+    fullscreenTitle: 'The exam is taken in full screen',
+    fullscreenText: 'You left full screen. The questions appear again when you return to full screen; your time keeps running.',
+    fullscreenHint: 'Leaving full screen is reported to the reviewer.',
+    fullscreenAction: 'Return to full screen',
     permissionTitle: 'Camera and microphone permission needed',
     permissionText: 'The questions are hidden because camera and microphone permission was revoked. The timer keeps running. The questions return once you allow access.',
     permissionHint: 'Time without permission is recorded and shown to the reviewer.',
@@ -99,6 +107,24 @@ export function PermissionPanel({ error, requesting, onRequest }: PermissionPane
       {error ? <Alert tone="danger">{error}</Alert> : null}
       <Button size="lg" loading={requesting} onClick={onRequest} icon={requesting ? undefined : <Camera size={18} aria-hidden="true" />}>
         {requesting ? m.waiting : m.allow}
+      </Button>
+    </section>
+  )
+}
+
+/** Sınav sırasında tam ekrandan çıkıldı (ekip kararı 30 Kasım): sorular gizli, dönüş düğmesi. */
+export function FullscreenPanel({ onEnter }: { onEnter: () => void }) {
+  const m = useMessages(messages)
+  return (
+    <section className="exam-state" aria-labelledby="fullscreen-title">
+      <span className="exam-state-icon is-warning" aria-hidden="true">
+        <Maximize size={28} />
+      </span>
+      <h2 id="fullscreen-title">{m.fullscreenTitle}</h2>
+      <p>{m.fullscreenText}</p>
+      <p className="exam-state-hint">{m.fullscreenHint}</p>
+      <Button size="lg" onClick={onEnter} icon={<Maximize size={18} aria-hidden="true" />}>
+        {m.fullscreenAction}
       </Button>
     </section>
   )

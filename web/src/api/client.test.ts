@@ -102,7 +102,7 @@ describe('apiRequest', () => {
     const body = new FormData()
     body.append('photo', new Blob(['a'], { type: 'image/jpeg' }), 'a.jpg')
 
-    await apiRequest('/api/me/photo', { method: 'POST', body })
+    await apiRequest('/api/users/aday-1/photo', { method: 'POST', body })
 
     const init = fetchMock.mock.calls[0][1]!
     expect(init.body).toBeInstanceOf(FormData)

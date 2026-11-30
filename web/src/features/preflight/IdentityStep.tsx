@@ -29,6 +29,8 @@ const messages = defineMessages({
     cameraText: 'Kamera yalnızca siz açınca çalışır. Görüntü kaydedilmez; yalnızca doğrulama için birkaç kare gönderilir.',
     openCamera: 'Kamerayı aç',
     verifying: 'Doğrulanıyor…',
+    verifiedTitle: 'Kimliğiniz doğrulandı',
+    verifiedText: 'Sınav tam ekranda başlıyor…',
     verify: 'Yüzümü doğrula ve sınavı başlat',
     support: 'Destek talep et',
     tipsTitle: 'Başarılı doğrulama için',
@@ -51,11 +53,16 @@ const messages = defineMessages({
     openCamera: 'Turn on camera',
     verifying: 'Verifying…',
     verify: 'Verify my face and start the exam',
+    verifiedTitle: 'Your identity is verified',
+    verifiedText: 'The exam is starting in full screen…',
     support: 'Request support',
     tipsTitle: 'For a successful check',
     supportText: 'Verification could not be completed. Give the exam coordinator the session number below; it contains no personal information.',
   },
 })
+
+/** Doğrulama başarılı olunca yeşil göstergenin ekranda kaldığı süre. */
+const VERIFIED_PAUSE_MS = 1_200
 
 type Failure = { title?: string; text: string }
 
@@ -83,18 +90,26 @@ export function IdentityStep({ sessionId }: { sessionId: string }) {
   const [pending, setPending] = useState(false)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [supportOpen, setSupportOpen] = useState(false)
+  const [verified, setVerified] = useState(false)
 
   const verify = async () => {
     const video = videoRef.current
     if (!camera.live || !video) return
+    // Sınav tam ekranda yapılır (ekip kararı 30 Kasım). Tarayıcı tam ekranı yalnızca tıklama anında açtığı için
+    // doğrulama yanıtı beklenmeden burada isteniyor; doğrulama başarısız olursa tam ekrandan çıkılıyor.
+    void document.documentElement.requestFullscreen?.()?.catch(() => undefined)
     setPending(true)
     setFailure(null)
     try {
       const frames = await captureFrames(video)
       await verifyIdentity(sessionId, frames)
+      // Yeşil gösterge kısa süre görünür, sonra sınav ekranına geçilir.
+      setVerified(true)
+      await new Promise((resolve) => window.setTimeout(resolve, VERIFIED_PAUSE_MS))
       camera.stop()
       navigate(`/exams/${sessionId}`, { replace: true })
     } catch (caught) {
+      if (document.fullscreenElement) void document.exitFullscreen?.()?.catch(() => undefined)
       setFailure(failureOf(caught))
       setPending(false)
     }
@@ -112,6 +127,7 @@ export function IdentityStep({ sessionId }: { sessionId: string }) {
           <CameraView
             videoRef={videoRef}
             live={camera.live}
+            verified={verified}
             label={m.cameraLabel}
             placeholder={
               <>
@@ -122,6 +138,11 @@ export function IdentityStep({ sessionId }: { sessionId: string }) {
               </>
             }
           />
+          {verified ? (
+            <Alert tone="success" title={m.verifiedTitle}>
+              {m.verifiedText}
+            </Alert>
+          ) : null}
           {camera.error ? <Alert tone="danger">{camera.error}</Alert> : null}
           {failure ? (
             <Alert tone="danger" title={failure.title}>
