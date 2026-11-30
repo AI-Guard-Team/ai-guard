@@ -1,4 +1,4 @@
-import { MailPlus, Search, Send, UserRoundX, UserRoundCheck, Users } from 'lucide-react'
+import { Camera, MailPlus, Search, Send, UserRoundX, UserRoundCheck, Users } from 'lucide-react'
 import { useDeferredValue, useMemo, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { createUser, listUsers, updateUser, type InviteStatus, type UserRole, type UserSummary } from '../../api/admin'
@@ -20,6 +20,7 @@ import { getLang, getLocale } from '../../i18n/lang'
 import { defineMessages, useMessages } from '../../i18n/messages'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { MAX_EMAIL_LENGTH, validateEmail } from '../../pages/auth/passwordRules'
+import { CandidatePhotoDialog } from '../biometric/CandidatePhotoDialog'
 import './admin.css'
 
 const ROLES: UserRole[] = ['Candidate', 'Reviewer', 'Admin']
@@ -49,6 +50,7 @@ const messages = defineMessages({
     info: [
       'Davet, kullanıcının e-posta adresine 72 saat geçerli bir şifre belirleme bağlantısı gönderir. Kullanıcı şifresini belirleyince hesap etkin olur.',
       'Bağlantı gelmezse ya da süresi dolarsa "Daveti yeniden gönder" yeni bir bağlantı gönderir; eski bağlantı geçersiz olur.',
+      'Adayın kayıt fotoğrafını (vesikalık) satırdaki "Kayıt fotoğrafı" ile siz yüklersiniz; aday önce kendi hesabından biyometrik açık rıza vermelidir.',
       'Pasife alınan kullanıcı giriş yapamaz; kayıtları silinmez.',
       'Rol değişikliği ve pasife alma denetim kaydına yazılır.',
     ],
@@ -70,6 +72,10 @@ const messages = defineMessages({
     neverSignedIn: 'Henüz giriş yok',
     addedOn: (date: string) => `Eklenme: ${date}`,
     resend: 'Daveti yeniden gönder',
+    photo: 'Kayıt fotoğrafı',
+    photoReady: 'Fotoğraf yüklü',
+    photoMissing: 'Fotoğraf bekleniyor',
+    photoNoConsent: 'Biyometrik rıza yok',
     resent: (name: string) => `${name} için yeni davet bağlantısı gönderildi.`,
     resendFailed: 'Davet gönderilemedi.',
     action: 'İşlem',
@@ -118,6 +124,7 @@ const messages = defineMessages({
     info: [
       'An invitation sends the user a password setup link valid for 72 hours. The account becomes active once they set a password.',
       'If the email does not arrive or the link expires, "Resend invitation" sends a new link; the old link stops working.',
+      'You upload the candidate’s reference photo (ID photo) with "Reference photo" in the row; the candidate must first give biometric consent from their own account.',
       'A deactivated user cannot sign in; their records are not deleted.',
       'Role changes and deactivations are written to the audit log.',
     ],
@@ -139,6 +146,10 @@ const messages = defineMessages({
     neverSignedIn: 'Never signed in',
     addedOn: (date: string) => `Added ${date}`,
     resend: 'Resend invitation',
+    photo: 'Reference photo',
+    photoReady: 'Photo uploaded',
+    photoMissing: 'Waiting for photo',
+    photoNoConsent: 'No biometric consent',
     resent: (name: string) => `A new invitation link was sent to ${name}.`,
     resendFailed: 'The invitation could not be sent.',
     action: 'Action',
@@ -183,6 +194,7 @@ export function UsersPage() {
   const deferredQuery = useDeferredValue(query)
   const [inviting, setInviting] = useState(false)
   const [toggling, setToggling] = useState<UserSummary | null>(null)
+  const [photoFor, setPhotoFor] = useState<UserSummary | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const locale = getLocale()
 
@@ -351,6 +363,11 @@ export function UsersPage() {
                           {m.inactive}
                         </StatusBadge>
                       )}
+                      {user.role === 'Candidate' ? (
+                        <span className="admin-row-sub user-photo-status">
+                          {user.photoEnrolledAt ? m.photoReady : user.biometricConsent ? m.photoMissing : m.photoNoConsent}
+                        </span>
+                      ) : null}
                     </td>
                     <td>
                       <span className="assign-person">
@@ -363,6 +380,11 @@ export function UsersPage() {
                         <span className="admin-row-sub">{m.you}</span>
                       ) : (
                         <span className="row-actions">
+                          {user.role === 'Candidate' && user.isActive ? (
+                            <Button variant="ghost" icon={<Camera size={16} aria-hidden="true" />} onClick={() => setPhotoFor(user)}>
+                              {m.photo}
+                            </Button>
+                          ) : null}
                           {user.isActive && user.inviteStatus !== 'Accepted' ? (
                             <Button variant="ghost" icon={<Send size={16} aria-hidden="true" />} loading={busy === user.id} onClick={() => void resend(user)}>
                               {m.resend}
@@ -392,6 +414,15 @@ export function UsersPage() {
         onInvited={(name) => {
           setInviting(false)
           showToast(m.invited(name), 'success')
+          reload()
+        }}
+      />
+
+      <CandidatePhotoDialog
+        candidate={photoFor}
+        onClose={() => setPhotoFor(null)}
+        onUploaded={(message) => {
+          showToast(message, 'success')
           reload()
         }}
       />

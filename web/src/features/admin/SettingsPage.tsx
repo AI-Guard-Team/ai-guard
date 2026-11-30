@@ -23,7 +23,7 @@ const CONSENT_TYPES: ConsentType[] = ['Biometric', 'Session']
 const messages = defineMessages({
   tr: {
     consent: {
-      Biometric: { label: 'Biyometrik veri aydınlatma metni', hint: 'Kayıt fotoğrafı yüklenirken onaylanır.' },
+      Biometric: { label: 'Biyometrik veri aydınlatma metni', hint: 'Aday Kayıt fotoğrafı sayfasında onaylar; fotoğraf bu rızadan sonra yüklenebilir.' },
       Session: { label: 'Sınav oturumu aydınlatma metni', hint: 'Her sınavın başında onaylanır.' },
     } as Record<ConsentType, { label: string; hint: string }>,
     failed: 'Ayarlar yüklenemedi.',
@@ -53,7 +53,7 @@ const messages = defineMessages({
   },
   en: {
     consent: {
-      Biometric: { label: 'Biometric data privacy notice', hint: 'Accepted when uploading a reference photo.' },
+      Biometric: { label: 'Biometric data privacy notice', hint: 'The candidate accepts it on the Reference photo page; the photo can be uploaded after this consent.' },
       Session: { label: 'Exam session privacy notice', hint: 'Accepted at the start of every exam.' },
     },
     failed: 'Settings could not be loaded.',

@@ -303,8 +303,10 @@
   gap: var(--space-6);
 }
 
+.case-main,
 .case-side {
   display: grid;
+  align-content: start;
   gap: var(--space-6);
 }
 
@@ -916,4 +918,131 @@
   gap: var(--space-2);
   color: var(--color-text-muted);
   font-weight: 600;
+}
+
+/* ---------- Risk grafiği, kanıt galerisi ve her zaman görünen karar bölümü (ekip kararı 30 Kasım) ---------- */
+.case-grid.case-grid-even {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.risk-chart {
+  position: relative;
+}
+
+.risk-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.risk-chart-grid line {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.risk-chart-grid text,
+.risk-chart-axis {
+  fill: var(--color-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-chart-line {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.risk-chart-area {
+  fill: var(--color-primary);
+  opacity: 0.08;
+}
+
+.risk-chart-hover line {
+  stroke: var(--color-muted);
+  stroke-dasharray: 3 3;
+}
+
+.risk-chart-hover circle {
+  fill: var(--color-primary);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+
+.risk-chart-tooltip {
+  position: absolute;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-xs, 0.75rem);
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 10px));
+  pointer-events: none;
+}
+
+.evidence-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-gallery button {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.evidence-gallery button.is-selected {
+  border-color: var(--color-primary);
+}
+
+.evidence-gallery button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.evidence-gallery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: var(--color-surface);
+}
+
+.evidence-gallery span {
+  padding: 0 var(--space-1) var(--space-1);
+}
+
+.decision-summary {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.decision-summary p {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .case-grid.case-grid-even {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

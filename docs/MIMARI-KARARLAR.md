@@ -39,7 +39,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Sınav yönetimi | Doğru seçenek yalnızca Admin'e; oturum başlamış sınav kilitli (409); başlatma kuralı `ExamRules.CanStart` (K-23) |
 | Oturum durumu | Yalnızca `session.TransitionTo(...)`; tablo dışı geçiş 409. Süre ve hak `InProgress`'e geçişte başlar (K-24) |
 | Şifreleme | Tek sınıf (`IFieldEncryptor`), AES-256-GCM, kayda bağlı bağlam; kanıt kareleri şifreli dosyada (K-26) |
-| Biyometrik akış | Fotoğraf saklanmıyor; geçti/kaldı kararı görüntü servisinde, durum geçişleri E4'ten; başarısız deneme olay ve kanıt karesiyle (K-27) |
+| Biyometrik akış | Fotoğraf saklanmıyor; geçti/kaldı kararı görüntü servisinde, durum geçişleri E4'ten; başarısız deneme olay ve kanıt karesiyle (K-27). Rızayı aday verir, vesikalığı yönetici yükler (K-51) |
 | Görüntü/ses modelleri | Model listesi GAB 3.3.5 ile aynı; ArcFace, MiniFASNet (V2 + V1SE), YOLO11n ve Silero VAD ONNX olarak onnxruntime ile, yüz noktaları MediaPipe'tan; torch ve ultralytics serviste yok (K-28) |
 | Yüz doğrulama kararı | Herhangi bir karede 2+ yüz `MULTIPLE_FACES`, kullanılabilir kare yarıdan azsa `NO_FACE`, skorlar kullanılabilir karelerin ortalaması; eşikler `config.yaml`'da: benzerlik 0,164 (LFW, FAR %1), canlılık 0,5; görüntü 5 MiB / kare 1 MiB, kenar en fazla 6000 px (K-29) |
 | İnceleme ve rapor | Atanmış değerlendirici okur ve karar verir, Admin yalnızca okur; karar yalnızca işaretli tamamlanmış oturumda ve bir kez; yanlış alarm olayı silmez, skordan çıkarır; kanıt karesi 5 dakikalık imzalı bağlantıyla; işaretli oturum bitince SignalR bildirimi (K-31) |
@@ -67,7 +67,7 @@ Geçerli belgeler şunlar:
 Hepsinde kapsam aynı:
 
 - Canlı gözetmen yok; değerlendirici (`Reviewer`) riskli ve işaretli oturumları sınav bitince inceliyor.
-- Aday başvuruda kayıt fotoğrafı yüklüyor.
+- Aday biyometrik açık rıza veriyor, kayıt fotoğrafını (vesikalık) yönetici yüklüyor (K-51; önceden aday yüklüyordu).
 - Güvenlik ajanı Windows ve macOS'ta çalışıyor.
 - Sınavlar gün aralıklı erişim penceresinde, aday başına tek oturum hakkıyla yapılıyor.
 
@@ -697,6 +697,8 @@ FR-12, FR-20, FR-23 (İstenen), FR-35, FR-36, GAB 3.3.1, UC-08 4a/4b.
 ---
 
 ## K-27 · Kayıt fotoğrafı ve sınav başı doğrulama
+
+*K-51'de değişti (30 Kasım): kayıt fotoğrafını aday değil yönetici yüklüyor (`POST /api/users/{id}/photo`); aday yalnızca biyometrik açık rızayı veriyor (`POST /api/me/biometric-consent`). Aşağıdaki `POST /api/me/photo` kaldırıldı; diğer kurallar aynı.*
 
 A3'ün akışı (FR-04, FR-05, FR-10, UC-12):
 
@@ -1421,6 +1423,88 @@ Açık konular listesinde arka uca kalan maddeler. Daha önce "ekip kararı" bek
 | `docker-compose.yml`, `.env.example`, `tests/compose` (E1b, Yağmur) | `db-user` adımı, api kısıtlı kullanıcıyla, `APP_DB_PASSWORD` | S-7 | **Evet:** herkesin `.env`'ine `APP_DB_PASSWORD` eklemesi gerekiyor; yoksa compose anlaşılır hatayla durur |
 | `vpn-ip-blocks.json` (Y4, Yağmur) | Yalnızca yorum: kaynak ve tarih bilgisi | S-18 | Hayır |
 | `AuditLogPage.tsx`, `auditLabels.ts` (UI1) | `access.denied` adı, "Reddedilen istekler" süzgeci, kullanıcısız kayıtta "Giriş yapmamış istek" | S-27 | Yalnızca yeni kayıt türünün gösterimi |
+
+## K-51 · Deneme turu düzeltmeleri (30 Kasım, `feature/UI1-test-duzeltmeleri`)
+
+Ekibin 30 Kasım'da sitede kamerayla yaptığı denemede çıkan maddeler ("AI GUARD Son Notlar", 30.11.2026). Belirsiz dört madde (vesikalığı kimin yükleyeceği, kanıt videosu, "Ajan bekleniyor" yazısı, yeşil gösterge) Ayşe'ye soruldu; seçilen yol aşağıda.
+
+**Kayıt fotoğrafını yönetici yüklüyor (K-27'yi değiştiriyor).** GAB ve K-27'de aday fotoğrafını kendisi yüklüyordu; ekip kararıyla vesikalığı artık yönetici yüklüyor.
+- `POST /api/me/photo` kaldırıldı.
+- Yerine iki uç geldi:
+  - `POST /api/me/biometric-consent` (`{ textVersion }`, yalnızca aday): biyometrik açık rıza.
+  - `POST /api/users/{id}/photo` (multipart `photo`, `Manage` policy, yani Admin): kayıt fotoğrafı.
+- `DELETE /api/me/biometric-consent` (FR-05) aynen duruyor.
+- **Rıza yine adaydan alınıyor ve fotoğraftan önce geliyor.** Yüz vektörünü çıkarmak da biyometrik veri işlemek sayılıyor (KVKK m. 6). Bu yüzden aday rıza vermeden yöneticinin yüklemesi 409 dönüyor ("Aday biyometrik açık rıza vermedi") ve fotoğraf görüntü servisine hiç gitmiyor. Şablon adayın en son verdiği, geri alınmamış rızaya bağlanıyor. Böylece `reference_face_templates.consent_record_id` zorunlu kalıyor ve şema değişmiyor.
+- Aynı metne ikinci kez verilen rıza yeni kayıt açmıyor. Eski metin sürümüyle rıza alınmıyor (K-32).
+- Denetim kaydı:
+  - Rıza: `consent.grant`, aktör aday.
+  - Fotoğraf: `biometric.enroll`, aktör yönetici; `NewValue`'da `candidateId` ve rıza sürümü.
+- Süren sınavı olan adayın fotoğrafı değiştirilemiyor (409, K-27'deki kural).
+- Listeler:
+  - `GET /api/users`'a iki alan eklendi: `biometricConsent` ve `photoEnrolledAt`. Eski alanlar aynı.
+  - `GET /api/me/biometric`'e `consentGiven` eklendi.
+- Önyüz:
+  - Yönetici kullanıcılar sayfasında aday satırında "Kayıt fotoğrafı" düğmesi ve fotoğraf durumu var.
+  - Adayın "Kayıt fotoğrafı" sayfası artık yalnızca rıza, durum ve rızayı geri alma için.
+  - "Sınavlarım", genel bakış ve sınav kartındaki "yükle" metinleri "Durumu gör" oldu.
+- **Rıza metni:** Biyometrik aydınlatma metni hâlâ "Yüklediğiniz kayıt fotoğrafından" diyor. Metin hukuki içerik olduğu ve değiştirilemediği (K-32) için göçle değiştirilmedi; yönetici Ayarlar'dan yeni sürüm yayımlamalı ("sınav sorumlusunun yüklediği kayıt fotoğrafından").
+
+**Fotoğrafta kırpma alanı.** Yönetici fotoğrafı seçince ya da kameradan çekince vesikalık oranında (3:4) bir kırpma alanı açılıyor.
+- Fotoğraf sürüklenip yakınlaştırılıyor; oval, yüzün yerini gösteriyor.
+- Klavyeyle de kullanılabiliyor: ok tuşları kaydırıyor, +/- yakınlaştırıyor.
+- Kırpılan bölüm tarayıcıda JPEG'e çevrilip eskisi gibi küçültülerek gönderiliyor (S2).
+- Kod: `features/biometric/PhotoCropper.tsx`, hesap `cropImage.ts`.
+
+**Sınav ekranında kamera görüntüsü.** Sağ alt köşede adayın kendi görüntüsü duruyor. İzleme için açılan akışın aynısı gösteriliyor; ikinci bir kamera açılmıyor, gönderilen kareler değişmiyor. Görüntü yalnızca ekranda aynalı (K-45'teki işaret notu geçerli). Kod: `ExamCameraPreview.tsx`, akış `useExamMonitoring().stream`.
+
+**Sınav tam ekranda.** Tarayıcılar tam ekranı yalnızca kullanıcı tıklaması anında açıyor.
+- Bu yüzden "Yüzümü doğrula ve sınavı başlat" düğmesine basılınca tam ekran isteniyor. Doğrulama başarısız olursa tam ekrandan çıkılıyor.
+- Sınav sırasında tam ekrandan çıkılırsa sorular gizleniyor ve "Tam ekrana dön" ekranı geliyor (izin ekranındaki bulanık kâğıt düzeni). Süre işliyor.
+- Çıkış eskisi gibi `FULLSCREEN_EXIT` olarak kaydediliyor (K-30).
+- Tam ekranı desteklemeyen tarayıcıda bu ekran çıkmıyor.
+- Eski küçük "Tam ekrana geç" ikonu kaldırıldı.
+
+**Doğrulamada yeşil gösterge.** Kimlik doğrulama geçince kamera çerçevesi ve oval yeşile dönüyor ve "Kimliğiniz doğrulandı" yazısı çıkıyor. 1,2 sn sonra sınav ekranına geçiliyor. Renk tek başına anlam taşımıyor; yazı da var.
+
+**"Ajan bekleniyor" yazısı kaldırıldı; ajan kendiliğinden eşleşiyor.**
+- Eşleştirme adımı açılınca sayfa birkaç saniyede bir `127.0.0.1:47321/pair` adresine `no-cors` bir GET atıyor. İçerik okunmuyor, kod gönderilmiyor; yalnızca bağlantı kuruluyor mu diye bakılıyor.
+- Ajan yanıt verirse eşleştirme aday düğmeye basmadan başlıyor ("Ajan bulundu, eşleştiriliyor").
+- Ajan yoksa yazı "Ajan bu bilgisayarda bulunamadı" ve ne yapılacağı. Dönen simge yok.
+- Kendiliğinden eşleştirme bir kez deneniyor; başarısız olursa hata gösteriliyor ve "Ajanla eşleştir" düğmesi duruyor.
+- Ajan tarafında değişiklik yok.
+
+**Değerlendirici paneli: karar bölümü ve risk grafiği geri geldi.** K-40'taki birleştirmede Şeyma'nın S5 ekranındaki iki bölüm yeni tasarıma geçmemişti; ekip bunları silinmiş gördü.
+- **Karar bölümü artık her zaman görünüyor** ve sol sütunda, skor gerekçesinin altında duruyor (sağda olay ayrıntısı ve notlar); önceden sayfanın en altına tek başına düşüyordu:
+  - Karar bekleyen dosyada eskisi gibi karar seçenekleri ve basılı tutarak onay.
+  - Karar verilmişse kararın özeti.
+  - İşaretsiz dosyada "Bu dosya için karar gerekmiyor" ve nedeni.
+
+  Kural değişmedi: karar yalnızca işaretli, tamamlanmış oturumda (K-31, FR-27). Denemedeki oturumlar eşiğin altında kaldığı için (skor 6,8 ve 2,6) bölüm hiç çıkmamıştı.
+- **"Risk skorunun zaman içindeki değişimi" ayrı bir grafik oldu.** S5'teki `RiskChart`'ın karşılığı, ama `recharts` yerine SVG (K-40'ta bağımlılık kaldırılmıştı). Üzerine gelince o anki ölçüm görünüyor; ekran okuyucu için tablo da var.
+- **Kanıt kareleri galerisi eklendi.** Oturumdaki bütün kareler tek bölümde; kareye tıklayınca olay seçiliyor.
+
+**Kanıt videosu yok, kanıt kare (K-26 değişmedi).** "Kanıt videosu çekilmiyor" notu incelendi:
+- Sistem tasarım gereği olay başına tek kare saklıyor; video kaydı GAB'da yok.
+- Denemede kare hattı çalışıyordu: aday3'ün telefon olayında JPEG kare kayıtlı ve imzalı bağlantıyla açılıyor.
+- aday1'in oturumunda kamera olayı olmadığı için kare de yoktu.
+
+Galeri ve açıklama metni ("video kaydı yapılmaz") bu yüzden eklendi.
+
+**Başka kartların dosyalarında yapılan değişiklikler.** Açık PR'larla çakışma yok.
+
+| Dosya (kart, kişi) | Değişiklik | Neden | Davranış değişti mi? |
+|---|---|---|---|
+| `BiometricEnrollmentService.cs`, `BiometricsController.cs` (A3, Ayşe) | Rıza ve fotoğraf ayrıldı; aday ucu kaldırıldı | Vesikalığı yönetici yüklüyor | **Evet:** `POST /api/me/photo` yok |
+| `UsersController.cs`, `UserService.cs`, `UserModels.cs` (E2/E6) | Fotoğraf ucu; listede iki yeni alan | Aynı | Yalnızca ekleme |
+| `ServerTexts.cs` (UI1) | Yeni metinlerin İngilizcesi; kullanılmayan aday metinleri çıktı | K-48 kapsama testi | Hayır |
+| Biyometri entegrasyon testleri, `CandidateFlowE2ETests.cs` (A3, E5a) | Yeni akışa göre: aday rıza verir, yönetici yükler | Uç değişti | Sınanan davranış aynı (FR-04, FR-05, K-27) |
+| `ReferencePhotoPage.tsx`, `referencePhoto.test.tsx`, `api/profile.ts` (S2/UI1, Yağmur, Şeyma) | Aday sayfası yalnızca rıza ve durum | Aynı | Evet, aday artık yükleyemiyor |
+| `PhotoPicker.tsx` (S2) | Değişmedi; yönetici penceresinde kullanılıyor | — | Hayır |
+| `ExamPage.tsx`, `ExamInterruptions.tsx`, `useExamMonitoring.ts`, `ExamPage.css` (S3/S4, Yağmur, Şeyma) | Kamera önizlemesi, tam ekran ekranı; akış önizlemeye açıldı | Deneme notu | Kare/ses gönderimi, izin akışı aynı; `examPage.test.tsx`'in 26 testi değişmeden geçiyor |
+| `IdentityStep.tsx`, `CameraView.tsx/.css` (S2, Yağmur) | Doğrulama tıklamasında tam ekran; yeşil durum (`verified`, isteğe bağlı) | Deneme notu | Hayır; eski çağrılar aynı |
+| `AgentStep.tsx`, `api/agentPairing.ts`, `preflight.test.tsx` (S3/Y1) | Ajan yoklaması ve kendiliğinden eşleştirme; eşleştirme testi düğmesiz akışa göre, "bulunamadı" testi eklendi | Deneme notu | Evet: ajan açıksa eşleştirme kendiliğinden |
+| `SessionDetailPage.tsx`, `review.css`, `review.test.tsx` (S5) | Karar bölümü her zaman, risk grafiği, kanıt galerisi; "karar gerekmeyen" testi yeni metne göre | Deneme notu | Karar kuralı aynı |
+| `MyExamsPage.tsx`, `ExamCard.tsx`, `examStatus.ts`, `CandidateOverview.tsx`, `SettingsPage.tsx` ve iki test (UI1, Yağmur) | Yalnızca metin | Fotoğrafı yönetici yüklüyor | Hayır |
 
 ---
 

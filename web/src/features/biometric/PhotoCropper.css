@@ -1,0 +1,59 @@
+.cropper {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.cropper-view {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cropper-view:active {
+  cursor: grabbing;
+}
+
+.cropper-view:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.cropper-image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* Yüz kılavuzu: ovalin dışı hafif karartılır, böylece kırpılan alanın içi ve yüzün yeri birlikte görünür. */
+.cropper-oval {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 12%;
+  height: 58%;
+  border: 2px dashed rgb(255 255 255 / 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 0.28);
+  pointer-events: none;
+}
+
+.cropper-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: min(100%, 270px);
+  font-size: var(--font-size-sm);
+}
+
+.cropper-zoom input {
+  flex: 1;
+  accent-color: var(--color-primary);
+}

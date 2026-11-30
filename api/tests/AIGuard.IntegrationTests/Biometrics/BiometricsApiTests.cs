@@ -36,17 +36,28 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         return client;
     }
 
-    private static MultipartFormDataContent PhotoForm(byte[] photo, bool consent = true)
+    private static MultipartFormDataContent PhotoForm(byte[] photo)
     {
         var file = new ByteArrayContent(photo);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
-        return new MultipartFormDataContent
-        {
-            { file, "photo", "foto.jpg" },
-            { new StringContent(consent ? "true" : "false"), "consent" },
-            { new StringContent(ConsentText.InitialBiometricVersion), "consentTextVersion" },
-        };
+        return new MultipartFormDataContent { { file, "photo", "foto.jpg" } };
     }
+
+    private static Task<HttpResponseMessage> GiveConsentAsync(HttpClient candidate, string version = ConsentText.InitialBiometricVersion) =>
+        candidate.PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = version });
+
+    private async Task<User> AdminAsync()
+    {
+        await using var db = fx.CreateContext();
+        var admin = TestData.UserWithRole(UserRole.Admin);
+        db.Users.Add(admin);
+        await db.SaveChangesAsync();
+        return admin;
+    }
+
+    /// <summary>Kayıt fotoğrafını yönetici yüklüyor (ekip kararı 30 Kasım).</summary>
+    private async Task<HttpResponseMessage> UploadAsync(WebApplicationFactory<Program> factory, Guid candidateId, byte[]? photo = null) =>
+        await As(factory, await AdminAsync()).PostAsync($"/api/users/{candidateId}/photo", PhotoForm(photo ?? Jpeg()));
 
     private static MultipartFormDataContent FramesForm()
     {
@@ -67,13 +78,15 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
     }
 
     [SkippableFact]
-    public async Task Candidate_uploads_photo_gives_session_consent_and_passes_verification()
+    public async Task Candidate_consents_admin_uploads_photo_and_candidate_passes_verification()
     {
         Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
         var (sessionId, candidate) = await PendingAsync();
-        var client = As(Factory(), candidate);
+        var factory = Factory();
+        var client = As(factory, candidate);
 
-        var upload = await client.PostAsync("/api/me/photo", PhotoForm(Jpeg()));
+        var biometricConsent = await GiveConsentAsync(client);
+        var upload = await UploadAsync(factory, candidate.Id);
         var consent = await client.PostAsJsonAsync($"/api/sessions/{sessionId}/consent",
             new { accepted = true, textVersion = ConsentText.InitialSessionVersion });
 
@@ -86,6 +99,7 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
 
         var verify = await client.PostAsync($"/api/sessions/{sessionId}/verify", FramesForm());
 
+        Assert.Equal(HttpStatusCode.NoContent, biometricConsent.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, upload.StatusCode);
         Assert.Equal(HttpStatusCode.OK, consent.StatusCode);
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
@@ -109,7 +123,9 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         }
 
         var before = await client.GetFromJsonAsync<Application.Biometrics.BiometricStatus>("/api/me/biometric");
-        await client.PostAsync("/api/me/photo", PhotoForm(Jpeg()));
+        await GiveConsentAsync(client);
+        var consented = await client.GetFromJsonAsync<Application.Biometrics.BiometricStatus>("/api/me/biometric");
+        await UploadAsync(factory, candidate.Id);
         var afterResponse = await client.GetAsync("/api/me/biometric");
         var afterJson = await afterResponse.Content.ReadAsStringAsync();
         var after = await afterResponse.Content.ReadFromJsonAsync<Application.Biometrics.BiometricStatus>();
@@ -118,12 +134,16 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         var asReviewer = await As(factory, reviewer).GetAsync("/api/me/biometric");
 
         Assert.False(before!.Enrolled);
+        Assert.False(before.ConsentGiven);
+        Assert.True(consented!.ConsentGiven);
+        Assert.False(consented.Enrolled);
         Assert.True(after!.Enrolled);
         Assert.NotNull(after.EnrolledAt);
         Assert.Equal(ConsentText.InitialBiometricVersion, after.ConsentTextVersion);
         Assert.Equal("no-store", afterResponse.Headers.CacheControl?.ToString());
         Assert.DoesNotContain("vector", afterJson, StringComparison.OrdinalIgnoreCase);
         Assert.False(withdrawn!.Enrolled);
+        Assert.False(withdrawn.ConsentGiven);
         Assert.Equal(HttpStatusCode.Forbidden, asReviewer.StatusCode);
     }
 
@@ -132,28 +152,37 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
     {
         Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
         var (sessionId, candidate) = await PendingAsync();
-        var client = As(Factory(), candidate);
+        var factory = Factory();
+        var client = As(factory, candidate);
 
-        var noConsent = await client.PostAsync("/api/me/photo", PhotoForm(Jpeg(), consent: false));
-        var notImage = await client.PostAsync("/api/me/photo", PhotoForm("<svg></svg>"u8.ToArray()));
+        var noConsent = await UploadAsync(factory, candidate.Id);
+        var oldText = await GiveConsentAsync(client, "kvkk-biometric-v0");
+        await GiveConsentAsync(client);
+        var notImage = await UploadAsync(factory, candidate.Id, "<svg></svg>"u8.ToArray());
+        var unknownUser = await UploadAsync(factory, Guid.NewGuid());
         var missingAnswer = await client.PostAsJsonAsync($"/api/sessions/{sessionId}/consent", new { textVersion = "x" });
 
-        Assert.Equal(HttpStatusCode.BadRequest, noConsent.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, noConsent.StatusCode);
+        Assert.Contains("rıza vermedi", await noConsent.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, oldText.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, notImage.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknownUser.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, missingAnswer.StatusCode); // eksik alan oturumu iptal etmiyor
     }
 
     [SkippableFact]
-    public async Task Rejected_photo_tells_the_candidate_what_to_fix()
+    public async Task Rejected_photo_tells_the_admin_what_to_fix()
     {
         Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
         var (_, candidate) = await PendingAsync();
         var faces = new FakeFaceService { EnrollResult = FaceEnrollResult.Rejection(FaceIssue.MultipleFaces) };
+        var factory = Factory(faces);
+        await GiveConsentAsync(As(factory, candidate));
 
-        var response = await As(Factory(faces), candidate).PostAsync("/api/me/photo", PhotoForm(Jpeg()));
+        var response = await UploadAsync(factory, candidate.Id);
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-        Assert.Contains("yalnızca siz olmalısınız", await response.Content.ReadAsStringAsync());
+        Assert.Contains("yalnızca aday olmalı", await response.Content.ReadAsStringAsync());
     }
 
     [SkippableFact]
@@ -162,11 +191,13 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
         var (sessionId, candidate) = await PendingAsync();
         var faces = new FakeFaceService();
-        var client = As(Factory(faces), candidate);
-        await client.PostAsync("/api/me/photo", PhotoForm(Jpeg()));
+        var factory = Factory(faces);
+        var client = As(factory, candidate);
+        await GiveConsentAsync(client);
+        await UploadAsync(factory, candidate.Id);
 
         faces.Unavailable = true;
-        var upload = await client.PostAsync("/api/me/photo", PhotoForm(Jpeg())); // yeniden yükleme, rıza adımında
+        var upload = await UploadAsync(factory, candidate.Id); // yeniden yükleme, rıza adımında
         await using (var db = fx.CreateContext())
         {
             await db.ExamSessions.Where(s => s.Id == sessionId)
@@ -186,7 +217,7 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
     }
 
     [SkippableFact]
-    public async Task Only_the_candidate_who_owns_the_session_can_use_the_endpoints()
+    public async Task Only_the_session_owner_uses_session_endpoints_and_only_admins_upload_photos()
     {
         Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
         var factory = Factory();
@@ -200,13 +231,15 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
             await db.SaveChangesAsync();
         }
 
-        var anonymous = await factory.CreateClient().PostAsync("/api/me/photo", PhotoForm(Jpeg()));
-        var asReviewer = await As(factory, reviewer).PostAsync("/api/me/photo", PhotoForm(Jpeg()));
+        var anonymous = await factory.CreateClient().PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = ConsentText.InitialBiometricVersion });
+        var asReviewer = await As(factory, reviewer).PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = ConsentText.InitialBiometricVersion });
+        var candidateUploads = await As(factory, otherCandidate).PostAsync($"/api/users/{otherCandidate.Id}/photo", PhotoForm(Jpeg()));
         var foreignSession = await As(factory, otherCandidate).PostAsJsonAsync($"/api/sessions/{sessionId}/consent",
             new { accepted = false });
 
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, asReviewer.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, candidateUploads.StatusCode); // aday kendi fotoğrafını yükleyemiyor
         Assert.Equal(HttpStatusCode.NotFound, foreignSession.StatusCode); // başkasının oturumunu iptal edemiyor
     }
 }

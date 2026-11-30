@@ -31,7 +31,7 @@ describe('genel bakış (K-43)', () => {
     const next = await screen.findByRole('region', { name: 'Sıradaki sınavınız' })
     expect(within(next).getByText('Güz Genel Yetenek')).toBeInTheDocument()
     expect(within(next).getByText(/1 gün \d+ saat sonra açılıyor/)).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Hazırlık listesi' })).getByRole('link', { name: /Yükle/ })).toHaveAttribute('href', '/profile/photo')
+    expect(within(screen.getByRole('region', { name: 'Hazırlık listesi' })).getByRole('link', { name: /Durumu gör/ })).toHaveAttribute('href', '/profile/photo')
   })
 
   it('yan menü daraltılır ve tercih hatırlanır', async () => {

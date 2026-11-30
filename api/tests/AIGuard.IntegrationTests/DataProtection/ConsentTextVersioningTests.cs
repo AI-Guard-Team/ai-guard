@@ -27,14 +27,14 @@ public class ConsentTextVersioningTests(PostgresFixture fx) : IClassFixture<Post
 
         Assert.Equal("kvkk-biometric-v2", (await new ConsentTextService(db).GetCurrentAsync(ConsentType.Biometric))?.Version);
 
-        // Kayıt fotoğrafı: eski metinle reddediliyor, yenisiyle kabul.
+        // Biyometrik rıza: eski metinle reddediliyor, yenisiyle kabul; fotoğraf yenisine bağlanıyor.
         var candidate = TestData.Candidate();
         db.Users.Add(candidate);
         await db.SaveChangesAsync();
         var enrollment = Enrollment(db, new FakeFaceService());
-        Assert.Equal(EnrollStatus.ConsentVersionMismatch,
-            (await enrollment.EnrollAsync(candidate.Id, true, ConsentText.InitialBiometricVersion, Jpeg())).Status);
-        Assert.Equal(EnrollStatus.Enrolled, (await enrollment.EnrollAsync(candidate.Id, true, "kvkk-biometric-v2", Jpeg())).Status);
+        Assert.Equal(ConsentGrantStatus.VersionMismatch, await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion));
+        Assert.Equal(ConsentGrantStatus.Granted, await enrollment.GrantConsentAsync(candidate.Id, "kvkk-biometric-v2"));
+        Assert.Equal(EnrollStatus.Enrolled, (await enrollment.EnrollAsync(candidate.Id, candidate.Id, Jpeg())).Status);
 
         // Oturum rızası da aynı kural.
         var session = await PendingSessionAsync(db, SessionState.ConsentPending, enrolled: false);

@@ -17,6 +17,10 @@ export interface UserSummary {
   createdAt: string
   /** Son başarılı giriş (K-49); hiç girmediyse null. */
   lastLoginAt: string | null
+  /** Aday geri alınmamış biyometrik açık rıza vermiş; kayıt fotoğrafı ancak bu durumda yüklenebilir. */
+  biometricConsent?: boolean
+  /** Kayıt fotoğrafının (yüz şablonunun) yüklendiği an; yoksa null. */
+  photoEnrolledAt?: string | null
 }
 
 export interface Created {
@@ -30,6 +34,13 @@ export function listUsers(role?: UserRole, signal?: AbortSignal): Promise<UserSu
 /** Hesap açar ve davet e-postası gönderir (şifre belirleme bağlantısı, K-20). */
 export function createUser(body: { fullName: string; email: string; role: UserRole }): Promise<Created> {
   return apiRequest<Created>('/api/users', { method: 'POST', body })
+}
+
+/** Adayın kayıt fotoğrafını yönetici yükler (`POST /api/users/{id}/photo`, ekip kararı 30 Kasım). */
+export function uploadCandidatePhoto(userId: string, photo: Blob): Promise<void> {
+  const body = new FormData()
+  body.append('photo', photo, photo instanceof File ? photo.name : 'vesikalik.jpg')
+  return apiRequest(`/api/users/${userId}/photo`, { method: 'POST', body })
 }
 
 export function updateUser(id: string, body: { role?: UserRole; isActive?: boolean }): Promise<void> {

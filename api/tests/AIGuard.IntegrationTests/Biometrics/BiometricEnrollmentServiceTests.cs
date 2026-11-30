@@ -12,16 +12,19 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
     private void RequireDb() => Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
 
     [SkippableFact]
-    public async Task Photo_is_turned_into_an_encrypted_vector_with_a_consent_record()
+    public async Task Admin_photo_is_turned_into_an_encrypted_vector_bound_to_the_candidates_consent()
     {
         RequireDb();
         await using var db = fx.CreateContext();
         var candidate = TestData.Candidate();
-        db.Users.Add(candidate);
+        var admin = TestData.UserWithRole(UserRole.Admin);
+        db.Users.AddRange(candidate, admin);
         await db.SaveChangesAsync();
+        var enrollment = Enrollment(db, new FakeFaceService());
+        Assert.Equal(ConsentGrantStatus.Granted, await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion));
         var photo = Jpeg();
 
-        var status = await Enrollment(db, new FakeFaceService()).EnrollAsync(candidate.Id, true, ConsentText.InitialBiometricVersion, photo);
+        var status = await enrollment.EnrollAsync(admin.Id, candidate.Id, photo);
 
         var template = await db.ReferenceFaceTemplates.AsNoTracking().SingleAsync(t => t.UserId == candidate.Id);
         var consent = await db.ConsentRecords.AsNoTracking().SingleAsync(c => c.Id == template.ConsentRecordId);
@@ -29,18 +32,34 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
 
         Assert.Equal(EnrollStatus.Enrolled, status.Status);
         Assert.Equal(Vector(1), FaceVector.FromBytes(plain));
-        Assert.Equal((ConsentType.Biometric, ConsentText.InitialBiometricVersion), (consent.Type, consent.TextVersion));
+        Assert.Equal((candidate.Id, ConsentType.Biometric, ConsentText.InitialBiometricVersion), (consent.UserId, consent.Type, consent.TextVersion));
         Assert.All(photo, b => Assert.Equal(0, b)); // ham fotoğraf bellekte de bırakılmıyor
-        Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "biometric.enroll" && a.ActorUserId == candidate.Id));
+        Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "biometric.enroll" && a.ActorUserId == admin.Id));
+        Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "consent.grant" && a.ActorUserId == candidate.Id));
+        Assert.True((await enrollment.GetStatusAsync(candidate.Id)) is { Enrolled: true, ConsentGiven: true });
+    }
+
+    [SkippableFact]
+    public async Task Granting_the_same_consent_twice_opens_a_single_record()
+    {
+        RequireDb();
+        await using var db = fx.CreateContext();
+        var candidate = TestData.Candidate();
+        db.Users.Add(candidate);
+        await db.SaveChangesAsync();
+        var enrollment = Enrollment(db, new FakeFaceService());
+
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
+
+        Assert.Equal(1, await db.ConsentRecords.CountAsync(c => c.UserId == candidate.Id));
+        Assert.True((await enrollment.GetStatusAsync(candidate.Id)) is { Enrolled: false, ConsentGiven: true });
     }
 
     [SkippableTheory]
-    [InlineData(false, "kvkk-biometric-v1", true, UserRole.Candidate, EnrollStatus.ConsentRequired)]
-    [InlineData(true, "kvkk-biometric-v0", true, UserRole.Candidate, EnrollStatus.ConsentVersionMismatch)]
-    [InlineData(true, "kvkk-biometric-v1", false, UserRole.Candidate, EnrollStatus.InvalidImage)]
-    [InlineData(true, "kvkk-biometric-v1", true, UserRole.Reviewer, EnrollStatus.NotCandidate)]
-    public async Task Invalid_requests_never_reach_the_vision_service(
-        bool consent, string version, bool jpeg, UserRole role, EnrollStatus expected)
+    [InlineData("kvkk-biometric-v0", UserRole.Candidate, ConsentGrantStatus.VersionMismatch)]
+    [InlineData("kvkk-biometric-v1", UserRole.Reviewer, ConsentGrantStatus.NotCandidate)]
+    public async Task Consent_needs_the_current_text_and_a_candidate(string version, UserRole role, ConsentGrantStatus expected)
     {
         RequireDb();
         await using var db = fx.CreateContext();
@@ -48,13 +67,57 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         user.Role = role;
         db.Users.Add(user);
         await db.SaveChangesAsync();
-        var faces = new FakeFaceService();
 
-        var status = await Enrollment(db, faces).EnrollAsync(user.Id, consent, version, jpeg ? Jpeg() : "GIF89a"u8.ToArray());
+        Assert.Equal(expected, await Enrollment(db, new FakeFaceService()).GrantConsentAsync(user.Id, version));
+        Assert.False(await db.ConsentRecords.AnyAsync(c => c.UserId == user.Id));
+    }
+
+    [SkippableTheory]
+    [InlineData(false, true, UserRole.Candidate, EnrollStatus.ConsentRequired)]
+    [InlineData(true, false, UserRole.Candidate, EnrollStatus.InvalidImage)]
+    [InlineData(true, true, UserRole.Reviewer, EnrollStatus.NotCandidate)]
+    public async Task Invalid_requests_never_reach_the_vision_service(bool consent, bool jpeg, UserRole role, EnrollStatus expected)
+    {
+        RequireDb();
+        await using var db = fx.CreateContext();
+        var user = TestData.Candidate();
+        var admin = TestData.UserWithRole(UserRole.Admin);
+        db.Users.AddRange(user, admin);
+        await db.SaveChangesAsync();
+        var faces = new FakeFaceService();
+        var enrollment = Enrollment(db, faces);
+        if (consent)
+        {
+            await enrollment.GrantConsentAsync(user.Id, ConsentText.InitialBiometricVersion);
+        }
+
+        user.Role = role;
+        await db.SaveChangesAsync();
+        var status = await enrollment.EnrollAsync(admin.Id, user.Id, jpeg ? Jpeg() : "GIF89a"u8.ToArray());
 
         Assert.Equal(expected, status.Status);
         Assert.Equal(0, faces.Calls);
-        Assert.False(await db.ConsentRecords.AnyAsync(c => c.UserId == user.Id));
+        Assert.False(await db.ReferenceFaceTemplates.AnyAsync(t => t.UserId == user.Id));
+    }
+
+    [SkippableFact]
+    public async Task Photo_cannot_be_uploaded_after_consent_is_withdrawn()
+    {
+        RequireDb();
+        await using var db = fx.CreateContext();
+        var candidate = TestData.Candidate();
+        var admin = TestData.UserWithRole(UserRole.Admin);
+        db.Users.AddRange(candidate, admin);
+        await db.SaveChangesAsync();
+        var faces = new FakeFaceService();
+        var enrollment = Enrollment(db, faces);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
+        await enrollment.WithdrawConsentAsync(candidate.Id);
+
+        var status = await enrollment.EnrollAsync(admin.Id, candidate.Id, Jpeg());
+
+        Assert.Equal(EnrollStatus.ConsentRequired, status.Status);
+        Assert.Equal(0, faces.Calls);
     }
 
     [SkippableFact]
@@ -66,12 +129,13 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         db.Users.Add(candidate);
         await db.SaveChangesAsync();
         var faces = new FakeFaceService { EnrollResult = FaceEnrollResult.Rejection(FaceIssue.MultipleFaces) };
+        var enrollment = Enrollment(db, faces);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
 
-        var status = await Enrollment(db, faces).EnrollAsync(candidate.Id, true, ConsentText.InitialBiometricVersion, Jpeg());
+        var status = await enrollment.EnrollAsync(candidate.Id, candidate.Id, Jpeg());
 
         Assert.Equal(new EnrollResult(EnrollStatus.NoUsableFace, FaceIssue.MultipleFaces), status);
         Assert.False(await db.ReferenceFaceTemplates.AnyAsync(t => t.UserId == candidate.Id));
-        Assert.False(await db.ConsentRecords.AnyAsync(c => c.UserId == candidate.Id));
     }
 
     [SkippableFact]
@@ -82,7 +146,7 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         var session = await PendingSessionAsync(db, SessionState.InProgress);
 
         var status = await Enrollment(db, new FakeFaceService { EnrollResult = FaceEnrollResult.Ok(Vector(2)) })
-            .EnrollAsync(session.CandidateId, true, ConsentText.InitialBiometricVersion, Jpeg());
+            .EnrollAsync(session.CandidateId, session.CandidateId, Jpeg());
 
         Assert.Equal(EnrollStatus.SessionActive, status.Status);
     }

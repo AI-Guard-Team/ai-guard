@@ -43,6 +43,8 @@ export function useExamMonitoring({ sessionId, state, onStateChange }: Options) 
   const streamRef = useRef<MediaStream | null>(null)
   const refresh = useRef(onStateChange)
   const [live, setLive] = useState(false)
+  // Sınav ekranındaki kamera önizlemesi aynı akışı gösteriyor (ekip kararı 30 Kasım); ikinci bir kamera açılmıyor.
+  const [preview, setPreview] = useState<MediaStream | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [requesting, setRequesting] = useState(false)
 
@@ -56,6 +58,7 @@ export function useExamMonitoring({ sessionId, state, onStateChange }: Options) 
     stopStream(streamRef.current)
     streamRef.current = null
     setLive(false)
+    setPreview(null)
     try {
       await reportPermission(sessionId, false)
     } catch {
@@ -108,6 +111,7 @@ export function useExamMonitoring({ sessionId, state, onStateChange }: Options) 
       dispose = capture.dispose
       setError(null)
       setLive(true)
+      setPreview(stream)
       const onRejected = (caught: unknown) => {
         // 409: oturum artık sürmüyor (izin, kesinti, teslim); güncel durumu al. Diğer hatalar yoklamaya kalır.
         if (caught instanceof ApiError && caught.status === 409) refresh.current()
@@ -206,6 +210,8 @@ export function useExamMonitoring({ sessionId, state, onStateChange }: Options) 
     live: live && state === 'InProgress',
     // Sorular yalnızca kamera ve mikrofon açıkken (S4). Bağlantı kesikken akış açık kaldığı için sorular da görünüyor.
     ready: live && (state === 'InProgress' || state === 'Disconnected'),
+    /** Önizleme için açık akış; sorular görünürken adayın kendini görmesi için. */
+    stream: live && (state === 'InProgress' || state === 'Disconnected') ? preview : null,
     error: supported() ? error : pick(messages).unsupported,
     requesting,
     requestPermission,

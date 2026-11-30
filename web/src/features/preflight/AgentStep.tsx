@@ -1,6 +1,7 @@
-import { CircleCheck, Link2, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
-import { PairingError, pairAgent } from '../../api/agentPairing'
+import { CircleCheck, Link2, LoaderCircle, MonitorX, RefreshCw, TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AGENT_STATUS_POLL_MS } from '../../api/sessions'
+import { PairingError, isAgentReachable, pairAgent } from '../../api/agentPairing'
 import { ApiError } from '../../api/client'
 import { continueAgent, type AgentContinueMode, type AgentStatus } from '../../api/sessions'
 import { Alert } from '../../components/Alert'
@@ -20,10 +21,12 @@ const messages = defineMessages({
     text: 'Ajan yalnızca sınav süresince çalışır; sanal makine, uzak masaüstü, VPN ve yasaklı uygulamaları denetler. Kişisel dosyalarınız taranmaz, süreç listeniz sunucuya gönderilmez.',
     indicatedTitle: 'Sınav kurallarına aykırı göstergeler var',
     checkingTitle: 'Ajan eşleşti, cihaz denetleniyor',
-    waitingTitle: 'Ajan bekleniyor',
+    waitingTitle: 'Ajan bu bilgisayarda bulunamadı',
+    foundTitle: 'Ajan bulundu, eşleştiriliyor',
     indicatedText: 'Aşağıdakileri düzeltip yeniden kontrol edin. Düzeltemiyorsanız gerekçe yazarak devam edebilirsiniz.',
     checkingText: 'Sorun yoksa birkaç saniye içinde sonraki adıma geçilir.',
-    waitingText: 'Ajanı çalıştırıp eşleştirin. Durum birkaç saniyede bir yenilenir.',
+    waitingText: 'Güvenlik ajanını çalıştırın. Ajan açıldığında sayfa onu kendiliğinden bulup eşleştirir; bulamazsa "Ajanla eşleştir"e basın.',
+    foundText: 'Bu birkaç saniye sürer; sayfadan ayrılmayın.',
     warnings: 'Ajan uyarıları',
     recheck: 'Düzelttim, tekrar kontrol et',
     pairing: 'Eşleştiriliyor…',
@@ -43,10 +46,12 @@ const messages = defineMessages({
     text: 'The agent only runs during the exam and checks for virtual machines, remote desktop, VPN and forbidden apps. Your personal files are not scanned and your process list is not sent to the server.',
     indicatedTitle: 'Indicators against the exam rules were found',
     checkingTitle: 'Agent paired, checking the device',
-    waitingTitle: 'Waiting for the agent',
+    waitingTitle: 'The agent was not found on this computer',
+    foundTitle: 'Agent found, pairing',
     indicatedText: 'Fix the items below and check again. If you cannot fix them, you can continue by writing a justification.',
     checkingText: 'If everything is fine you move to the next step in a few seconds.',
-    waitingText: 'Start the agent and pair it. The status refreshes every few seconds.',
+    waitingText: 'Start the security agent. When it opens, the page finds and pairs it automatically; if it does not, press "Pair with agent".',
+    foundText: 'This takes a few seconds; stay on this page.',
     warnings: 'Agent warnings',
     recheck: 'I fixed it, check again',
     pairing: 'Pairing…',
@@ -79,6 +84,8 @@ export function AgentStep({ sessionId, onAdvance }: { sessionId: string; onAdvan
   const { status, refresh } = useAgentStatus(sessionId, onAdvance)
   const [pending, setPending] = useState<'pair' | 'continue' | 'refresh' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Kendiliğinden eşleştirme bir kez denenir; başarısız olursa hata gösterilir ve aday düğmeyle yeniden dener.
+  const autoTried = useRef(false)
 
   const pair = async () => {
     setPending('pair')
@@ -120,6 +127,32 @@ export function AgentStep({ sessionId, onAdvance }: { sessionId: string; onAdvan
   }
 
   const phase = phaseOf(status)
+
+  // Ajan açıksa aday düğmeye basmadan eşleştirilir (ekip kararı 30 Kasım: "Ajan bekleniyor" yazısı görünmemeli).
+  // Ajan kapalıysa birkaç saniyede bir yeniden bakılır; açılınca eşleştirme başlar.
+  const waiting = phase === 'waiting' && status !== null
+  const pairRef = useRef(pair)
+  useEffect(() => {
+    pairRef.current = pair
+  })
+  useEffect(() => {
+    if (!waiting) return
+    let alive = true
+    const probe = async () => {
+      if (autoTried.current || document.visibilityState !== 'visible') return
+      if (!(await isAgentReachable()) || !alive || autoTried.current) return
+      autoTried.current = true
+      await pairRef.current()
+    }
+    void probe()
+    const timer = window.setInterval(() => void probe(), AGENT_STATUS_POLL_MS)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [waiting])
+
+  const pairing = pending === 'pair'
   const showNoAgent = status?.canContinueWithoutAgent === true && status.canContinueIndicated !== true
 
   return (
@@ -136,15 +169,17 @@ export function AgentStep({ sessionId, onAdvance }: { sessionId: string; onAdvan
           <TriangleAlert size={22} aria-hidden="true" />
         ) : phase === 'checking' ? (
           <CircleCheck size={22} aria-hidden="true" />
-        ) : (
+        ) : pairing ? (
           <LoaderCircle size={22} className="spinner" aria-hidden="true" />
+        ) : (
+          <MonitorX size={22} aria-hidden="true" />
         )}
         <div>
           <p className="agent-status-title">
-            {phase === 'indicated' ? m.indicatedTitle : phase === 'checking' ? m.checkingTitle : m.waitingTitle}
+            {phase === 'indicated' ? m.indicatedTitle : phase === 'checking' ? m.checkingTitle : pairing ? m.foundTitle : m.waitingTitle}
           </p>
           <p className="agent-status-text">
-            {phase === 'indicated' ? m.indicatedText : phase === 'checking' ? m.checkingText : m.waitingText}
+            {phase === 'indicated' ? m.indicatedText : phase === 'checking' ? m.checkingText : pairing ? m.foundText : m.waitingText}
           </p>
         </div>
       </div>

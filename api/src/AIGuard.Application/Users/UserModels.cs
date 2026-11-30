@@ -19,6 +19,8 @@ public enum InviteStatus
 }
 
 /// <summary>Yönetici kullanıcı listesindeki satır. Şifre özeti ve belirteçler hiçbir zaman dönmüyor.</summary>
+/// <param name="BiometricConsent">Aday geri alınmamış biyometrik açık rıza vermiş; fotoğraf ancak bu durumda yüklenebilir.</param>
+/// <param name="PhotoEnrolledAt">Kayıt fotoğrafının (yüz şablonunun) yüklendiği an; yoksa null.</param>
 public sealed record UserSummary(
     Guid Id,
     string FullName,
@@ -27,7 +29,9 @@ public sealed record UserSummary(
     bool IsActive,
     InviteStatus InviteStatus,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? LastLoginAt = null);
+    DateTimeOffset? LastLoginAt = null,
+    bool BiometricConsent = false,
+    DateTimeOffset? PhotoEnrolledAt = null);
 
 public enum UserOperationStatus
 {
