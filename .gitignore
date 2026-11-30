@@ -26,6 +26,7 @@ secrets.json
 *.avi
 *.mov
 *.mkv
+/vision/tests/_data/
 *.wav
 *.mp3
 *.webm

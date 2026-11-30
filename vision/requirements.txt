@@ -12,3 +12,5 @@ onnxruntime==1.32.0
 mediapipe==1.2.3
 # mediapipe bu adı istiyor; tek opencv paketi bu olsun (başka bir opencv paketi eklemeyin, aynı cv2'yi yazarlar).
 opencv-contrib-python==5.1.0.95
+# D5: WebM/Opus ve WAV'ı bellekte çözme, 16 kHz'e yeniden örnekleme (K-51). FFmpeg wheel'in içinde; apt gerekmez.
+av==18.1.1

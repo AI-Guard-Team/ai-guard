@@ -11,6 +11,11 @@
 
 Herhangi bir dosya eksik ya da bozuksa çıkış kodu 1 (Docker derlemesi bu adımda dursun diye).
 Yalnızca standart kütüphane kullanılır; servisin ortamında ek paket gerekmez. Kaynaklar ve lisanslar: K-28.
+
+    python scripts/download_models.py --test-audio
+
+Gerçek modelle ses testleri (tests/test_audio_real.py, D5) için Silero VAD deposunun kendi test kaydını
+tests/_data/'ya indirir ve sha256'sını doğrular; model dosyalarına dokunmaz. Ses kaydı repoya eklenmez (CLAUDE.md).
 """
 
 from __future__ import annotations
@@ -40,6 +45,16 @@ DOWNLOADS = {
     "silero_vad.onnx": (
         "https://raw.githubusercontent.com/snakers4/silero-vad/v6.2.3/src/silero_vad/data/silero_vad.onnx",
         "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+    ),
+}
+
+# D5 test kaydı: Silero VAD v6.2.3 deposundaki tests/data/test.wav (MIT, depo lisansı). 60 sn, 16 kHz mono 16 bit,
+# 1,9 MB. Servise girmez; yalnızca yerel testlerde kullanılır.
+TEST_AUDIO_DIR = VISION_DIR / "tests" / "_data"
+TEST_AUDIO = {
+    "silero_test.wav": (
+        "https://raw.githubusercontent.com/snakers4/silero-vad/v6.2.3/tests/data/test.wav",
+        "89f17d9c94c4b31eb320f424628bcbc920abaddbee6e2760fd868bfb1d9a2e47",
     ),
 }
 
@@ -107,7 +122,16 @@ def main() -> int:
     default_dir = Path(os.getenv("VISION_MODEL_DIR", VISION_DIR / "models"))
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dir", type=Path, default=default_dir, help=f"model klasörü (varsayılan: {default_dir})")
+    parser.add_argument("--test-audio", action="store_true",
+                        help=f"yalnızca D5 test kaydını indir ({TEST_AUDIO_DIR})")
     args = parser.parse_args()
+
+    if args.test_audio:
+        TEST_AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+        print(f"Test kaydı klasörü: {TEST_AUDIO_DIR}")
+        results = [download(name, url, digest, TEST_AUDIO_DIR) for name, (url, digest) in TEST_AUDIO.items()]
+        return 0 if all(results) else 1
+
     model_dir: Path = args.dir
     model_dir.mkdir(parents=True, exist_ok=True)
     print(f"Model klasörü: {model_dir}")

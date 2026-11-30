@@ -49,8 +49,10 @@ COPY . .
 COPY --from=models /models /app/models
 
 # Duman testi: modelleri gerçekten yükle. Eksik bir sistem kütüphanesi ya da bozuk model dosyası, container
-# açılışta çökmeden önce derlemeyi burada açık bir hatayla durdursun.
-RUN python -c "from pathlib import Path; from app.models import load_models; load_models(Path('/app/models')); print('Modeller yüklendi')"
+# açılışta çökmeden önce derlemeyi burada açık bir hatayla durdursun. PyAV'nin gömülü FFmpeg'inde Opus çözücüsü ve
+# iki demuxer da olmalı (D5, app/audio.py).
+RUN python -c "from pathlib import Path; from app.models import load_models; load_models(Path('/app/models')); print('Modeller yüklendi')" \
+    && python -c "import av; av.codec.Codec('opus', 'r'); assert {'matroska', 'wav'} <= av.formats_available; print('Ses çözücü hazır')"
 
 # Root olmayan kullanıcı.
 RUN useradd --create-home --uid 10001 vision
