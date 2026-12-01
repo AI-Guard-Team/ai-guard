@@ -4,8 +4,8 @@ Tarayıcıdaki gönderimle aynı biçim (web/src/features/exam/mediaCapture.ts, 
 - kare: en fazla 640 px genişlik, JPEG kalite 0.8;
 - ses: ~1 sn'lik parça, her parça tek başına çözülebilen ayrı dosya (WebM/Opus; istenirse WAV).
 
-Kareler ve sesler yalnızca bellekte tutuluyor, diske yazılmıyor: gönüllü kayıtlarından türetilmiş görüntü
-şifreli diskteki videonun dışına çıkmasın (D3 kartı, KVKK).
+Kareler ve sesler yalnızca bellekte tutuluyor, diske yazılmıyor: videodan türetilmiş görüntü
+videonun dışına çıkmasın (KVKK).
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ class VideoKaynagi:
 
 
 def videolari_bul(klasor: Path) -> list[Path]:
-    """Klasördeki videolar, ada göre sıralı (P01, P02...). Sanal aday i, (i-1) % len(videolar) numaralı videoyu kullanır."""
+    """Klasördeki videolar, ada göre sıralı. Sanal aday i, (i-1) % len(videolar) numaralı videoyu kullanır."""
     videolar = sorted(p for p in klasor.iterdir() if p.suffix.lower() in VIDEO_UZANTILARI)
     if not videolar:
         raise FileNotFoundError(f"{klasor} içinde video yok ({', '.join(sorted(VIDEO_UZANTILARI))}).")

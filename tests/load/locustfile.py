@@ -72,7 +72,7 @@ def _secenekler(parser) -> None:
     ayristirici = parser  # Locust bağımsız değişkeni bu adla veriyor
     ayristirici.add_argument("--sinav-id", default="", help="Koşunun sınavı (hazirla.py sinav)")
     ayristirici.add_argument("--kare-hizi", type=int, default=1, help="Saniyede kare: 1 ya da 2")
-    ayristirici.add_argument("--videolar", default="", help="Gönüllü videolarının klasörü (P01, P02...)")
+    ayristirici.add_argument("--videolar", default="", help="Ekip videolarının klasörü (D3 videolarından ayrı)")
     ayristirici.add_argument("--olcum-sn", type=int, default=deney.OLCUM_SN)
     ayristirici.add_argument("--hazirlik-sn", type=int, default=240, help="Adayların hazır olması için en uzun bekleme")
     ayristirici.add_argument("--ses-bicimi", default="webm", choices=["webm", "wav"])
@@ -88,7 +88,7 @@ def _videolari_yukle(environment, **_) -> None:
     if secenek is None or not secenek.sinav_id:
         return  # yalnızca --help ya da arayüz; koşu değil
     if not secenek.videolar:
-        raise SystemExit("--videolar gerekli (gönüllü videolarının klasörü).")
+        raise SystemExit("--videolar gerekli (ekip videolarının klasörü).")
     yollar = kaynak.videolari_bul(Path(secenek.videolar))
     sure = zamanlama.gerekli_sure_sn(secenek.num_users or 1, len(yollar), secenek.olcum_sn)
     for yol in yollar:
