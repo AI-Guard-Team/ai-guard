@@ -38,6 +38,10 @@ secrets.json
 *.tflite
 *.caffemodel
 *.weights
+# Deney 2 (D3) kayıt çıktıları ve etiketleri (P07_senaryolu_A.mkv, _zaman.csv, _meta.json, _etiket.csv) ve VeraCrypt
+# kapları. Kayıt aracı repo içine yazmayı zaten reddediyor; elle kopyalanırsa da girmesin.
+P[0-9][0-9]_*
+*.hc
 
 # ===== .NET =====
 bin/

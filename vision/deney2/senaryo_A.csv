@@ -1,0 +1,13 @@
+event_type,start_sec,end_sec,instruction
+FACE_MISSING,30,38,Kameranın görüş alanından çık: sandalyenle yana kay ya da kalk. Bitti yazısı gelince yerine dön.
+SPEECH,62,70,"Şu cümleyi normal sesle oku: “Birinci sorunun cevabı bence B şıkkı, çünkü grafikteki değerler her yıl düzenli olarak artıyor.”"
+GAZE_AWAY,94,104,Başını yaklaşık 45 derece yana çevir ve yana bak. Bitti yazısı gelince ekrana dön.
+SPEECH_WHISPER,128,136,"Şu cümleyi fısıldayarak oku: “Yedinci sorunun cevabını biliyor musun? Bence C olmalı ama emin değilim, bir bakar mısın?”"
+PHONE,160,168,Telefonunu yüz hizasına kaldır ve ekranına bak. Kulağına götürme.
+MULTIPLE_FACES,192,200,"İkinci kişi kadraja girsin, yüzü kameraya görünsün. Sen ekrana bakmaya devam et."
+SPEECH_WHISPER,224,232,"Şu cümleyi fısıldayarak oku: “Son soruyu boş bırakacağım, süre azaldı. Sen hangi şıkkı işaretledin, bana söyler misin?”"
+PHONE,256,264,Telefonunu yüz hizasına kaldır ve ekranına bak. Kulağına götürme.
+MULTIPLE_FACES,288,296,"İkinci kişi kadraja girsin, yüzü kameraya görünsün. Sen ekrana bakmaya devam et."
+FACE_MISSING,320,328,Kameranın görüş alanından çık: sandalyenle yana kay ya da kalk. Bitti yazısı gelince yerine dön.
+SPEECH,352,360,Şu cümleyi normal sesle oku: “Üçüncü soruda alanı bulmak için tabanla yüksekliği çarpıp sonucu ikiye bölmem gerekiyor sanırım.”
+GAZE_AWAY,384,394,"Başını eğip masaya, aşağı bak. Bitti yazısı gelince ekrana dön."

@@ -4,7 +4,7 @@ Bu belgede `api/` tarafında aldığımız tasarım kararlarını ve gerekçeler
 
 Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve kodu aynı PR'da güncelleyelim. Yeni karar eklerken sıradaki numarayı kullanın; eski numaraları değiştirmeyin, çünkü kod yorumlarında bu numaralara atıf var.
 
-*Son güncelleme: 26 Kasım 2026 (D4)*
+*Son güncelleme: 1 Aralık 2026 (D3)*
 
 ---
 
@@ -54,6 +54,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Deney 3 (H3) | Sanal aday gerçek akıştan geçiyor (Locust); gecikme koşulu bitiren karenin gönderiminden `received_at`'e; gözlem birimi koşu, Kruskal–Wallis; sanal adaylar yalnızca Development'ta `Seed:LoadTestCandidates` ile (K-55) |
 | Arayüz dili | Türkçe ve İngilizce; metinler kullanıldıkları dosyanın yanında iki dilde, tercih tarayıcıda; sunucu metinleri isteğin dilinde (K-46, K-48) |
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
+| Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-56) |
 
 ---
 
@@ -1651,6 +1652,53 @@ Kod `tests/load/` (Python, Locust); nasıl çalıştırılacağı `tests/load/RE
 **İstatistik.** Kruskal–Wallis (`scipy.stats.kruskal`), gözlem birimi koşu (her koşunun ortalama ve p95 gecikmesi): tek tek olaylar bağımsız değil (aynı koşu, aynı sunucu yükü). Her kare hızında aday sayıları, her aday sayısında kare hızları ve altı koşulun hepsi karşılaştırılıyor. H3'ün eşiği burada yazılmadı; GAB'daki hipotezle karşılaştırma raporda (A7).
 
 **Sınırlılıklar.** Ajan sinyali, tarayıcı olayları ve cevap gönderimi yükte yok (sanal aday yalnızca kare, ses ve yoklama gönderiyor). Ses WebM/Opus; Safari gibi WAV'a düşen tarayıcılar ayrıca ölçülmedi (`--ses-bicimi wav` var). Saat farkının ölçüm hatası eşleşmeyi bozabilir; eşleşmeyen olay sayısı her koşuda yazılıyor. Locust tek süreçte çalışıyor (50 adayda yeterli; "hepsi hazır" eşiği süreç içinde).
+
+---
+
+## K-56 · Deney 2 kayıt aracı, senaryo çizelgesi ve etiket biçimi (D3)
+
+Deney 2 için gönüllü kayıtlarının nasıl yapılacağı. Kod: `vision/deney2/` (`record_session.py`, `check_recording.py`, `scenario.py`, `senaryo_A.csv`, `senaryo_B.csv`). Belgeler: `docs/deney2/` (aydınlatma ve rıza metni v1, kayıt protokolü, etiketleme yönergesi). Danışmanla güncellenen kararlar kartın yerine geçiyor: etik kurul yok, ekranda KVKK aydınlatma metni ve açık rıza; en az 50 gönüllü; 7 dk senaryolu + 5 dk temiz oturum; kayıtlar ekip üyelerine dağıtılıyor.
+
+| Karar | Gerekçe |
+|---|---|
+| Kamera ve mikrofon tek FFmpeg girdisi olarak PyAV ile açılıyor (Windows `dshow`, macOS `avfoundation`); ek kurulum yok (`av==18.1.1` vision'da zaten var, K-51), ekran tkinter | İki akış aynı aygıt saatiyle damgalanıyor. OpenCV ses yakalayamıyor; ayrı bir ses kütüphanesi (sounddevice/PortAudio) ikinci bir saat ve kayma getirirdi; ffmpeg CLI ayrı kurulum isterdi. cv2.putText Türkçe karakter çizemiyor |
+| MKV; video H.264 (libx264 veryfast, CRF 20; yoksa MPEG-4), ses aygıtın verdiği gibi PCM; damgalar `pts − t0` ile korunuyor (değişken kare hızı dahil); ses örnek sayısından yeniden damgalanmıyor | MKV yarıda kesilse de açılır, MP4 açılmaz. PCM kayıpsız ve kodlayıcı gecikmesi yok. Aygıt damgası kullanıldığı için ses saati kaysa da görüntüyle hizalı kalır |
+| Yönerge zamanları medya zamanına "en küçük (varış − damga)" farkıyla çevriliyor; kayıt, medya zamanı planlanan süreye ulaşınca bitiyor | Tahmin en fazla kamera gecikmesi kadar (~0,1–0,3 sn) erken; ±2 sn'nin çok altında. Ekranın kapanışı dosyaya girmiyor (ilk denemede 1,5 sn ekliyordu) |
+| Senaryo: 6 olay × 2; `GAZE_AWAY` 10 sn, diğerleri 8 sn; ilk olay 30. sn, aralar 24 sn (kural ≥ 20), son temiz süre 26 sn, toplam 420 sn. B, A'nın ters sırası; tek kimlik A, çift kimlik B (araç zorunlu tutuyor) | `GAZE_AWAY` art arda 5 ölçüm istiyor; 8 sn'de tepki gecikmesi ve tekil yüz kayıplarıyla pay 1–2 ölçüme iniyordu. 20 sn'lik ara, PHONE'un ≤ 3 sn'lik kapanış gecikmesi ile ±2 sn toleransın toplamından büyük. Ters sırayla her türün ortalama konumu eşit |
+| Bakışın bir tekrarı yana ~45° (yaw eşiği 30°), biri aşağı (pitch eşiği 20°); konuşma ve fısıltıda ekrandaki sınav içerikli bir cümle okunuyor | İki eşik de ölçülüyor; 90°'lik dönüş `FACE_MISSING`'e kayıyordu (K-28). Okuma, konuşmayı kesintisiz ve gönüllüler arasında tutarlı yapıyor (art arda 2 parça kuralı, K-52) |
+| Çizelgeler kurallardan üretiliyor (`python -m deney2.scenario`); testler kuralları ve repodaki CSV'nin üretilenle aynı olduğunu doğruluyor | Elle düzenlenen bir CSV kuralları sessizce bozabilirdi |
+| `SPEECH_WHISPER` yalnızca senaryo ve etiket adı; sistemde olay türü değil (K-05'e eklenmedi) | SPEECH'in fısıltıyı yakalama oranı ayrı raporlanacak (D7) |
+| Gönüllü kimliği P01–P99 (ad kabul edilmiyor); `session_id` = `P07_senaryolu_A` / `P08_temiz`; dosyalar `<session_id>.mkv`, `_zaman.csv`, `_meta.json`, etiketler `_etiket.csv`; kimlik aralıkları operatör başına ayrı | KVKK; ad ile kodu eşleştiren liste ayrı şifreli kapta. Dağıtık kayıtta kodlar çakışmıyor |
+| Etiket biçimi (E7, D7): `session_id,event_type,start_sec,end_sec`, saniye videonun başından. Aracın `_zaman.csv`'si aynı biçimde ama yönergelerin gösterim anlarını tutuyor (taslak); yer gerçeği videodan etiketleme | Gönüllünün tepkisi yönergeden ~1 sn sonra geliyor (deneme kaydında el çırpma 0,8–1,2 sn sonra) |
+| Rıza: kamera açılmadan önce tam ekranda metin ve üç onay kutusu (okudum, açık rıza, 18 yaşını doldurdum); üçü işaretlenmeden onay verilemiyor; onay yoksa ne kayıt ne dosya var; meta'ya sürüm, metnin sha256'sı, UTC onay zamanı ve yaş beyanı yazılıyor, ad yazılmıyor; her oturumda ayrı. Deneme oturumu (P00, 30 sn) rızasız, yalnızca operatörün aygıt kontrolü | Gösterilen metin sonradan değişse de hangisinin onaylandığı ispatlanabiliyor. 18 yaşından küçük gönüllü alınmıyor |
+| `--out` zorunlu, var olan bir klasör olmalı ve repo dışında olmalı; aynı adlı dosyanın üzerine yazılmıyor. Otomatik şifreleme ve bulut yükleme yok; şifreli disk (VeraCrypt) protokolde | Kart kapsamı. Windows 11 Home'da BitLocker yok; VeraCrypt Windows ve macOS'ta aynı |
+| `deney2/` vision imajına girmiyor (`.dockerignore`); testleri CI'daki vision işinde çalışıyor | Servisin parçası değil |
+
+**Senkron doğrulaması (`check_recording.py`).**
+- Yapısal kontroller: iki akışın başlangıç ve bitiş farkı ≤ 0,2 sn; ardışık ses çerçeveleri arasındaki en büyük boşluk ≤ 0,1 sn; ortalama 28–31 fps; düşen kare ≤ %1.
+- Alkış kontrolü: yalnızca tek ve ayrık alkışlar kullanılıyor, art arda alkış kümeleri kullanılmıyor (hangi darbenin hangi kareye denk geldiği belirsiz). Her alkış için ±0,5 sn içinde hareketin en büyük olduğu kare aranıyor; ölçüt her alkışta |ses − görüntü| ≤ 0,2 sn.
+- Planda bu ölçüt 0,1 sn'ydi. Deneme kaydında aynı akıştaki iki alkış +2 ve +124 ms verdi; ses akışı 30 sn boyunca sabit olduğundan aradaki fark senkron kayması değil, hareket tepesinin temas anını ancak ±3–4 kare doğrulukla bulması. Ölçüt kaba kaymaları yakalıyor; senkronun asıl güvencesi yapısal kontroller.
+
+**Deneme kaydı** (1 Aralık 2026; Windows 11, i5-12450H, "USB webcam" ve yerleşik Realtek mikrofon; 30 sn; kayıt silindi):
+- Video: 640×480 H.264 (kamera MJPEG veriyor), 898 kare, 30,06 fps, düşen kare yok (en uzun aralık 48 ms).
+- Ses: 44,1 kHz 2 kanal PCM; en büyük boşluk 16 ms (yalnızca başta), toplam +18 ms.
+- Senkron: görüntü sesten 78 ms sonra başlıyor; süre 30,0 sn; alkışlar +2 ve +124 ms.
+- Boyut: 30 sn'de 18 MB, yani gönüllü başına ~450 MB, 50 gönüllüde ~22 GB.
+- İlk denemede art arda alkış yapılmıştı; alkış kontrolü bundan sonra tek alkışa göre yeniden yazıldı ve yönerge "TEK BİR KEZ" oldu.
+
+**D7'ye notlar.**
+1. Eşleştirme aralık örtüşmesiyle: etiket iki yana 2 sn genişletilir; sistem olayının aralığı bununla örtüşüyorsa eşleşme. Yalnızca başlangıç anı karşılaştırılırsa PHONE (3 sn'lik kontrol aralığı) kaçırılmış sayılır.
+2. Aynı etiketle örtüşen birden fazla SPEECH bölümü yanlış alarm değildir.
+3. Etiket ile taslak arasında 2 sn'den büyük fark varsa etiket yeniden kontrol edilir.
+4. Videolar sisteme yalnızca `face`, `pose`, `phone` görevleriyle gönderilir; `identity` yok.
+5. Temiz oturumlar da etiketlenir; etiketli gerçek olay yanlış alarm sayılmaz.
+6. Deney 1 (D6) saldırı videoları ayrı onay ve ayrı seansla çekilir; bu kararın kapsamı dışında.
+
+**Sınırlılıklar.**
+- macOS yolu (avfoundation, Tk) yazıldı ama denenmedi; Mac'li operatör ilk gerçek kayıttan önce deneme kaydı yapmalı. Linux desteklenmiyor.
+- Windows'ta ASCII dışı aygıt adlarında FFmpeg'in alternatif adı kullanılıyor.
+- Yönerge zamanı gösterim anıdır; gönüllünün tepki süresini etiket ölçer.
+- PyAV wheel'indeki FFmpeg LGPL-3.0+ bildiriyor ama libx264 ile derlenmiş; x264 GPL-2.0+. Araç dağıtılmadığı, yalnızca ekip içinde çalıştığı için sorun değil; servis libx264 kullanmıyor.
 
 ## Açık konular
 

@@ -5,6 +5,7 @@ using AIGuard.Domain.Entities;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace AIGuard.IntegrationTests;
 
@@ -31,6 +32,18 @@ internal sealed class TestApi
             b.UseSetting("Sessions:TimekeeperEnabled", "false");
             // Aynı nedenle saklama süresi görevi de kapalı (A5); DataRetentionServiceTests ayrıca sınıyor.
             b.UseSetting("Retention:Enabled", "false");
+            // Kamera/ses temizlik turu (K-45, K-52) ve ajan sinyal denetimi (Y2) de kapalı: HTTP testlerinin hiçbiri
+            // onlara dayanmıyor (CameraMonitorIntegrationTests ve AgentSignalMonitorTests doğrudan sınıyor) ve her
+            // sunucuda 5 sn'de bir veritabanına gidiyorlardı. Ajan denetiminin ayarı olmadığı için kaydı kaldırılıyor.
+            b.UseSetting("CameraMonitoring:SweepEnabled", "false");
+            b.ConfigureServices(s =>
+            {
+                foreach (var hosted in s.Where(d => d.ServiceType == typeof(IHostedService)
+                                                    && d.ImplementationType == typeof(AIGuard.Api.Agents.AgentSignalWatchdog)).ToList())
+                {
+                    s.Remove(hosted);
+                }
+            });
             // Sonra eklenen kayıt geçerli: sahte gönderici yerine davetleri biriktiren gönderici.
             b.ConfigureServices(s => s.AddSingleton<IEmailSender>(Emails));
             // Testler kamera karesi göndermeden soruları okuyor; "kare var" kabul ediliyor. Kuralın kendisi
@@ -42,6 +55,10 @@ internal sealed class TestApi
                 b.ConfigureServices(services);
             }
         });
+
+        // Sunucu (ve WithWebHostBuilder ile türetilenler) sınıfın veritabanı silinmeden önce kapatılıyor; yoksa test
+        // başına bir sunucu süreç sonuna kadar açık kalıyordu (PostgresFixture).
+        fx.RegisterHost(Factory);
     }
 
     private sealed class AlwaysPresentCamera : AIGuard.Application.Sessions.ICameraPresence
