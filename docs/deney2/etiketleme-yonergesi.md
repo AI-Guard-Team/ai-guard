@@ -43,7 +43,8 @@ Kart E7 ("D3 kartındaki senaryo tanımlarına göre etiketleme") ve D7 (analiz)
 ## CSV biçimi
 
 Her oturum için bir dosya: `<session_id>_etiket.csv` (ör. `P07_senaryolu_A_etiket.csv`), aracın kayıtla birlikte
-yazdığı `_zaman.csv` ile aynı sütunlar:
+yazdığı `_zaman.csv` ile aynı sütunlar. İki kişinin etiketlediği oturumlarda her etiketleyen önce kendi dosyasını
+yazar (`_etiket_1.csv`, `_etiket_2.csv`); `_etiket.csv` uzlaşmadan sonra yazılır ("İkinci etiketleme" bölümü).
 
 ```csv
 session_id,event_type,start_sec,end_sec
@@ -67,6 +68,44 @@ etiketlerde karşılığı olmalı; gönüllünün tepkisi yönergeden ~1 sn son
 - Bir senaryo satırının karşılığı yoksa ya da başlangıç farkı **2 sn'den büyükse** o yeri yeniden izleyin. Gönüllü
   gerçekten geç ya da hiç yapmadıysa etiket olduğu gibi kalır, notlara yazılır.
 - Taslaktaki zamanlar etikete kopyalanmaz; etiket videodan çıkarılır.
+
+## İkinci etiketleme (E7)
+
+Etiketlerin kişiye bağlı olmadığını göstermek için oturumların bir kısmı iki kişi tarafından etiketlenir ve iki etiket
+karşılaştırılır. Uyum oranı raporda yer gerçeğinin güvenilirliği olarak verilir. Hangi oturumların ikinci kez
+etiketleneceği açık konu S-34'te.
+
+1. **Dosya adları:** birinci etiketleyen `<session_id>_etiket_1.csv`, ikinci etiketleyen `<session_id>_etiket_2.csv`
+   yazar. Dosya adında etiketleyenin adı olmaz; kimin 1, kimin 2 olduğu notlar dosyasında.
+2. **Bağımsızlık:** İkinci etiketleyen birincinin dosyasını ve notlarını **açmadan** etiketler; ikisi o oturum hakkında
+   konuşmaz. Taslak (`_zaman.csv`) ikisine de açıktır ve kontrol yukarıdaki gibi yapılır.
+3. **Karşılaştırma:** İkisi de bitirince karşılaştırma aracı çalıştırılır:
+
+   ```powershell
+   cd vision
+   .venv\Scripts\python -m deney2.compare_labels E:\deney2\P07_senaryolu_A_etiket_1.csv E:\deney2\P07_senaryolu_A_etiket_2.csv
+   .venv\Scripts\python -m deney2.compare_labels --dir E:\deney2     # klasördeki bütün çiftler ve toplam
+   ```
+
+   Araç iki dosyayı yukarıdaki CSV kurallarına göre doğrular, sonra aynı türdeki etiketleri D7'nin kuralıyla
+   eşleştirir: biri iki yana 2 sn genişletildiğinde diğeriyle örtüşüyorsa aynı olaydır. Ekrana olay türü başına bir
+   tablo ve **yeniden izlenecek yerler** listesi yazar:
+   - **yalnızca 1. / 2. etiketleyen:** olayı yalnızca biri görmüş;
+   - **sınır farkı:** ikisi de görmüş ama başlangıç ya da bitiş farkı 2 sn'den büyük.
+
+   Biri `SPEECH`, diğeri `SPEECH_WHISPER` dediyse bu da anlaşmazlıktır (türler birbiriyle eşleşmez).
+4. **Uzlaşma:** Listedeki her yeri iki kişi videodan birlikte izler ve bu bölümdeki tanımlara göre karar verir. Sonuç
+   `<session_id>_etiket.csv` olarak yazılır; D7 yalnızca bu dosyayı kullanır. Uzlaşılamayan yer notlara yazılır ve
+   etiketlenmez. Uyuşmayan yer yoksa iki dosyadan biri `_etiket.csv` adıyla kopyalanır.
+5. **Ölçüler (rapor için uzlaşmadan önceki dosyalarla):**
+   - **Uyum** = 2 × eşleşen / (1.'nin olay sayısı + 2.'nin olay sayısı), olay türü başına ve toplam. Olay tespitinde
+     "olay yok" anları sayılamadığı için kappa yerine kullanılan pozitif uyum (F1 ile aynı formül).
+   - **Kappa:** oturum 0,1 sn'lik dilimlere bölünür, her dilimde o türün var/yok olduğu iki kişi arasında Cohen kappa.
+     Sınırların ne kadar örtüştüğünü de yansıtır.
+   - Bir türde uyum 0,80'in altındaysa o türün tanımı ekipçe yeniden okunur, tanım netleştirilirse bu belgeye yazılır ve
+     o türün etiketleri yeniden gözden geçirilir.
+6. `_etiket_1.csv` ve `_etiket_2.csv` uzlaşmadan sonra da silinmez (uyum ölçüsü yeniden hesaplanabilsin); hepsi aynı
+   şifreli kapta.
 
 ## Saklama
 

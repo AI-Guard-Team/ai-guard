@@ -54,6 +54,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Arayüz dili | Türkçe ve İngilizce; metinler kullanıldıkları dosyanın yanında iki dilde, tercih tarayıcıda; sunucu metinleri isteğin dilinde (K-46, K-48) |
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
 | Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-56) |
+| Deney 2 ikinci etiketleme | İki kişi bağımsız `_etiket_1/_2.csv`; `compare_labels` D7 kuralıyla (±2 sn örtüşme) eşleştirir, uyum ve kappa verir; uzlaşılan dosya `_etiket.csv` (K-57) |
 
 ---
 
@@ -1669,6 +1670,23 @@ Deney 2 için gönüllü kayıtlarının nasıl yapılacağı. Kod: `vision/dene
 - Yönerge zamanı gösterim anıdır; gönüllünün tepki süresini etiket ölçer.
 - PyAV wheel'indeki FFmpeg LGPL-3.0+ bildiriyor ama libx264 ile derlenmiş; x264 GPL-2.0+. Araç dağıtılmadığı, yalnızca ekip içinde çalıştığı için sorun değil; servis libx264 kullanmıyor.
 
+## K-57 · Deney 2 ikinci etiketleme ve etiketleyenler arası uyum (E7)
+
+Kart E7: Deney 2 kayıtlarının ikinci etiketlemesi. Kod: `vision/deney2/compare_labels.py`, testler `vision/tests/test_deney2_compare.py`. Yönerge: `docs/deney2/etiketleme-yonergesi.md`, "İkinci etiketleme" bölümü. Etiket biçimi K-56'daki gibi.
+
+| Karar | Gerekçe |
+|---|---|
+| İki etiketleyen bağımsız dosya yazar: `<session_id>_etiket_1.csv`, `_etiket_2.csv`; dosya adında kişi adı yok. İkinci etiketleyen birincinin dosyasını açmaz | Aynı adla iki dosya birbirinin üzerine yazılırdı. Birinciyi gören ikinci etiketleyen ondan etkilenir, uyum yapay olarak yükselir |
+| Eşleştirme D7'nin kuralıyla: aynı tür, biri iki yana 2 sn genişletilince örtüşme; birebir, önce başlangıç ve bitiş farkı en küçük çift. Türler arası eşleşme yok (`SPEECH` ile `SPEECH_WHISPER` anlaşmazlık) | Yer gerçeğinin güvenilirliği, D7'nin sistemi ölçtüğü ölçekte ölçülmeli. Fısıltı ayrı raporlandığı için türün kendisi de uyuşmalı |
+| Eşleşen çiftte başlangıç ya da bitiş farkı 2 sn'den büyükse "sınır farkı" olarak listelenir | Örtüşen ama sınırı çok farklı etiket (ör. bakışın bitişi) D7'de farklı sonuç verebilir |
+| Ölçüler: olay türü başına pozitif uyum (2 × eşleşen / toplam olay) ve 0,1 sn'lik dilimlerde Cohen kappa; oturum süresi `session_id`'den (senaryolu 420, temiz 300 sn) | Olay tespitinde "olay yok" sayılamadığı için olay düzeyinde kappa tanımsız; pozitif uyum F1'le aynı formül. Zaman kappası sınır örtüşmesini de yansıtır ve literatürde bilinen ölçü |
+| Araç son etiketi yazmaz; anlaşmazlık videodan birlikte izlenerek çözülür, sonuç `_etiket.csv`. Rapordaki uyum uzlaşmadan önceki dosyalarla | Hangisinin doğru olduğunu yalnızca video söyler. Uzlaşmadan sonraki dosyalarla uyum her zaman 1 olurdu |
+| Araç yalnızca okur ve ekrana yazar; dosya üretmez. Yalnızca standart kütüphane | Etiketler şifreli kapta kalır; operatör bilgisayarında ek kurulum gerekmez |
+| Dosya doğrulaması: başlık, oturum adı (dosya adıyla aynı), altı tür, sayısal zaman, 0 ≤ başlangıç < bitiş ≤ oturum süresi, sıralı satırlar; noktalı virgül görülürse Türkçe Excel uyarısı | Yönergedeki kurallar; en olası hata Türkçe bölge ayarlı Excel |
+| Bir türde uyum 0,80'in altındaysa tanım ekipçe yeniden okunur, netleşirse yönergeye yazılır ve o türün etiketleri gözden geçirilir | Düşük uyum genelde tanımın belirsizliğinden gelir; ölçüt sabit, D7'den önce |
+
+Açık konu: hangi oturumların ikinci kez etiketleneceği (S-34).
+
 ## Açık konular
 
 | # | Konu | İlgili | Öneri |
@@ -1707,3 +1725,4 @@ Deney 2 için gönüllü kayıtlarının nasıl yapılacağı. Kod: `vision/dene
 | S-31 | API'nin hata metinleri (ProblemDetails) yalnızca Türkçe; İngilizce arayüzde istemci genel metin gösteriyor | Ekip | **Çözüldü (UI1):** istemci `Accept-Language` gönderiyor, sunucu `title`/`detail`'ı çeviriyor (K-48) |
 | S-32 | Uzak erişim servisleri: AnyDesk'in servisi (`AnyDesk.exe`, SYSTEM) aday uygulamayı açmasa da `FORBIDDEN_APP` üretiyor ve aday onu tepsiden kapatamıyor; TeamViewer'ın servisi (`TeamViewer_Service.exe`) gösterge üretmiyordu (Y7a, senaryo 04) | Yağmur | **Çözüldü (Y7a):** `TeamViewer_Service.exe` listeye eklendi; iki araç için düzeltme metni servisi "Hizmetler"den durdurmayı anlatıyor (`IndicatorAdvice`). Servis durdurulunca gösterge kayboluyor (senaryo 04b, 04c) |
 | S-33 | Adayın saati 30 sn'den fazla kaymışsa (`AgentSignalService.MaxClockSkew`) bütün sinyaller `stale` diye reddediliyordu: her biri `AGENT_SIGNAL_INVALID` ve risk puanı, gerçek göstergeler kaydedilmiyordu (Y7a, senaryo 14: 2 dk farkla 35 sn'de risk 95) | Yağmur (Y2) | **Çözüldü (Y7a, K-53):** ajan imza zamanını sunucu yanıtlarının `Date` başlığına göre veriyor; API değişmedi. Konuk saati 83 sn ileriyken 10 sinyalin 10'u geçerli (senaryo 14b) |
+| S-34 | Deney 2'de hangi oturumlar ikinci kez etiketlenecek? 50 gönüllüde ~10 saat video; hepsini iki kez etiketlemek ekip için ağır | Esma (E7), Dilan (D3, D7), danışman | Öneri: rastgele seçilen en az 10 gönüllünün (%20) senaryolu ve temiz oturumları; bir türde uyum 0,80'in altındaysa o türün tanımı netleştirilip örneklem büyütülür (K-57) |
