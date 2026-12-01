@@ -162,7 +162,7 @@ public sealed class AgentContinueService(IAppDbContext db, IAgentKeyStore keys, 
     {
         var pairing = await db.AgentPairings.AsNoTracking()
             .Where(p => p.ExamSessionId == sessionId)
-            .Select(p => new { p.Id, p.PairedAt, p.LastSignalAt, p.SessionKeyHash, p.Platform })
+            .Select(p => new { p.Id, p.PairedAt, p.LastSignalAt, p.SessionKeyHash })
             .SingleOrDefaultAsync(ct);
 
         var paired = pairing?.PairedAt is not null && pairing.SessionKeyHash is not null;
@@ -182,7 +182,7 @@ public sealed class AgentContinueService(IAppDbContext db, IAgentKeyStore keys, 
             indicators = AgentIndicator.ParseStored(latest)
                 .Where(i => !i.IsInformational)
                 .DistinctBy(i => i.Key)
-                .Select(i => IndicatorAdvice.For(i, pairing!.Platform))
+                .Select(IndicatorAdvice.For)
                 .ToList();
         }
 

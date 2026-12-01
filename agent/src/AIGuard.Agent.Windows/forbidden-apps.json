@@ -14,9 +14,7 @@
 {
   "apps": [
     { "name": "AnyDesk", "processes": [ "AnyDesk.exe" ] },
-    // Uzak erişim araçlarının kurulumla gelen servisi de sayılıyor: AnyDesk'inki aynı adla (AnyDesk.exe), TeamViewer'ınki
-    // TeamViewer_Service.exe. Servis açıkken bilgisayara dışarıdan bağlanılabiliyor (Y7a, S-32).
-    { "name": "TeamViewer", "processes": [ "TeamViewer.exe", "TeamViewer_Service.exe" ] },
+    { "name": "TeamViewer", "processes": [ "TeamViewer.exe" ] },
     { "name": "Uzak Masaüstü bağlantısı (mstsc)", "processes": [ "mstsc.exe" ] },
     { "name": "OBS Studio (sanal kamera)", "processes": [ "obs64.exe", "obs32.exe", "obs.exe" ] },
     { "name": "Zoom", "processes": [ "Zoom.exe" ] },

@@ -30,7 +30,7 @@ public interface ISignalClient
 /// HttpClient'ın temel adresi ve zaman aşımı <see cref="AgentHost"/>'ta ayarlanıyor. Bu sınıf yalnızca isteği gönderip
 /// durum kodunu <see cref="SignalSendResult"/>'a çeviriyor; ne yapılacağına <see cref="SignalSender"/> karar veriyor.
 /// </remarks>
-internal sealed class HttpSignalClient(HttpClient http, ServerClock serverClock, ILogger<HttpSignalClient> logger) : ISignalClient
+internal sealed class HttpSignalClient(HttpClient http, ILogger<HttpSignalClient> logger) : ISignalClient
 {
     private const string SignalPath = "api/agent/signal";
 
@@ -39,9 +39,6 @@ internal sealed class HttpSignalClient(HttpClient http, ServerClock serverClock,
         try
         {
             using var response = await http.PostAsJsonAsync(SignalPath, signal, cancellationToken);
-
-            // Ret dahil her yanıtta saat farkı yenileniyor; aday saatini sınav sırasında değiştirse de sonraki sinyal düzelir (S-33).
-            serverClock.Observe(response.Headers.Date);
 
             // Anahtar ve imza loglara yazılmıyor (kart); yalnızca durum kodu.
             switch (response.StatusCode)

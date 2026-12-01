@@ -40,7 +40,6 @@ public static class AgentHost
 
         builder.Services.AddSingleton<PairingState>();
         builder.Services.TryAddSingleton(TimeProvider.System);
-        builder.Services.AddSingleton<ServerClock>();
 
         // Y2: eşleşme kurulunca belirli aralıkla imzalı sinyal.
         builder.Services.AddHttpClient<ISignalClient, HttpSignalClient>(ConfigureApiClient);

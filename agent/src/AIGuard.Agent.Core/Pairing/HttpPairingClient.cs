@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using AIGuard.Agent.Core.Signals;
 using Microsoft.Extensions.Logging;
 
 namespace AIGuard.Agent.Core.Pairing;
@@ -12,7 +11,7 @@ namespace AIGuard.Agent.Core.Pairing;
 /// https zorunluluğu <see cref="AgentOptionsValidator"/>'da; sertifika doğrulaması .NET'in
 /// varsayılanı ve bilerek kapatılmıyor (kapatılırsa araya giren biri kodu okuyabilir).
 /// </remarks>
-internal sealed class HttpPairingClient(HttpClient http, ServerClock serverClock, ILogger<HttpPairingClient> logger) : IPairingClient
+internal sealed class HttpPairingClient(HttpClient http, ILogger<HttpPairingClient> logger) : IPairingClient
 {
     // Sunucu adresinin sonunda yol olabilir (https://ornek.edu.tr/aiguard/); göreli adres onun altına eklenir.
     private const string PairPath = "api/agent/pair";
@@ -27,9 +26,6 @@ internal sealed class HttpPairingClient(HttpClient http, ServerClock serverClock
         {
             // Kart: POST /api/agent/pair { code, os }. Sunucu işletim sistemini AgentPairing.Platform'a yazıyor.
             using var response = await http.PostAsJsonAsync(PairPath, new { code, os }, cancellationToken);
-
-            // İlk sinyalden önce saat farkı biliniyor olsun (S-33).
-            serverClock.Observe(response.Headers.Date);
 
             if (response.IsSuccessStatusCode)
             {

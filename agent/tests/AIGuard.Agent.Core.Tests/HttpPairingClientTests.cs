@@ -23,8 +23,7 @@ public class HttpPairingClientTests
     }
 
     private static HttpPairingClient Client(StubHandler handler, string baseAddress = "https://api.ornek.edu.tr/") =>
-        new(new HttpClient(handler) { BaseAddress = new Uri(baseAddress) }, new Signals.ServerClock(TimeProvider.System),
-            NullLogger<HttpPairingClient>.Instance);
+        new(new HttpClient(handler) { BaseAddress = new Uri(baseAddress) }, NullLogger<HttpPairingClient>.Instance);
 
     private static HttpResponseMessage Json(HttpStatusCode status, string json) =>
         new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };

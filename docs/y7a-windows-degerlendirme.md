@@ -49,7 +49,7 @@ Her senaryoda bakılanlar:
 | 01 | Guest Additions kurulu konuk | `VM_DETECTED` VirtualBox | `VM_DETECTED` VirtualBox, ayrıntı `wmi, bios, registry, service:VBoxGuest, service:VBoxMouse, service:VBoxSF, service:VBoxService`. Skor katkısı 10, oturum `AgentPairing`'de kaldı. Sayfada "Sınav bir sanal makinenin içinde açılmış görünüyor (VirtualBox)" ve gerekçeyle devam |
 | 02 | Zoom, Discord, TeamViewer, AnyDesk, OBS kurulu, hepsi kapalı | Yalnızca `VM_DETECTED` | Yalnızca `VM_DETECTED`; kurulum izi gösterge üretmedi |
 | 03 | Beş uygulama normal kullanıcıyla açık, OBS `--startvirtualcam` ile | `FORBIDDEN_APP` × 5 | Beşi de geldi: Zoom (`Zoom.exe`), Discord (`Discord.exe`), TeamViewer (`TeamViewer.exe`), AnyDesk (`AnyDesk.exe`), OBS Studio (sanal kamera) (`obs64.exe`) |
-| 04 | Uygulamalar kapalı, kurulumla gelen AnyDesk ve TeamViewer servisleri çalışıyor | İkisi de gösterge | İlk tur: AnyDesk servisi (`AnyDesk.exe`, SYSTEM) `FORBIDDEN_APP` üretti, TeamViewer servisi (`TeamViewer_Service.exe`) üretmedi. Düzeltildi (S-32), 04b'de yeniden denendi |
+| 04 | Uygulamalar kapalı, kurulumla gelen AnyDesk ve TeamViewer servisleri çalışıyor | İkisi de gösterge | İlk tur: AnyDesk servisi (`AnyDesk.exe`, SYSTEM) `FORBIDDEN_APP` üretti, TeamViewer servisi (`TeamViewer_Service.exe`) üretmedi. Düzeltildi (S-32, #49), 04b'de yeniden denendi |
 | 04b | 04, düzeltmeden sonra | İkisi de gösterge, servisi durdurma talimatı | `FORBIDDEN_APP` AnyDesk (`AnyDesk.exe`) ve TeamViewer (`TeamViewer_Service.exe`). Sayfada "Bilgisayarınızda uzak erişim aracı çalışıyor" ve "Hizmetler"den durdurma adımı |
 | 04c | 04b'deki oturumda iki servis durduruldu | Göstergeler kaybolur | 40 sn sonra yalnızca `VM_DETECTED` kaldı |
 | 05 | Cloudflare WARP açık, bağlı değil | `VPN_PROXY` Cloudflare WARP | `VPN_PROXY` Cloudflare WARP (`Cloudflare WARP.exe`) |
@@ -61,12 +61,14 @@ Her senaryoda bakılanlar:
 | 11 | Ana bilgisayardan Microsoft Remote Desktop istemcisiyle başka bir yerel kullanıcıyla bağlanıldı, ajan RDP oturumunda çift tıklamayla açıldı | `FORBIDDEN_APP` Uzak Masaüstü oturumu | `FORBIDDEN_APP` "Uzak Masaüstü oturumu", ayrıntı `gelen bağlantı (SM_REMOTESESSION)`. Sayfada "Bilgisayarınıza Uzak Masaüstü ile bağlanılmış" |
 | 12 | Guest Additions kaldırıldı, konuk yeniden başlatıldı | `VM_DETECTED` (WMI, BIOS) | `VM_DETECTED` VirtualBox, ayrıntı `wmi, bios` |
 | 13 | 12'deki ajan eşleşmiş, 60 sn | Ortalama %5 altı | 359 ms işlemci süresi: tek çekirdeğe göre %0,60, üç çekirdeğe göre %0,20; bellek 72 MB |
-| 14 | Konuğun saati 2 dk ileri | Sinyaller kabul edilir | İlk tur: 35 sn'de 7 sinyalin 7'si `AGENT_SIGNAL_INVALID` `{"reason":"stale"}`, risk 95, `VM_DETECTED` kaydedilmedi. Düzeltildi (S-33), 14b'de yeniden denendi |
+| 14 | Konuğun saati 2 dk ileri | Sinyaller kabul edilir | İlk tur: 35 sn'de 7 sinyalin 7'si `AGENT_SIGNAL_INVALID` `{"reason":"stale"}`, risk 95, `VM_DETECTED` kaydedilmedi. Düzeltildi (S-33, #49), 14b'de yeniden denendi |
 | 14b | 14, düzeltmeden sonra (konuk saati 83 sn ileri) | Sinyaller kabul edilir | 10 sinyalin 10'u geçerli; yalnızca `VM_DETECTED`, risk 10 |
 
 Senaryo 14'ün ilk turu dışında gelen sinyallerin hepsinin imzası geçerliydi. Her gösterge oturumda bir kez olay oldu, sinyal başına tekrar yok (S-11).
 
 ## Denemede bulunup düzeltilenler
+
+Düzeltmeler ayrı PR'da (#49); karar kayıtları (K-53, S-32, S-33) da orada. Yeniden deneme sonuçları bu belgede.
 
 ### S-32 · Uzak erişim servisleri
 
@@ -83,7 +85,7 @@ Senaryo 14'ün ilk turu dışında gelen sinyallerin hepsinin imzası geçerliyd
 
 **Bulunan:** Sunucu imzalı sinyalin zamanını kendi saatiyle karşılaştırıyor; fark 30 sn'yi aşarsa sinyal `stale` diye reddediliyor (`AgentSignalService.MaxClockSkew`). Adayın saati kaymışsa bütün sinyaller reddediliyor, her biri risk puanı oluyor ve gerçek göstergeler (ör. `VM_DETECTED`) hiç kaydedilmiyordu. 24 Kasım'daki ilk denemede konuğun saati 8 saat kaymıştı: 22 olay, risk 344.
 
-**Düzeltme (K-53):** Ajan her sunucu yanıtındaki HTTP `Date` başlığından sunucu saatiyle farkı ölçüyor ve imzadaki zamanı buna göre veriyor (`ServerClock`).
+**Düzeltme (K-53, #49):** Ajan her sunucu yanıtındaki HTTP `Date` başlığından sunucu saatiyle farkı ölçüyor ve imzadaki zamanı buna göre veriyor (`ServerClock`).
 - Fark eşleşme yanıtından alındığı için ilk sinyal de doğru zamanla gidiyor.
 - Sinyal yanıtlarında da yenileniyor; aday saatini sınav sırasında değiştirirse en geç bir sonraki sinyal düzelir.
 - API değişmedi; sunucunun 30 sn kuralı ve nonce ile tekrar koruması aynen sürüyor.
