@@ -16,7 +16,9 @@ büyükse "sınır farkı" olarak listelenir.
 Ölçüler (olay türü başına ve toplam):
 - Olay uyumu: 2 × eşleşen / (1. etiketleyenin olay sayısı + 2.'nin olay sayısı). Olay tespitinde "olumsuz" sayılamadığı
   için kappa yerine kullanılan pozitif uyum (F1 ile aynı formül).
-- Zaman kappası: oturum 0,1 sn'lik dilimlere bölünür, her dilimde o tür "var/yok" olarak iki kişi arasında Cohen kappa.
+- Zaman kappası (kart E7): oturum 1 sn'lik dilimlere bölünür, her dilimde o tür "var/yok" olarak iki kişi arasında
+  Cohen kappa. Dilimin yarısından fazlasını kaplayan etiket o dilimi "var" yapar. Formül scikit-learn'ün
+  cohen_kappa_score'u ile aynı (testte karşılaştırılıyor); vision imajına scikit-learn eklenmesin diye elle yazıldı.
   Oturum süresi session_id'den (senaryolu 420 sn, temiz 300 sn).
 
 Kayıtlar ve etiketler repoya girmez; araç yalnızca okur ve ekrana yazar. Kararlar: MIMARI-KARARLAR K-57.
@@ -36,7 +38,8 @@ from deney2.scenario import CLEAN_TOTAL_SEC, EVENT_TYPES, TOTAL_SEC
 
 HEADER = ("session_id", "event_type", "start_sec", "end_sec")
 TOLERANCE_SEC = 2.0     # D7 ile aynı (±2 sn)
-SLICE_SEC = 0.1         # etiket kesinliği (yönerge: 0,1 sn yeterli)
+LABEL_PRECISION_SEC = 0.1   # etiket kesinliği (yönerge: 0,1 sn yeterli)
+KAPPA_SLICE_SEC = 1.0       # kart E7: kappa 1 sn'lik dilimler üzerinden
 SESSION_RE = re.compile(r"P(0[1-9]|[1-9][0-9])_(senaryolu_[AB]|temiz)")
 FILE_RE = re.compile(r"(?P<sid>P\d\d_(?:senaryolu_[AB]|temiz))_etiket_(?P<rater>[12])\.csv")
 
@@ -77,7 +80,7 @@ class TypeResult:
     matches: list[Match] = field(default_factory=list)
     only_first: list[Label] = field(default_factory=list)
     only_second: list[Label] = field(default_factory=list)
-    # Zaman kappası için dilim sayıları: (ikisi de var, yalnız 1, yalnız 2, ikisi de yok)
+    # Zaman kappası için 1 sn'lik dilim sayıları: (ikisi de var, yalnız 1, yalnız 2, ikisi de yok)
     slices: tuple[int, int, int, int] = (0, 0, 0, 0)
 
     @property
@@ -146,7 +149,7 @@ def read_labels(path: Path, expected_session: str | None = None) -> tuple[str, l
             raise LabelError(f"{where}: zaman sayı değil ({start_txt!r}, {end_txt!r}); ondalık ayırıcı nokta olmalı") from e
         if not 0 <= start < end:
             raise LabelError(f"{where}: başlangıç {start}, bitiş {end}; 0 ≤ başlangıç < bitiş olmalı")
-        if duration is not None and end > duration + SLICE_SEC:
+        if duration is not None and end > duration + LABEL_PRECISION_SEC:
             raise LabelError(f"{where}: bitiş {end} sn, oturum {duration} sn")
         if labels and start < labels[-1].start_sec:
             raise LabelError(f"{where}: satırlar başlangıca göre sıralı değil")
@@ -183,20 +186,26 @@ def match_type(first: list[Label], second: list[Label]) -> tuple[list[Match], li
 
 
 def slice_counts(first: list[Label], second: list[Label], duration: float) -> tuple[int, int, int, int]:
-    n = round(duration / SLICE_SEC)
+    """(ikisi de var, yalnız 1, yalnız 2, ikisi de yok) dilim sayıları; masks() ile aynı dilimleme."""
+    a, b = masks(first, second, duration)
+    both = sum(x and y for x, y in zip(a, b))
+    only_a = sum(x and not y for x, y in zip(a, b))
+    only_b = sum(y and not x for x, y in zip(a, b))
+    return both, only_a, only_b, len(a) - both - only_a - only_b
+
+
+def masks(first: list[Label], second: list[Label], duration: float) -> tuple[list[bool], list[bool]]:
+    """Her 1 sn'lik dilim için iki etiketleyenin var/yok dizisi (scikit-learn'e de verilebilir)."""
+    n = round(duration / KAPPA_SLICE_SEC)
 
     def mask(labels: list[Label]) -> list[bool]:
         m = [False] * n
         for lb in labels:
-            for k in range(max(0, round(lb.start_sec / SLICE_SEC)), min(n, round(lb.end_sec / SLICE_SEC))):
+            for k in range(max(0, round(lb.start_sec / KAPPA_SLICE_SEC)), min(n, round(lb.end_sec / KAPPA_SLICE_SEC))):
                 m[k] = True
         return m
 
-    a, b = mask(first), mask(second)
-    both = sum(x and y for x, y in zip(a, b))
-    only_a = sum(x and not y for x, y in zip(a, b))
-    only_b = sum(y and not x for x, y in zip(a, b))
-    return both, only_a, only_b, n - both - only_a - only_b
+    return mask(first), mask(second)
 
 
 def cohen_kappa(both: int, only_a: int, only_b: int, neither: int) -> float | None:

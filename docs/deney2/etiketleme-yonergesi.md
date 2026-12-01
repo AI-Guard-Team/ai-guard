@@ -71,9 +71,9 @@ etiketlerde karşılığı olmalı; gönüllünün tepkisi yönergeden ~1 sn son
 
 ## İkinci etiketleme (E7)
 
-Etiketlerin kişiye bağlı olmadığını göstermek için oturumların bir kısmı iki kişi tarafından etiketlenir ve iki etiket
-karşılaştırılır. Uyum oranı raporda yer gerçeğinin güvenilirliği olarak verilir. Hangi oturumların ikinci kez
-etiketleneceği açık konu S-34'te.
+Etiketlerin kişiye bağlı olmadığını göstermek için oturumların **%30'u** iki kişi tarafından etiketlenir ve iki
+etiket karşılaştırılır (kart E7). Birinci etiketleyen Dilan'dır (D7, bütün oturumlar); ikinci etiketlemeye girecek
+oturumları o seçer, ikinci etiketleyen Esma'dır. Kappa D7'nin H2 sonuçlarıyla birlikte raporlanır.
 
 1. **Dosya adları:** birinci etiketleyen `<session_id>_etiket_1.csv`, ikinci etiketleyen `<session_id>_etiket_2.csv`
    yazar. Dosya adında etiketleyenin adı olmaz; kimin 1, kimin 2 olduğu notlar dosyasında.
@@ -100,8 +100,8 @@ etiketleneceği açık konu S-34'te.
 5. **Ölçüler (rapor için uzlaşmadan önceki dosyalarla):**
    - **Uyum** = 2 × eşleşen / (1.'nin olay sayısı + 2.'nin olay sayısı), olay türü başına ve toplam. Olay tespitinde
      "olay yok" anları sayılamadığı için kappa yerine kullanılan pozitif uyum (F1 ile aynı formül).
-   - **Kappa:** oturum 0,1 sn'lik dilimlere bölünür, her dilimde o türün var/yok olduğu iki kişi arasında Cohen kappa.
-     Sınırların ne kadar örtüştüğünü de yansıtır.
+   - **Kappa (kart E7):** oturum 1 sn'lik dilimlere bölünür, her dilimde o türün var/yok olduğu iki kişi arasında
+     Cohen kappa (scikit-learn `cohen_kappa_score` ile aynı formül). Sınırların ne kadar örtüştüğünü de yansıtır.
    - Bir türde uyum 0,80'in altındaysa o türün tanımı ekipçe yeniden okunur, tanım netleştirilirse bu belgeye yazılır ve
      o türün etiketleri yeniden gözden geçirilir.
 6. `_etiket_1.csv` ve `_etiket_2.csv` uzlaşmadan sonra da silinmez (uyum ölçüsü yeniden hesaplanabilsin); hepsi aynı

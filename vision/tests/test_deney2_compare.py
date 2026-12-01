@@ -148,9 +148,23 @@ def test_cohen_kappa_known_values():
     assert cl.cohen_kappa(0, 0, 0, 100) is None
 
 
-def test_slice_counts_cover_session():
+def test_kappa_uses_one_second_slices():
+    # Kart E7: 1 sn'lik dilimler. 420 sn'lik oturum 420 dilim.
+    assert cl.KAPPA_SLICE_SEC == 1.0
     counts = cl.slice_counts([Label("PHONE", 10, 20)], [Label("PHONE", 15, 25)], 420)
-    assert counts == (50, 50, 50, 4200 - 150)
+    assert counts == (5, 5, 5, 420 - 15)
+    # Dilimin yarısından fazlasını kaplayan etiket o dilimi doldurur: 10,4–12,6 → 10 ve 11; 12,6 dilimin %40'ı.
+    a, _ = cl.masks([Label("PHONE", 10.4, 12.6)], [], 420)
+    assert [k for k, v in enumerate(a) if v] == [10, 11, 12]
+
+
+def test_kappa_matches_scikit_learn():
+    # Kart E7 hesabın scikit-learn cohen_kappa_score ile yapılmasını istiyor; formül aynı olmalı.
+    sklearn_metrics = pytest.importorskip("sklearn.metrics")
+    first = [Label("SPEECH", 63.2, 69.8), Label("SPEECH", 200.0, 207.5)]
+    second = [Label("SPEECH", 64.0, 71.0), Label("SPEECH", 300.0, 302.0)]
+    a, b = cl.masks(first, second, 420)
+    assert cl.cohen_kappa(*cl.slice_counts(first, second, 420)) == pytest.approx(sklearn_metrics.cohen_kappa_score(a, b))
 
 
 # ---------- Klasör ve komut satırı ----------
