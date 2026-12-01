@@ -51,6 +51,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Veri koruma | Saklama süresi dolan kanıt, olay ve yüz vektörü günlük görevle siliniyor (sonuç ve karar kalıyor); denetim kaydı ve rıza metinleri veritabanı tetikleyicisiyle değiştirilemez; uçlar GAB erişim matrisinden policy kullanıyor; rıza metinleri sürümlü tabloda; aday raporu Excel ve PDF olarak iniyor (K-32) |
 | Kamera olayları | Kurallar API'de, bölüm bitince süresiyle tek kayıt; bakış serisinde 1–2 yüz kaybı seriyi sürdürür ama sayılmaz; telefon 3 sn, kimlik 60 sn; MONITORING_GAP tek bölüm, INVALID_IMAGE boşluk değil (K-45) |
 | Ses olayları | SPEECH art arda 2 konuşma parçasıyla, bitince süresiyle tek kayıt; ses MONITORING_GAP'i kameradan ayrı (`component`); kareler gelirken 10 sn ses gelmezse MONITORING_GAP (S-24); INVALID_AUDIO boşluk değil (K-52) |
+| Deney 3 (H3) | Sanal aday gerçek akıştan geçiyor (Locust); gecikme koşulu bitiren karenin gönderiminden `received_at`'e; gözlem birimi koşu, Kruskal–Wallis; sanal adaylar yalnızca Development'ta `Seed:LoadTestCandidates` ile (K-55) |
 | Arayüz dili | Türkçe ve İngilizce; metinler kullanıldıkları dosyanın yanında iki dilde, tercih tarayıcıda; sunucu metinleri isteğin dilinde (K-46, K-48) |
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
 
@@ -1623,6 +1624,33 @@ Y7a sanal makine denemesinde adayın saati kaymışsa bütün sinyallerin redded
 
 Deneme: `docs/y7a-windows-degerlendirme.md` (senaryo 14 ve 14b).
 
+## K-55 · Deney 3: olay işleme gecikmesi (A6, H3)
+
+Kod `tests/load/` (Python, Locust); nasıl çalıştırılacağı `tests/load/README.md`'de. API'de tek değişiklik Development'taki örnek veri (aşağıda); uç, durum ya da olay eklenmedi.
+
+**Sanal aday gerçek akıştan geçiyor.** Her sanal aday tarayıcıdaki adayla aynı uçları kullanıyor: giriş → oturum → oturum rızası → ajansız devam → yüz doğrulama → kare, ses ve 10 sn'de bir oturum yoklaması → teslim. Durum geçişleri yine `TransitionTo` ile, API'de deneye özel kısayol yok. Ajan kurulmadığı için ajansız devam ediliyor (gerekçe "Deney 3 sanal adayı"); oturumda `NoAgent` işareti olması gecikmeyi etkilemiyor, ajan sinyali yükü ölçüme girmiyor.
+
+| Karar | Gerekçe |
+|---|---|
+| Sanal adaylar `Seed:LoadTestCandidates` ile, yalnızca Development'ta (`deney01…deneyNN@aiguard.local`, şifre `Seed:DefaultPassword`, en fazla 100). Örnek veri yüklü olsa da eksikler ekleniyor; sınava atanmıyorlar | Davetle açılan hesabın şifresi yalnızca e-postadaki bağlantıyla belirleniyor; 50 hesap için K-06'daki yol. Production'da çalışmıyor |
+| Biyometrik rızayı her sanal aday kendisi veriyor, kayıt fotoğrafını yönetici yüklüyor (K-54); fotoğraf adayın videosunun ilk 10 sn'sinden, tek ve net yüzün bulunduğu ilk kare | Gerçek akış; ayrı fotoğraf dosyası gerekmiyor |
+| Her koşu yeni sınav (süre 15 dk, saklama 1 gün) | Adayın bir sınavda tek oturum hakkı var. Saklama 1 gün: deneyin kanıt kareleri ve olayları analizden sonra günlük görevle silinsin (K-32) |
+| Kare ve ses tarayıcıdaki biçimde: en fazla 640 px, JPEG 0,8; 1 sn'lik, tek başına çözülebilen WebM/Opus parçası | `mediaCapture.ts` ve `mediaMonitor.ts` ile aynı; ses parçası tarayıcıdaki gibi öncekini beklemeden, kare ise önceki yanıtlanmadan gönderilmiyor (o tik atlanıyor, K-45) |
+| Videolar Locust makinesinde belleğe alınıyor, kare ve ses diske yazılmıyor; 50 aday 10 videoyu paylaşıyor, aynı videoyu kullananlar 30 sn kaymayla başlıyor | Gönüllü kayıtlarından türetilen görüntü şifreli diskteki videonun dışına çıkmasın (D3). Aynı anda aynı kare gönderilmesin |
+| Bütün adaylar doğrulamayı geçince ölçüm aynı anda başlıyor (5 dk); hazırlık ve doğrulama ölçüme girmiyor | H3 sınav sırasındaki olay işlemeyi soruyor; 50 adayın aynı anda doğrulanması ayrı bir yük |
+| 60 koşu sabit tohumla karışık sırada (`kosu.py`, `plan.csv`), koşular arasında 30 sn | Isınma ya da gün içi ağ yükü bir koşulu sistematik etkilemesin; yarıda kalırsa kaldığı yerden sürüyor |
+| Bütün koşullarda `VISION_WORKERS=4`, `VISION_ORT_THREADS=1` | K-28'deki öneri 50 aday için 4 işçi; koşullar arasında yalnızca aday sayısı ve kare hızı değişsin, yapılandırma değişmesin |
+
+**Gecikme tanımı** (kart): olay koşulunu tamamlayan karenin gönderim anı → `events.received_at`. Kamera ve ses bölümü, koşulu bitiren kare ya da ses parçası işlenirken aynı istekte yazılıyor (K-45, K-52). Bu yüzden yalnızca `closedBy = condition` (boşluklarda `recovered`) olaylar ölçülüyor; temizlik turu (`stale`) ve teslim (`sessionEnd`) kareye bağlı değil. Olay, aynı oturumun gönderim–yanıt aralığı kayıt anını içeren isteğiyle eşleştiriliyor. Kayıt anı sunucu, gönderim anı Locust saatiyle; iki bilgisayar NTP ile eşitlenip fark (`w32tm /stripchart`) analize veriliyor. Saatten bağımsız üst sınır olarak eşleşen isteğin yanıt süresi de raporlanıyor. `received_at` olay satırı kurulurken alınıyor, işlem birkaç ms sonra kapanıyor; fark ihmal edildi.
+
+**İşlenemeyen kare oranı** = (tik − 202 alan kare + vision'ın analiz edemediği kare) / tik. Tik: aday hiç beklemeseydi gönderilecek kare sayısı. Analiz edilemeyen kare kamera kaynaklı `MONITORING_GAP`'lerin `failedFrames` toplamı. Reddedilen (429, 409, 5xx, zaman aşımı) ve atlanan kare ayrı sütunlarda.
+
+**İşlemci ve bellek** sunucuda `kaynak_izle.py` ile 2 sn'de bir: Docker'da `docker stats`, Docker'sız psutil (api, vision, postgres ve sistem).
+
+**İstatistik.** Kruskal–Wallis (`scipy.stats.kruskal`), gözlem birimi koşu (her koşunun ortalama ve p95 gecikmesi): tek tek olaylar bağımsız değil (aynı koşu, aynı sunucu yükü). Her kare hızında aday sayıları, her aday sayısında kare hızları ve altı koşulun hepsi karşılaştırılıyor. H3'ün eşiği burada yazılmadı; GAB'daki hipotezle karşılaştırma raporda (A7).
+
+**Sınırlılıklar.** Ajan sinyali, tarayıcı olayları ve cevap gönderimi yükte yok (sanal aday yalnızca kare, ses ve yoklama gönderiyor). Ses WebM/Opus; Safari gibi WAV'a düşen tarayıcılar ayrıca ölçülmedi (`--ses-bicimi wav` var). Saat farkının ölçüm hatası eşleşmeyi bozabilir; eşleşmeyen olay sayısı her koşuda yazılıyor. Locust tek süreçte çalışıyor (50 adayda yeterli; "hepsi hazır" eşiği süreç içinde).
+
 ## Açık konular
 
 | # | Konu | İlgili | Öneri |
@@ -1631,7 +1659,7 @@ Deneme: `docs/y7a-windows-degerlendirme.md` (senaryo 14 ve 14b).
 | S-2 | Şifre özetleme yöntemi | Esma | **Karar (E2):** ASP.NET Core Identity PasswordHasher (PBKDF2) kalıyor; değişirse yalnızca `IdentityPasswordHasher` etkilenir |
 | S-3 | HMAC anahtarının şifreli saklanması (K-08) | Yağmur | Y2'de bu alanın kullanılması |
 | S-4 | Docker ortamında göçlerin uygulanması (K-07) | Yağmur | **Çözüldü (E1b):** compose'daki tek seferlik `migrate` servisi EF göç paketini (`efbundle`) çalıştırıyor; `api` bunun başarıyla bitmesini bekliyor |
-| S-5 | A6, E5b'ye bağlı ama tarihleri çakışıyor | Ayşe, Esma | Locust betiği 29 Kasım'da, ölçüm E5b'den sonra |
+| S-5 | A6, E5b'ye bağlı ama tarihleri çakışıyor | Ayşe, Esma | **Betikler hazır (A6, K-55):** ölçüm E5b'den ve deneme turu düzeltmelerinden (K-54) sonra, Yağmur'un bilgisayarında Docker Compose ile; gönüllü videoları (D3) gerekiyor |
 | S-6 | Cevaptaki sorunun oturumun sınavına ait olması veritabanında zorlanmıyor | Esma (E4) | **Çözüldü (E4):** serviste kontrol ve test (K-24) |
 | S-7 | Uygulama yerelde `postgres` süper kullanıcısıyla bağlanıyor | Ayşe (A5), Yağmur (E1b) | **Çözüldü (A5, K-50):** `docs/sql/uygulama-kullanicisi.sql` yetkisi kısıtlı `aiguard_app` kullanıcısını açıyor (yalnızca veri okuma/yazma). Docker Compose'da `db-user` adımı açıyor, api bu kullanıcıyla bağlanıyor (GAB 3.3.2) |
 | S-8 | `agent_signals` hızlı büyüyor; kullanıcı silme talebi | Ayşe (A5) | **Karar (A5, K-50):** sinyaller saklama süresiyle siliniyor (K-32). Ayrı silme talebi ucu GAB'da yok, eklenmedi; talep yaşam döngüsüyle ve rızanın geri alınmasıyla karşılanıyor. Ekip isterse kart açılmalı |
