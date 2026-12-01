@@ -160,6 +160,21 @@ def test_analiz_bastan_sona(tmp_path: Path) -> None:
     assert "| 50 | 1 |" in (cikti / "ozet.md").read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize(
+    "girdi, beklenen",
+    [
+        (
+            "Host=localhost;Port=5432;Database=aiguard;Username=okuyucu;Password=a'b",
+            "host='localhost' port='5432' dbname='aiguard' user='okuyucu' password='a\\'b'",
+        ),
+        ("postgresql://okuyucu@sunucu/aiguard", "postgresql://okuyucu@sunucu/aiguard"),
+        ("host=localhost dbname=aiguard", "host=localhost dbname=aiguard"),
+    ],
+)
+def test_npgsql_baglantisi_ceviriliyor(girdi: str, beklenen: str) -> None:
+    assert analiz.libpq_baglantisi(girdi) == beklenen
+
+
 def test_tamamlanmis_kosu_yoksa_aciklamayla_duruyor(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="tamamlanmış koşu yok"):
         analiz.analiz_et(tmp_path, lambda oturumlar: [])

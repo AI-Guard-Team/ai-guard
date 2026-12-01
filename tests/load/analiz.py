@@ -150,9 +150,42 @@ def kaynagi_oku(yol: Path | None) -> list[tuple[float, str, float, float]]:
         ]
 
 
+NPGSQL_ANAHTARLARI = {
+    "host": "host",
+    "server": "host",
+    "port": "port",
+    "database": "dbname",
+    "username": "user",
+    "user id": "user",
+    "userid": "user",
+    "password": "password",
+    "ssl mode": "sslmode",
+    "sslmode": "sslmode",
+}
+
+
+def libpq_baglantisi(baglanti: str) -> str:
+    """API'deki Npgsql biçimini (`Host=x;Port=5432;Database=y;Username=z;Password=w`) psycopg'nin anladığı biçime
+    çeviriyor; zaten libpq biçimindeyse (ya da postgresql:// adresiyse) olduğu gibi bırakıyor."""
+    if ";" not in baglanti:
+        return baglanti
+    parcalar = []
+    for parca in baglanti.split(";"):
+        if "=" not in parca:
+            continue
+        anahtar, deger = parca.split("=", 1)
+        libpq = NPGSQL_ANAHTARLARI.get(anahtar.strip().lower())
+        if libpq:
+            deger = deger.strip().replace("\\", "\\\\").replace("'", "\\'")
+            parcalar.append(f"{libpq}='{deger}'")
+    return " ".join(parcalar)
+
+
 def veritabanindan_olaylar(baglanti: str) -> Callable[[list[str]], list[Olay]]:
     """Olayları yalnızca okuyarak getiren işlev (psycopg). Analiz başka bir şey yazmıyor."""
     import psycopg
+
+    baglanti = libpq_baglantisi(baglanti)
 
     def getir(oturumlar: list[str]) -> list[Olay]:
         if not oturumlar:
