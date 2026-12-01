@@ -39,7 +39,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Sınav yönetimi | Doğru seçenek yalnızca Admin'e; oturum başlamış sınav kilitli (409); başlatma kuralı `ExamRules.CanStart` (K-23) |
 | Oturum durumu | Yalnızca `session.TransitionTo(...)`; tablo dışı geçiş 409. Süre ve hak `InProgress`'e geçişte başlar (K-24) |
 | Şifreleme | Tek sınıf (`IFieldEncryptor`), AES-256-GCM, kayda bağlı bağlam; kanıt kareleri şifreli dosyada (K-26) |
-| Biyometrik akış | Fotoğraf saklanmıyor; geçti/kaldı kararı görüntü servisinde, durum geçişleri E4'ten; başarısız deneme olay ve kanıt karesiyle (K-27). Rızayı aday verir, vesikalığı yönetici yükler (K-51) |
+| Biyometrik akış | Fotoğraf saklanmıyor; geçti/kaldı kararı görüntü servisinde, durum geçişleri E4'ten; başarısız deneme olay ve kanıt karesiyle (K-27). Rızayı aday verir, vesikalığı yönetici yükler (K-54) |
 | Görüntü/ses modelleri | Model listesi GAB 3.3.5 ile aynı; ArcFace, MiniFASNet (V2 + V1SE), YOLO11n ve Silero VAD ONNX olarak onnxruntime ile, yüz noktaları MediaPipe'tan; torch ve ultralytics serviste yok (K-28) |
 | Yüz doğrulama kararı | Herhangi bir karede 2+ yüz `MULTIPLE_FACES`, kullanılabilir kare yarıdan azsa `NO_FACE`, skorlar kullanılabilir karelerin ortalaması; eşikler `config.yaml`'da: benzerlik 0,164 (LFW, FAR %1), canlılık 0,5; görüntü 5 MiB / kare 1 MiB, kenar en fazla 6000 px (K-29) |
 | İnceleme ve rapor | Atanmış değerlendirici okur ve karar verir, Admin yalnızca okur; karar yalnızca işaretli tamamlanmış oturumda ve bir kez; yanlış alarm olayı silmez, skordan çıkarır; kanıt karesi 5 dakikalık imzalı bağlantıyla; işaretli oturum bitince SignalR bildirimi (K-31) |
@@ -68,7 +68,7 @@ Geçerli belgeler şunlar:
 Hepsinde kapsam aynı:
 
 - Canlı gözetmen yok; değerlendirici (`Reviewer`) riskli ve işaretli oturumları sınav bitince inceliyor.
-- Aday biyometrik açık rıza veriyor, kayıt fotoğrafını (vesikalık) yönetici yüklüyor (K-51; önceden aday yüklüyordu).
+- Aday biyometrik açık rıza veriyor, kayıt fotoğrafını (vesikalık) yönetici yüklüyor (K-54; önceden aday yüklüyordu).
 - Güvenlik ajanı Windows ve macOS'ta çalışıyor.
 - Sınavlar gün aralıklı erişim penceresinde, aday başına tek oturum hakkıyla yapılıyor.
 
@@ -699,7 +699,7 @@ FR-12, FR-20, FR-23 (İstenen), FR-35, FR-36, GAB 3.3.1, UC-08 4a/4b.
 
 ## K-27 · Kayıt fotoğrafı ve sınav başı doğrulama
 
-*K-51'de değişti (30 Kasım): kayıt fotoğrafını aday değil yönetici yüklüyor (`POST /api/users/{id}/photo`); aday yalnızca biyometrik açık rızayı veriyor (`POST /api/me/biometric-consent`). Aşağıdaki `POST /api/me/photo` kaldırıldı; diğer kurallar aynı.*
+*K-54'te değişti (30 Kasım): kayıt fotoğrafını aday değil yönetici yüklüyor (`POST /api/users/{id}/photo`); aday yalnızca biyometrik açık rızayı veriyor (`POST /api/me/biometric-consent`). Aşağıdaki `POST /api/me/photo` kaldırıldı; diğer kurallar aynı.*
 
 A3'ün akışı (FR-04, FR-05, FR-10, UC-12):
 
@@ -1425,7 +1425,9 @@ Açık konular listesinde arka uca kalan maddeler. Daha önce "ekip kararı" bek
 | `vpn-ip-blocks.json` (Y4, Yağmur) | Yalnızca yorum: kaynak ve tarih bilgisi | S-18 | Hayır |
 | `AuditLogPage.tsx`, `auditLabels.ts` (UI1) | `access.denied` adı, "Reddedilen istekler" süzgeci, kullanıcısız kayıtta "Giriş yapmamış istek" | S-27 | Yalnızca yeni kayıt türünün gösterimi |
 
-## K-51 · Deneme turu düzeltmeleri (30 Kasım, `feature/UI1-test-duzeltmeleri`)
+## K-54 · Deneme turu düzeltmeleri (30 Kasım, `feature/UI1-test-duzeltmeleri`)
+
+*PR #45'te K-51 olarak birleşti; aynı gün Dilan'ın D5 PR'ı da K-51 ve K-52'yi, Y7a K-53'ü aldığı için numarası K-54 oldu. İçerik değişmedi.*
 
 Ekibin 30 Kasım'da sitede kamerayla yaptığı denemede çıkan maddeler ("AI GUARD Son Notlar", 30.11.2026). Belirsiz dört madde (vesikalığı kimin yükleyeceği, kanıt videosu, "Ajan bekleniyor" yazısı, yeşil gösterge) Ayşe'ye soruldu; seçilen yol aşağıda.
 
