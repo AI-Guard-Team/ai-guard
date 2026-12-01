@@ -2,7 +2,7 @@
 
 Kurallar ve gerekçeler: `docs/MIMARI-KARARLAR.md` K-25. Y3'teki denemeler: `docs/y3-windows-deneme-notlari.md`.
 
-*Son güncelleme: 20 Kasım 2026 (Y4)*
+*Son güncelleme: 1 Aralık 2026 (Y7a)*
 
 ## Ortam
 
@@ -44,10 +44,10 @@ SmartScreen uyarısı exe internetten indirildiğinde çıkıyor ("Web işareti"
 
 Paketlenmiş ajan, eşleşmiş ve sinyal gönderirken 60 sn: 313 ms işlemci süresi, tek çekirdeğe göre %0,52; bellek 77 MB.
 
-## Henüz yapılmayan denemeler
+## Sanal makinede yapılan denemeler (Y7a)
 
-- **Gerçek OpenVPN ya da WireGuard bağlantısı (kabul kriteri):** Bu bilgisayarda kurulu değil. Kurulup bir tünel açıldığında hem uygulama süreci hem de etkin bağdaştırıcı (TAP-Windows / Wintun / WireGuard Tunnel) `VPN_PROXY` üretmeli. Bağlantı kesilince bağdaştırıcı göstergesi kaybolmalı.
-- **Sistem vekil sunucu ayarı:** Ayarlar → Ağ ve İnternet → Ara sunucu'da elle vekil girilince "Vekil sunucu (Windows ayarı)" gelmeli. Bu bilgisayarın internet bağlantısını bozmamak için denenmedi; kural testlerle sınandı.
-- **İndirilmiş exe'de SmartScreen:** Exe bir web sunucusundan indirilip çalıştırılınca uyarı ve "Ek bilgi → Yine de çalıştır" adımları.
+Burada yapılamayan denemeler 1 Aralık 2026'da bir VirtualBox Windows 11 konuğunda yapıldı; ayrıntı `docs/y7a-windows-degerlendirme.md`.
 
-Sonuçlar bu belgeye eklenecek.
+- **Gerçek VPN:** Cloudflare WARP bağlıyken ve WireGuard tüneli açıkken hem uygulama süreci hem bağdaştırıcı `VPN_PROXY` üretti; bağlantı kesilince göstergeler aynı oturumda kayboldu.
+- **Sistem vekil sunucu ayarı:** "Vekil sunucu (Windows ayarı)" geldi; vekil açıkken de ajan API'ye ulaştı.
+- **SmartScreen:** İnternetten inmiş gibi işaretlenen exe'de uyarı çıktı; "Ek bilgi → Yine de çalıştır" ile ajan yönetici izni istemeden açıldı.
