@@ -1,7 +1,7 @@
 # Deney 2 kayıt protokolü (operatör için)
 
 Kart D3. Bu belge kaydı yapan ekip üyesi (operatör) içindir. Tasarım ve çizelgeler: [README.md](README.md). Aracın
-ayrıntıları: `vision/deney2/record_session.py` (`--help`). Kararlar: MIMARI-KARARLAR K-54.
+ayrıntıları: `vision/deney2/record_session.py` (`--help`). Kararlar: MIMARI-KARARLAR K-56.
 
 **Danışman kararları (1 Aralık 2026 toplantısı):** en az 50 gönüllü; her gönüllüyle 7 dk senaryolu + 5 dk temiz
 oturum. Gönüllü kayıtları **yalnızca Deney 2 içindir**; başka bir deneyde ya da amaçla kullanılmaz. Deney 3'te (A6)

@@ -53,7 +53,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Ses olayları | SPEECH art arda 2 konuşma parçasıyla, bitince süresiyle tek kayıt; ses MONITORING_GAP'i kameradan ayrı (`component`); kareler gelirken 10 sn ses gelmezse MONITORING_GAP (S-24); INVALID_AUDIO boşluk değil (K-52) |
 | Arayüz dili | Türkçe ve İngilizce; metinler kullanıldıkları dosyanın yanında iki dilde, tercih tarayıcıda; sunucu metinleri isteğin dilinde (K-46, K-48) |
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
-| Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-54) |
+| Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-56) |
 
 ---
 
@@ -1624,7 +1624,7 @@ Deneme: `docs/y7a-windows-degerlendirme.md` (senaryo 14 ve 14b).
 
 ---
 
-## K-54 · Deney 2 kayıt aracı, senaryo çizelgesi ve etiket biçimi (D3)
+## K-56 · Deney 2 kayıt aracı, senaryo çizelgesi ve etiket biçimi (D3)
 
 Deney 2 için gönüllü kayıtlarının nasıl yapılacağı. Kod: `vision/deney2/` (`record_session.py`, `check_recording.py`, `scenario.py`, `senaryo_A.csv`, `senaryo_B.csv`). Belgeler: `docs/deney2/` (aydınlatma ve rıza metni v1, kayıt protokolü, etiketleme yönergesi). Danışmanla güncellenen kararlar kartın yerine geçiyor: etik kurul yok, ekranda KVKK aydınlatma metni ve açık rıza; en az 50 gönüllü; 7 dk senaryolu + 5 dk temiz oturum; kayıtlar ekip üyelerine dağıtılıyor.
 

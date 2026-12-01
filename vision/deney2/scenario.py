@@ -5,7 +5,7 @@
     .venv\\Scripts\\python -m deney2.scenario --check   # repodaki CSV'ler kurallara uyuyor ve üretilenle aynı mı
 
 Çizelgeler elle düzenlenmez: sıra (ORDER_A) ve süreler burada, CSV'ler buradan üretilir. Kural testleri
-tests/test_deney2_scenario.py'de. Gerekçeler: MIMARI-KARARLAR K-54.
+tests/test_deney2_scenario.py'de. Gerekçeler: MIMARI-KARARLAR K-56.
 
 - Altı senaryo olayı: contracts.md'deki FACE_MISSING, MULTIPLE_FACES, GAZE_AWAY, PHONE, SPEECH ve SPEECH_WHISPER.
   SPEECH_WHISPER sistemde olay türü değil; SPEECH'in fısıltıyı yakalayıp yakalamadığını ölçmek için senaryo etiketi.
