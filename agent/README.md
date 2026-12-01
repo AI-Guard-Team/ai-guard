@@ -72,9 +72,9 @@ Sinyal biçimi Windows'la aynı (`type`, `name`, `detail`); değerlendirici ekra
 
 Donanım bir kez; süreç listesi ve ağ `ProcessScanIntervalSeconds` aralıkla okunur. Listeye yazılım ekleme Windows'takiyle aynı: `forbidden-apps.json`'a `{ "name": "...", "processes": [ "Uygulama" ] }` eklenir, süreç adı uzantısız ve `ps` çıktısındaki gibi yazılır. Dosya bozuksa ajan açılmaz.
 
-> **Doğrulanacak (Y7b):** "macOS Ekran Paylaşımı" için `Screen Sharing` (uygulama) gerçek Mac'te görüldü. Mac'e dışarıdan bağlanıldığında çalışan sunucu süreçleri (`screensharingd`, `ScreensharingAgent`, `ARDAgent`) henüz gerçek bir bağlantıyla denenmedi.
+> **Doğrulandı (Y7b, 1 Aralık 2026):** Mac'e dışarıdan bağlanınca `screensharingd` ve `ScreensharingAgent` geldi. `ARDAgent` o bağlantıda görülmedi. Ayrıntı: [Y7b](../docs/y7b-macos-degerlendirme.md).
 
-Denemeler: [Y5](../docs/y5-macos-deneme-notlari.md), [S6](../docs/s6-macos-deneme-notlari.md)
+Denemeler: [Y5](../docs/y5-macos-deneme-notlari.md), [S6](../docs/s6-macos-deneme-notlari.md), [Y7b](../docs/y7b-macos-degerlendirme.md)
 
 ## macOS modülü için sözleşme (Y5)
 
@@ -105,7 +105,7 @@ Denemeler: [Y5](../docs/y5-macos-deneme-notlari.md), [S6](../docs/s6-macos-denem
 - **Hata ajanı durdurmasın.** Komut çalışmazsa gösterge yok sayılsın ve uyarı loglansın. `SignalSender` inceleme hatasında yine göstergesiz sinyal gönderiyor, ama inceleme kendi içinde de dayanıklı olmalı.
 - **Test edilebilirlik.** Windows'taki gibi okuma ile karar ayrı tutulursa (`IWindowsSystemProbe` + `MachineDetector`), kurallar Mac olmadan da test edilebilir.
 
-**Not:** Aşağıdaki konuk kuralı Apple Silicon'da şöyle uygulanıyor: ürün adı görünmediği için `VirtualMac` modeli de sanal makine sayılıyor (yukarıdaki tablo). Hangi ürün (Parallels, UTM, VMware) olduğu ayırt edilemez; bu sınırlama son raporda belirtilecek. Değerlendirme Y7b'de.
+**Not:** Aşağıdaki konuk kuralı Apple Silicon'da şöyle uygulanıyor: ürün adı görünmediği için `VirtualMac` modeli de sanal makine sayılıyor (yukarıdaki tablo). Hangi ürün (Parallels, UTM, VMware) olduğu ayırt edilemez. Değerlendirme: [Y7b](../docs/y7b-macos-degerlendirme.md).
 
 ## Kurulum paketi, Windows (Y4)
 

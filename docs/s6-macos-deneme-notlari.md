@@ -2,6 +2,8 @@
 
 Tarih: 25–26 Kasım 2026. Deneme makinesi: Apple Silicon Mac (arm64, macOS 26.5.1), fiziksel; VPN, vekil sunucu ve yasaklı yazılım kapalı. Sorumlu: Şeyma Mavideniz.
 
+*Son güncelleme: 1 Aralık 2026 (Y7b). Değerlendirme tablosu: `docs/y7b-macos-degerlendirme.md`.*
+
 ## Ne yapıldı
 
 | Parça | Dosya |
@@ -88,10 +90,10 @@ Gatekeeper uyarı ekranının kendisinin görüntüsü alınmadı; Privacy & Sec
 
 | Konu | Durum |
 |---|---|
-| Gatekeeper | Paket Developer ID ile imzalı/noter onaylı değil (Apple Developer hesabı yok). Kılavuz Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç" yolunu anlatıyor; bu yolla gerçek kurulum yapıldı (yukarıda). Uyarı ekranının görüntüsü alınmadı |
-| macOS Ekran Paylaşımı süreç adları | **Doğrulandı:** Screen Sharing uygulaması açıkken `ps` çıktısında süreç adı tam olarak `Screen Sharing` (26 Kasım 2026, bu Mac). Mac kendi ekranına bağlanamadığı için ("You cannot control your own screen") **sunucu tarafı** (`screensharingd`, `ScreensharingAgent`, `ARDAgent`) bu denemede görülemedi; Y7b'de Parallels konuğu Mac'e `vnc://` ile bağlanınca doğrulanacak |
-| Gerçek VPN | **Doğrulandı:** Cloudflare WARP ile üç durum denendi (yukarıda). Diğer sağlayıcılar (OpenVPN, WireGuard, kurumsal VPN) rota örnekleriyle test edildi; Y7b ortam matrisinde bir tane daha gerçek VPN denenebilir |
-| Sistem vekil sunucusu | `scutil --proxy` ayrıştırması gerçek çıktı örnekleriyle test edildi; Mac'in ağ ayarı değiştirilerek canlı denenmedi |
+| Gatekeeper | Paket Developer ID ile imzalı/noter onaylı değil (Apple Developer hesabı yok). Kılavuz Sistem Ayarları → Gizlilik ve Güvenlik → "Yine de Aç" yolunu anlatıyor; bu yolla gerçek kurulum yapıldı (yukarıda). Uyarı ekranının 7 karesi 1 Aralık'ta alındı; final metni Y8 |
+| macOS Ekran Paylaşımı süreç adları | **Doğrulandı (Y7b):** Parallels konuğu ana Mac'e bağlanınca `screensharingd` ve `ScreensharingAgent` geldi. `ARDAgent` bu bağlantıda görülmedi. Ayrıntı `docs/y7b-macos-degerlendirme.md` |
+| Gerçek VPN | **Doğrulandı:** Cloudflare WARP ile üç durum denendi (yukarıda) ve Y7b tablosuna girdi. Diğer sağlayıcılar (OpenVPN, WireGuard, kurumsal VPN) rota örnekleriyle test edildi; Y7b'de canlı açılmadı |
+| Sistem vekil sunucusu | **Doğrulandı (Y7b):** Web Proxy (HTTP) `127.0.0.1:9` iken `VPN_PROXY` "Vekil sunucu (macOS ayarı)". Ölçümden sonra kapatıldı |
 | Apple Silicon sanal makine | Ürün (Parallels/UTM/VMware) ayırt edilemiyor, hepsi "Apple Sanal Makine" (Y5 notuna bakın) |
 | Web sihirbazı metni | Sihirbazdaki indirme/ipucu metinleri Windows'a göre ("aiguard-agent.exe"). macOS için ayrı metin ve `.pkg` indirme bağlantısı ön yüz ekibiyle konuşulmalı; bu kartta ön yüze dokunulmadı |
 | Dosya sistemi | Proje `~/Desktop` altında olduğundan iCloud "Mac'i optimize et" dosyaları buluta almıştı (`dataless`); `git`/`dotnet` zaman aşımına uğradı. Çözüm: dosyaları indirmek ya da projeyi Desktop dışına taşımak |
