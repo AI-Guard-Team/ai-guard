@@ -159,6 +159,7 @@ public class WindowsDeviceInspectorTests
     [Theory]
     [InlineData("AnyDesk", "AnyDesk")]
     [InlineData("TeamViewer", "TeamViewer")]
+    [InlineData("TeamViewer_Service", "TeamViewer")]
     [InlineData("mstsc", "Uzak Masaüstü bağlantısı (mstsc)")]
     [InlineData("obs64", "OBS Studio (sanal kamera)")]
     [InlineData("Zoom", "Zoom")]

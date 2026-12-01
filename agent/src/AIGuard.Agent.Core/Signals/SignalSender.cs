@@ -15,6 +15,7 @@ internal sealed class SignalSender(
     IDeviceInspector inspector,
     ISignalClient client,
     TimeProvider clock,
+    ServerClock serverClock,
     IOptions<AgentOptions> options,
     ILogger<SignalSender> logger) : BackgroundService
 {
@@ -53,7 +54,8 @@ internal sealed class SignalSender(
         }
 
         // İmza oturum anahtarıyla HMAC-SHA256; anahtar yalnızca bellekte, sinyalde ve logda yok (Y2, K-21).
-        var result = await client.SendAsync(SignalSigner.Create(key, sessionId, clock.GetUtcNow(), indicators), ct);
+        // Zaman sunucunun saatine göre: adayın saati kaymışsa sinyal "eski" diye reddedilmesin (S-33).
+        var result = await client.SendAsync(SignalSigner.Create(key, sessionId, serverClock.GetUtcNow(), indicators), ct);
 
         if (result == SignalSendResult.SessionEnded)
         {
