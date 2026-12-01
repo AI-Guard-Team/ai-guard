@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
@@ -38,11 +39,15 @@ class SahteApi(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(govde)
 
-    def _kaydet(self) -> None:
+    # Bu e-postayla giriş reddediliyor (kurulumda düşen aday senaryosu).
+    reddedilen: ClassVar[str | None] = None
+
+    def _kaydet(self) -> bytes:
         uzunluk = int(self.headers.get("Content-Length") or 0)
-        self.rfile.read(uzunluk)
+        govde = self.rfile.read(uzunluk)
         with self.kilit:
             SahteApi.istekler.append((self.command, self.path))
+        return govde
 
     def do_GET(self) -> None:
         self._kaydet()
@@ -52,10 +57,13 @@ class SahteApi(BaseHTTPRequestHandler):
             self._yanit(200, {"state": "InProgress"})
 
     def do_POST(self) -> None:
-        self._kaydet()
+        govde = self._kaydet()
         yol = self.path
         if yol == "/api/auth/login":
-            self._yanit(200, {"accessToken": "t"})
+            if SahteApi.reddedilen and SahteApi.reddedilen.encode() in govde:
+                self._yanit(401, {"title": "Giriş başarısız."})
+            else:
+                self._yanit(200, {"accessToken": "t"})
         elif yol.endswith("/sessions"):
             oturum = f"oturum-{len(SahteApi.istekler)}"
             self._yanit(201, {"sessionId": oturum, "state": "ConsentPending"})
@@ -70,6 +78,7 @@ class SahteApi(BaseHTTPRequestHandler):
 @pytest.fixture
 def sahte_api():
     SahteApi.istekler = []
+    SahteApi.reddedilen = None
     sunucu = ThreadingHTTPServer(("127.0.0.1", 0), SahteApi)
     is_parcacigi = threading.Thread(target=sunucu.serve_forever, daemon=True)
     is_parcacigi.start()
@@ -77,7 +86,8 @@ def sahte_api():
     sunucu.shutdown()
 
 
-def test_sanal_adaylar_sinava_girip_kare_ve_ses_gonderiyor(sahte_api: str, tmp_path: Path) -> None:
+def _kos(api: str, tmp_path: Path) -> tuple[Path, float]:
+    """3 adaylı, 3 sn ölçümlü koşu; çıktı klasörü ve geçen süre."""
     videolar = tmp_path / "videolar"
     videolar.mkdir()
     _sentetik_video(videolar / "P01.mp4", sure_sn=4)
@@ -87,13 +97,35 @@ def test_sanal_adaylar_sinava_girip_kare_ve_ses_gonderiyor(sahte_api: str, tmp_p
     komut = [
         sys.executable, "-m", "locust", "-f", str(BURASI / "locustfile.py"),
         "--headless", "-u", "3", "-r", "3", "--run-time", "60s", "--only-summary",
-        "--host", sahte_api,
+        "--host", api,
         "--sinav-id", "sinav1", "--kare-hizi", "2", "--videolar", str(videolar),
-        "--olcum-sn", "3", "--cikti", str(cikti),
+        "--olcum-sn", "3", "--hazirlik-sn", "20", "--cikti", str(cikti),
     ]  # fmt: skip
     ortam = {**os.environ, "DENEY3_SIFRE": "Gelistirme-Sifresi-123"}
+    bas = time.monotonic()
     sonuc = subprocess.run(komut, cwd=BURASI, env=ortam, capture_output=True, text=True, timeout=120, check=False)
     assert (cikti / "olcum.json").exists(), sonuc.stderr[-2000:]
+    return cikti, time.monotonic() - bas
+
+
+def test_kurulumda_dusen_aday_kaydediliyor_digerleri_suruyor(
+    sahte_api: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(SahteApi, "reddedilen", "deney02@aiguard.local")
+
+    cikti, sure = _kos(sahte_api, tmp_path)
+
+    olcum = json.loads((cikti / "olcum.json").read_text(encoding="utf-8"))
+    assert (olcum["hazir"], olcum["basarisiz"]) == (2, 1)
+    with open(cikti / "adaylar.csv", encoding="utf-8") as dosya:
+        adaylar = {a["eposta"]: a for a in csv.DictReader(dosya)}
+    assert "HTTP 401" in adaylar["deney02@aiguard.local"]["hata"]
+    assert int(adaylar["deney01@aiguard.local"]["gonderilen_kare"]) == 6
+    assert sure < 45  # süre sınırını (60 sn) beklemeden kapandı
+
+
+def test_sanal_adaylar_sinava_girip_kare_ve_ses_gonderiyor(sahte_api: str, tmp_path: Path) -> None:
+    cikti, _ = _kos(sahte_api, tmp_path)
 
     olcum = json.loads((cikti / "olcum.json").read_text(encoding="utf-8"))
     assert (olcum["aday"], olcum["hazir"], olcum["basarisiz"], olcum["kare_hizi"]) == (3, 3, 0, 2)

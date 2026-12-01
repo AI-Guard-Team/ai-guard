@@ -19,6 +19,7 @@ import contextlib
 import csv
 import itertools
 import json
+import logging
 import random
 import time
 from dataclasses import dataclass, field
@@ -63,6 +64,7 @@ class KosuDurumu:
 DURUM = KosuDurumu()
 _SIRA = itertools.count(1)
 _ORTAM = None  # Locust ortamı; init olayında atanıyor
+GUNLUK = logging.getLogger("deney3")
 
 
 @events.init_command_line_parser.add_listener
@@ -107,6 +109,12 @@ def _olcumu_baslat_gerekirse(zorla: bool = False) -> None:
         DURUM.basla.set()
 
 
+def _bitir_gerekirse() -> None:
+    """Bütün adaylar teslim ettiyse ya da kurulumda düştüyse koşu kapanır; süre sınırını beklemez."""
+    if DURUM.biten + DURUM.basarisiz >= DURUM.hedef:
+        gevent.spawn_later(2.0, _ORTAM.runner.quit)
+
+
 def _secenek():
     return _ORTAM.parsed_options
 
@@ -119,13 +127,17 @@ class SanalAday(HttpUser):
         self.kayit = {"sira": self.sira, "eposta": self.eposta, "video": DURUM.videolar[self.video_no].ad}
         DURUM.adaylar.append(self.kayit)
         self.istemci = Istemci(self.client)
+        self.oturum_id = None
         try:
             self.oturum_id = self._sinava_gir()
-        except Exception as hata:  # kurulum hatası koşuyu durdurmasın, kaydedilsin
+        except (requests.RequestException, ApiHatasi, RuntimeError) as hata:
+            # Kurulum hatası koşuyu durdurmasın: kaydediliyor, aday görevde sessizce duruyor (adaylar.csv'de görünür).
             self.kayit["hata"] = str(hata)[:500]
+            GUNLUK.warning("%s kuruluma giremedi: %s", self.eposta, str(hata)[:200])
             DURUM.basarisiz += 1
             _olcumu_baslat_gerekirse()
-            raise StopUser() from hata
+            _bitir_gerekirse()
+            return
         self.kayit["oturum_id"] = self.oturum_id
         DURUM.hazir += 1
         _olcumu_baslat_gerekirse()
@@ -189,6 +201,8 @@ class SanalAday(HttpUser):
 
     @task
     def sinav(self) -> None:
+        if self.oturum_id is None:
+            raise StopUser()  # kurulumda düştü; on_start'ta kaydedildi
         secenek = _secenek()
         if not DURUM.basla.wait(timeout=secenek.hazirlik_sn):
             _olcumu_baslat_gerekirse(zorla=True)
@@ -220,8 +234,7 @@ class SanalAday(HttpUser):
         except (requests.RequestException, ApiHatasi) as hata:
             self.kayit["teslim_hatasi"] = str(hata)[:300]
         DURUM.biten += 1
-        if DURUM.biten >= DURUM.hazir:
-            gevent.spawn_later(2.0, self.environment.runner.quit)
+        _bitir_gerekirse()
         raise StopUser()
 
 
