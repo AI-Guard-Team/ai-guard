@@ -4,7 +4,9 @@ Kart: **D3** (gönüllü kayıtları; bu klasör kayıt aracı ve belgeler). Kay
 **D7** (analiz). Kararlar: [MIMARI-KARARLAR K-54](../MIMARI-KARARLAR.md). Olay kuralları:
 [contracts.md](../contracts.md) 5. ve 6. bölüm, K-45, K-52.
 
-**H2:** [proje önerisindeki metin eklenecek]
+**H2:** "Yüz yok", "birden fazla yüz", "telefon görünür" ve "konuşma" (normal ses düzeyi) olaylarında duyarlılık
+(recall) 0,85'in, en az 5 saniye süren bakış sapmasında 0,75'in üzerindedir; kopya içermeyen oturumlarda yanlış alarm
+sayısı saatte 2'nin altındadır. Fısıltı ayrıca raporlanır. (Kaynak: Proje Öneri Formu, Bölüm 1.1)
 
 ## Belgeler
 
@@ -20,7 +22,10 @@ Kod: `vision/deney2/` (`record_session.py` kayıt, `check_recording.py` kayıt k
 ## Tasarım
 
 - **En az 50 gönüllü.** Her gönüllüyle bir **senaryolu** (7 dk) ve bir **temiz** (5 dk) oturum; toplam ~10 saat kayıt.
-  Kayıtlar ekip üyelerine dağıtılarak, herkesin kendi bilgisayarında yapılır (Windows ya da macOS).
+  Gönüllü sayısı ve oturum süreleri danışmanca onaylandı (1 Aralık 2026 toplantısı). Kayıtlar ekip üyelerine
+  dağıtılarak, herkesin kendi bilgisayarında yapılır (Windows ya da macOS).
+- **Gönüllü kayıtları yalnızca Deney 2 içindir.** Deney 3'te (A6) gönüllü videoları değil, ekip üyelerinin kendi
+  videoları kullanılır (danışman onayı, 1 Aralık 2026).
 - **Etik kurul gerekmiyor** (danışman kararı). Gönüllüden ekranda KVKK aydınlatma metni ve açık rıza alınır.
   **18 yaşından küçük gönüllü alınmaz** (rıza ekranında yaş beyanı kutusu).
 - **Senaryo olayları** (her biri iki kez): `FACE_MISSING`, `MULTIPLE_FACES`, `GAZE_AWAY`, `PHONE`, `SPEECH` ve
@@ -95,7 +100,9 @@ repoya girmez (`.gitignore`: `P[0-9][0-9]_*`, `*.mkv`, `*.hc`). Araç repo için
 4. **Olay türü başına recall** senaryolu oturumlardan; **saatlik yanlış alarm** temiz oturumlardan (50 × 5 dk ≈ 4,2
    saat; tek bir yanlış alarm ≈ 0,24/saat). Temiz oturumdaki etiketli gerçek olaylar yanlış alarm sayılmaz.
 5. **Fısıltı ayrı raporlanır:** `SPEECH_WHISPER` etiketleri sistemin `SPEECH` olaylarıyla eşleştirilir.
-6. Videolar sisteme yalnızca `face`, `pose`, `phone` görevleriyle gönderilir; `identity` yok (yüz tanıma şablonu
+6. **Kesinlik ve F1:** öneri formu Deney 2 için olay düzeyinde kesinlik (precision) ve F1'i de istiyor; olay türü
+   başına recall'un yanında raporlanır.
+7. Videolar sisteme yalnızca `face`, `pose`, `phone` görevleriyle gönderilir; `identity` yok (yüz tanıma şablonu
    çıkarılmaz, rıza metni). Baş dönükken `GAZE_AWAY`/`FACE_MISSING` karışması ve yüze yakın telefon ayrıca raporlanır
    (K-28, K-45).
 

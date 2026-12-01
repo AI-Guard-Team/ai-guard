@@ -3,6 +3,10 @@
 Kart D3. Bu belge kaydı yapan ekip üyesi (operatör) içindir. Tasarım ve çizelgeler: [README.md](README.md). Aracın
 ayrıntıları: `vision/deney2/record_session.py` (`--help`). Kararlar: MIMARI-KARARLAR K-54.
 
+**Danışman kararları (1 Aralık 2026 toplantısı):** en az 50 gönüllü; her gönüllüyle 7 dk senaryolu + 5 dk temiz
+oturum. Gönüllü kayıtları **yalnızca Deney 2 içindir**; başka bir deneyde ya da amaçla kullanılmaz. Deney 3'te (A6)
+gönüllü videoları değil, ekip üyelerinin kendi videoları kullanılır.
+
 Gönüllü başına süre ~30 dk: anlatım ve rıza ~8 dk, senaryolu oturum 7 dk, ara 2–3 dk, temiz oturum 5 dk, kontrol ve
 dosyalar ~5 dk.
 
@@ -144,8 +148,8 @@ operatör yaşından emin değilse kaydı yapmaz.
 
 ## 7. Geri çekme talebi
 
-Gönüllü rızasını istediği zaman geri çekebilir ([aydınlatma metni](aydinlatma-ve-riza-v1.md)). Talep [iletişim
-adresi]'ne gelir.
+Gönüllü rızasını istediği zaman geri çekebilir ([aydınlatma metni](aydinlatma-ve-riza-v1.md)). Talep
+202303011031@dogus.edu.tr adresine gelir.
 
 1. Sorumlu kişi talebi aldığı gün P kodunu kimlik listesinden bulur ve kaydı yapan operatöre haber verir.
 2. O koda ait **bütün dosyalar** her yerden silinir: `.mkv`, `_zaman.csv`, `_meta.json`, `_etiket.csv`; toplama

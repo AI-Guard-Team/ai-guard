@@ -6,9 +6,9 @@ Tarih: 1 Aralık 2026
 
 ## 1. Veri sorumlusu
 
-Veri sorumlusu: [veri sorumlusunun adı, danışmanla onaylanacak]
-İletişim: [e-posta adresi], [posta adresi]
-Çalışmayı yürüten: Doğuş Üniversitesi YM 491 Araştırma Projesi AI-Guard ekibi. Danışman: [danışmanın adı]
+Veri sorumlusu: AI-Guard proje ekibi (Doğuş Üniversitesi YM 491 Araştırma Projesi öğrencileri)
+İletişim: 202303011031@dogus.edu.tr
+Çalışmayı yürüten: Doğuş Üniversitesi YM 491 Araştırma Projesi AI-Guard ekibi. Danışman: Dr. Öğr. Üyesi Zeynep Behrin Güven Aydın
 
 ## 2. Çalışmanın amacı
 
@@ -45,14 +45,14 @@ kullanılmaz.
 - Kayıtlara yalnızca proje ekibi erişir. Kayıtlar ekip dışına çıkmaz; üçüncü kişilere ve yurt dışına aktarılmaz.
 - Proje raporunda ve sunumlarda yalnızca toplu sonuçlar (oranlar, tablolar) yer alır; görüntünüz, sesiniz ya da adınız
   yer almaz.
-- **Saklama süresi:** kayıtlar proje notlandırması bitince, en geç 28 Şubat 2027'de silinir [danışmanla onaylanacak].
+- **Saklama süresi:** kayıtlar proje notlandırması bitince, en geç 28 Şubat 2027'de silinir.
   Adınızı katılımcı kodunuzla eşleştiren liste de aynı tarihte silinir.
 
 ## 7. Haklarınız ve rızanın geri çekilmesi
 
 - Katılım gönüllüdür. Katılmamanın, kaydı yarıda bırakmanın ya da rızanızı geri çekmenin size hiçbir olumsuz sonucu
   yoktur. Kayıt sırasında istediğiniz an durdurulmasını isteyebilirsiniz.
-- Rızanızı istediğiniz zaman geri çekebilirsiniz. Bunun için [iletişim e-posta adresi] adresine katılımcı kodunuzla
+- Rızanızı istediğiniz zaman geri çekebilirsiniz. Bunun için 202303011031@dogus.edu.tr adresine katılımcı kodunuzla
   (ya da adınızla) yazmanız yeterlidir. Kayıtlarınız ve bunlardan çıkarılan etiketler her yerden silinir; silindiği size
   en geç 30 gün içinde bildirilir. Yayımlanmış toplu sonuçlar sizi tanıtmadığı için geri alınamaz.
 - KVKK m. 11 kapsamındaki diğer haklarınız (verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya
