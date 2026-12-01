@@ -2,7 +2,7 @@
 
 Ortak çekirdeğin bu Mac'te derlenmesi, yerel eşleştirme ucu ve sanal makine göstergesi. Kurallar: `docs/MIMARI-KARARLAR.md` K-22 (macOS paragrafı) ve `agent/README.md`.
 
-*Son güncelleme: 24 Kasım 2026 (Y5)*
+*Son güncelleme: 1 Aralık 2026 (Y7b). Değerlendirme tablosu: `docs/y7b-macos-degerlendirme.md`.*
 
 ## Ortam
 
@@ -82,6 +82,10 @@ Aday `aday2@aiguard.local`, oturum `96f3dd2f-c454-4cf9-a9f4-a346fd79c207`.
 Birim testleri: `dotnet test agent/tests/AIGuard.Agent.MacOS.Tests` 13 test geçti (Apple Silicon konuğu, sysctl okunamaması, ürün adı önceliği, tek başına hipervizör bayrağı).
 
 Sınırlılık (final raporu için): Apple Silicon'da macOS konuğunun hangi üründe (Parallels, UTM, VMware) çalıştığı konuktan ayırt edilemiyor; ajan konuğun sanal olduğunu `Apple Sanal Makine` adıyla bildiriyor. Ürün adı yalnızca Intel Mac konuklarında görünebilir.
+
+## Değerlendirme (Y7b)
+
+Aynı Parallels konuğunda sınav sayfasındaki uyarı 1 Aralık 2026'da videoya alındı. Satır ve sınırlar: `docs/y7b-macos-degerlendirme.md`.
 
 ## Henüz yapılmayan denemeler
 
