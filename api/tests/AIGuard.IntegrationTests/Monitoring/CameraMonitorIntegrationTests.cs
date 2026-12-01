@@ -64,7 +64,7 @@ public class CameraMonitorIntegrationTests(PostgresFixture fx) : IClassFixture<P
     }
 
     private CameraMonitor Monitor(AppDbContext db, IFrameAnalysisService vision) =>
-        new(_store, vision, () => Storage(db), () => true, MsOptions.Create(_options), NullLogger<CameraMonitor>.Instance);
+        new(_store, vision, new SilentAudio(), () => Storage(db), () => true, MsOptions.Create(_options), NullLogger<CameraMonitor>.Instance);
 
     private async Task<ExamSession> SessionAsync()
     {
@@ -337,5 +337,13 @@ public class CameraMonitorIntegrationTests(PostgresFixture fx) : IClassFixture<P
                 phone ? new PhoneReading(false, 0.1) : null,
                 referenceVector is not null ? new IdentityReading(true, 0.7) : null,
                 frame)));
+    }
+
+    /// <summary>Ses yazımı AudioMonitorIntegrationTests'te; burada ses gönderilmiyor.</summary>
+    private sealed class SilentAudio : IAudioAnalysisService
+    {
+        public Task<AudioAnalysisResult> AnalyzeAsync(
+            Guid sessionId, byte[] chunk, AudioFormat format, DateTimeOffset ts, CancellationToken ct = default) =>
+            Task.FromResult(AudioAnalysisResult.Ok(new AudioMeasurement(false, 0.01, 0, 1)));
     }
 }

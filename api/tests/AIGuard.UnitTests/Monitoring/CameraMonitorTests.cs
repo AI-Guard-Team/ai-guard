@@ -21,13 +21,14 @@ public class CameraMonitorTests
     private readonly CameraMonitorOptions _options = new();
     private readonly CameraMonitorStore _store = new();
     private readonly FakeVision _vision = new();
+    private readonly SilentAudio _audio = new();
     private readonly FakeStorage _storage = new();
     private readonly FakeTimeProvider _clock = new(T0);
 
     private int _storageResolutions;
 
     private CameraMonitor Monitor() =>
-        new(_store, _vision, () => { _storageResolutions++; return _storage; }, () => true, MsOptions.Create(_options), NullLogger<CameraMonitor>.Instance);
+        new(_store, _vision, _audio, () => { _storageResolutions++; return _storage; }, () => true, MsOptions.Create(_options), NullLogger<CameraMonitor>.Instance);
 
     private ServiceProvider? _services;
 
@@ -122,7 +123,7 @@ public class CameraMonitorTests
     {
         // Şifreleme anahtarı olmayan ortam: depolama hiç çözümlenmiyor, kimlik kontrolü o oturumda kapanıyor.
         var resolved = false;
-        var monitor = new CameraMonitor(_store, _vision, () => { resolved = true; return _storage; }, () => false,
+        var monitor = new CameraMonitor(_store, _vision, _audio, () => { resolved = true; return _storage; }, () => false,
             MsOptions.Create(_options), NullLogger<CameraMonitor>.Instance);
 
         await monitor.AnalyzeFrameAsync(Session, [0xFF, 0xD8, 0xFF], T0);
@@ -153,7 +154,7 @@ public class CameraMonitorTests
     {
         // Anahtar var ama depolama başka bir nedenle çözümlenemiyor (ör. eksik DI kaydı): hata yükseliyor,
         // kimlik kontrolü sessizce kapanmıyor.
-        var monitor = new CameraMonitor(_store, _vision, () => throw new InvalidOperationException("kayıt eksik"), () => true,
+        var monitor = new CameraMonitor(_store, _vision, _audio, () => throw new InvalidOperationException("kayıt eksik"), () => true,
             MsOptions.Create(_options), NullLogger<CameraMonitor>.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => monitor.AnalyzeFrameAsync(Session, [0xFF, 0xD8, 0xFF], T0));
@@ -578,16 +579,15 @@ public class CameraMonitorTests
         Assert.False(resolved);
     }
 
-    [Fact]
-    public async Task Audio_is_not_analyzed_yet()
-    {
-        await Monitor().AnalyzeAudioAsync(Session, [1, 2, 3], AudioFormat.WebM, T0);
-
-        Assert.Empty(_vision.Calls);
-        Assert.Equal(0, _store.Count);
-    }
-
     // ---------- sahteler ----------
+
+    /// <summary>Ses testleri AudioMonitorTests'te; burada ses hiç gönderilmiyor.</summary>
+    private sealed class SilentAudio : IAudioAnalysisService
+    {
+        public Task<AudioAnalysisResult> AnalyzeAsync(
+            Guid sessionId, byte[] chunk, AudioFormat format, DateTimeOffset ts, CancellationToken ct = default) =>
+            Task.FromResult(AudioAnalysisResult.Ok(new AudioMeasurement(false, 0.01, 0, 1)));
+    }
 
     private sealed class FakeVision : IFrameAnalysisService
     {
