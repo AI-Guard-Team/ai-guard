@@ -1,6 +1,7 @@
 using System.Net;
 using AIGuard.Application.Agents;
 using AIGuard.Application.Events;
+using AIGuard.Domain.Enums;
 using Microsoft.Extensions.Options;
 
 namespace AIGuard.UnitTests.Agents;
@@ -21,6 +22,21 @@ public class IndicatorAdviceTests
         Assert.Equal((type, name), (advice.Type, advice.Name));
         Assert.Contains(inMessage, advice.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(inFix, advice.Fix);
+    }
+
+    [Theory]
+    [InlineData("FORBIDDEN_APP", "Zoom", "Cmd+Q")]
+    [InlineData("FORBIDDEN_APP", "AnyDesk", "Uygulamalar klasöründen kaldırın")]
+    [InlineData("VPN_PROXY", "Cloudflare WARP", "Sistem Ayarları → Ağ")]
+    public void Mac_candidate_gets_mac_steps_not_windows_ones(string type, string name, string inFix)
+    {
+        // Y7a: macOS adayına "Başlat", "Hizmetler", "Windows ayarları" denmemeli.
+        var advice = IndicatorAdvice.For(new AgentIndicator(type, name), AgentPlatform.MacOS);
+
+        Assert.Contains(inFix, advice.Fix);
+        Assert.DoesNotContain("Windows", advice.Fix);
+        Assert.DoesNotContain("Başlat", advice.Fix);
+        Assert.DoesNotContain("sistem tepsisi", advice.Fix);
     }
 
     [Fact]

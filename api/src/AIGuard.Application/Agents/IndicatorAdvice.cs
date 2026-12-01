@@ -1,4 +1,5 @@
 using AIGuard.Application.Localization;
+using AIGuard.Domain.Enums;
 
 namespace AIGuard.Application.Agents;
 
@@ -23,15 +24,18 @@ public static class IndicatorAdvice
     private const string Refresh = "Kontrol birkaç saniye içinde kendiliğinden yenilenir.";
     private const string RefreshEn = "The check refreshes by itself within a few seconds.";
 
-    public static IndicatorAdviceView For(AgentIndicator indicator)
+    /// <param name="platform">Ajanın işletim sistemi; düzeltme adımı ona göre (Y7a: Windows ve macOS aynı metni görüyordu).
+    /// Eski eşleşmelerde boş, Windows sayılıyor.</param>
+    public static IndicatorAdviceView For(AgentIndicator indicator, AgentPlatform? platform = null)
     {
         var type = indicator.Type ?? "";
         var name = indicator.Name ?? "";
-        var (message, fix) = ApiLanguage.IsEnglish ? English(type, name) : Turkish(type, name);
+        var mac = platform == AgentPlatform.MacOS;
+        var (message, fix) = ApiLanguage.IsEnglish ? English(type, name, mac) : Turkish(type, name, mac);
         return new IndicatorAdviceView(type, name, message, fix);
     }
 
-    private static (string Message, string Fix) Turkish(string type, string name) => type switch
+    private static (string Message, string Fix) Turkish(string type, string name, bool mac) => type switch
     {
         "VM_DETECTED" => (
             $"Sınav bir sanal makinenin içinde açılmış görünüyor ({name}).",
@@ -39,22 +43,30 @@ public static class IndicatorAdvice
         "FORBIDDEN_APP" when name == IncomingRemoteDesktopName => (
             "Bilgisayarınıza Uzak Masaüstü ile bağlanılmış.",
             $"Uzak Masaüstü oturumunu kapatıp sınava bilgisayarın başından girin. {Refresh}"),
+        "FORBIDDEN_APP" when RemoteAccessApps.Contains(name) && mac => (
+            $"Bilgisayarınızda uzak erişim aracı çalışıyor: {name}.",
+            $"{name} uygulamasından menü çubuğundaki simgesi dahil çıkın (Cmd+Q). Uyarı sürüyorsa {name} arka planda çalışıyordur: "
+            + $"{name} uygulamasını Uygulamalar klasöründen kaldırın. {Refresh}"),
         "FORBIDDEN_APP" when RemoteAccessApps.Contains(name) => (
             $"Bilgisayarınızda uzak erişim aracı çalışıyor: {name}.",
             $"{name} uygulamasını sistem tepsisi dahil kapatın. Uyarı sürüyorsa {name} arka planda servis olarak çalışıyordur: "
             + $"Başlat'a \"Hizmetler\" yazın, {name} hizmetini seçip Durdur'a basın ya da {name} uygulamasını kaldırın. {Refresh}"),
         "FORBIDDEN_APP" => (
             $"Sınav sırasında açık olmaması gereken bir uygulama çalışıyor: {name}.",
-            $"{name} uygulamasını tamamen kapatın (sistem tepsisindeki simgesi dahil). {Refresh}"),
+            mac
+                ? $"{name} uygulamasından menü çubuğundaki simgesi dahil tamamen çıkın (Cmd+Q). {Refresh}"
+                : $"{name} uygulamasını tamamen kapatın (sistem tepsisindeki simgesi dahil). {Refresh}"),
         "VPN_PROXY" => (
             $"VPN veya vekil sunucu etkin: {name}.",
-            $"VPN bağlantısını kesin ya da Windows ayarlarındaki vekil sunucu (proxy) ayarını kapatın. {Refresh}"),
+            mac
+                ? $"VPN bağlantısını kesin ya da Sistem Ayarları → Ağ → Ayrıntılar → Vekil Sunucular'daki ayarı kapatın. {Refresh}"
+                : $"VPN bağlantısını kesin ya da Windows ayarlarındaki vekil sunucu (proxy) ayarını kapatın. {Refresh}"),
         _ => (
             $"Cihazda bir gösterge bulundu: {name}.",
             Refresh),
     };
 
-    private static (string Message, string Fix) English(string type, string name) => type switch
+    private static (string Message, string Fix) English(string type, string name, bool mac) => type switch
     {
         "VM_DETECTED" => (
             $"The exam appears to be open inside a virtual machine ({name}).",
@@ -62,16 +74,24 @@ public static class IndicatorAdvice
         "FORBIDDEN_APP" when name == IncomingRemoteDesktopName => (
             "Someone is connected to your computer through Remote Desktop.",
             $"Close the Remote Desktop session and take the exam at the computer itself. {RefreshEn}"),
+        "FORBIDDEN_APP" when RemoteAccessApps.Contains(name) && mac => (
+            $"A remote access tool is running on your computer: {name}.",
+            $"Quit {name}, including its menu bar icon (Cmd+Q). If the warning stays, {name} is running in the background: "
+            + $"remove {name} from the Applications folder. {RefreshEn}"),
         "FORBIDDEN_APP" when RemoteAccessApps.Contains(name) => (
             $"A remote access tool is running on your computer: {name}.",
             $"Close {name}, including its system tray icon. If the warning stays, {name} is running as a background service: "
             + $"type \"Services\" in Start, select the {name} service and click Stop, or uninstall {name}. {RefreshEn}"),
         "FORBIDDEN_APP" => (
             $"An app that must not be open during the exam is running: {name}.",
-            $"Close {name} completely (including its icon in the system tray). {RefreshEn}"),
+            mac
+                ? $"Quit {name} completely, including its menu bar icon (Cmd+Q). {RefreshEn}"
+                : $"Close {name} completely (including its icon in the system tray). {RefreshEn}"),
         "VPN_PROXY" => (
             $"A VPN or proxy server is active: {name}.",
-            $"Disconnect the VPN or turn off the proxy setting in Windows settings. {RefreshEn}"),
+            mac
+                ? $"Disconnect the VPN or turn off the setting in System Settings → Network → Details → Proxies. {RefreshEn}"
+                : $"Disconnect the VPN or turn off the proxy setting in Windows settings. {RefreshEn}"),
         _ => (
             $"An indicator was found on the device: {name}.",
             RefreshEn),
