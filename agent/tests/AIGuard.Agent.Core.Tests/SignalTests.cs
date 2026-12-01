@@ -76,7 +76,7 @@ public class SignalSenderTests
         }
 
         var client = new FakeSignalClient();
-        var sender = new SignalSender(state, new Inspector(inspect ?? (() => [])), client, TimeProvider.System,
+        var sender = new SignalSender(state, new Inspector(inspect ?? (() => [])), client, TimeProvider.System, new ServerClock(TimeProvider.System),
             Options.Create(new AgentOptions()), NullLogger<SignalSender>.Instance);
         return (sender, state, client);
     }
@@ -165,7 +165,7 @@ public class HttpSignalClientTests
     {
         var stub = new Stub(status);
         var client = new HttpSignalClient(new HttpClient(stub) { BaseAddress = new Uri("https://api.ornek.edu.tr/") },
-            NullLogger<HttpSignalClient>.Instance);
+            new ServerClock(TimeProvider.System), NullLogger<HttpSignalClient>.Instance);
         var signal = new SignalRequest(Guid.Empty, 1795000000, "AAAAAAAAAAAAAAAAAAAAAA",
             [new DeviceIndicator("FORBIDDEN_APP", "AnyDesk", "AnyDesk.exe")], "c2ln");
 
@@ -187,7 +187,7 @@ public class PairingKeyTests
 
     private static Task<PairingOutcome> PairAsync(string json) =>
         new HttpPairingClient(new HttpClient(new Stub(json)) { BaseAddress = new Uri("https://api.ornek.edu.tr/") },
-            NullLogger<HttpPairingClient>.Instance).PairAsync("kod", "Windows");
+            new ServerClock(TimeProvider.System), NullLogger<HttpPairingClient>.Instance).PairAsync("kod", "Windows");
 
     [Fact]
     public async Task Session_key_from_the_pair_response_is_kept_in_memory()

@@ -10,6 +10,8 @@ public class IndicatorAdviceTests
     [Theory]
     [InlineData("VM_DETECTED", "VirtualBox", "sanal makine", "kendi bilgisayarınızdan")]
     [InlineData("FORBIDDEN_APP", "Discord", "Discord", "Discord uygulamasını tamamen kapatın")]
+    [InlineData("FORBIDDEN_APP", "AnyDesk", "uzak erişim aracı", "AnyDesk hizmetini seçip Durdur")]
+    [InlineData("FORBIDDEN_APP", "TeamViewer", "uzak erişim aracı", "TeamViewer hizmetini seçip Durdur")]
     [InlineData("FORBIDDEN_APP", "Uzak Masaüstü oturumu", "Uzak Masaüstü ile bağlanılmış", "bilgisayarın başından")]
     [InlineData("VPN_PROXY", "WireGuard", "VPN veya vekil sunucu", "vekil sunucu (proxy) ayarını kapatın")]
     public void Every_blocking_indicator_has_a_reason_and_a_fix_for_the_candidate(string type, string name, string inMessage, string inFix)
