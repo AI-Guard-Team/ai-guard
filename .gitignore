@@ -87,3 +87,6 @@ desktop.ini
 # ===== Loglar =====
 logs/
 *.log
+
+# Deney 3 (A6) sonuçları: oturum kimlikleri ve ölçümler; özet tablolar rapora elle aktarılıyor
+/tests/load/sonuclar/
