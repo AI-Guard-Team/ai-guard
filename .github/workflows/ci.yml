@@ -104,6 +104,18 @@ jobs:
           # 5 = hiç test bulunamadı; iskelet aşamasında hata sayma
           if [ $code -eq 5 ]; then echo "Henüz test yok."; exit 0; fi
           exit $code
+      # Deney 3 (A6) betikleri: vision testlerinden sonra, aynı Python 3.11 ile. Ayrı iş açılmadı; dal kural setindeki
+      # zorunlu kontrol adları değişmesin.
+      - name: Deney 3 betikleri - bağımlılıklar
+        if: hashFiles('tests/load/requirements.txt') != ''
+        working-directory: tests/load
+        run: pip install -r requirements.txt
+      - name: Deney 3 betikleri - lint ve test
+        if: hashFiles('tests/load/requirements.txt') != ''
+        working-directory: tests/load
+        run: |
+          ruff check .
+          pytest -q
 
   # ---------- React web ----------
   web:
