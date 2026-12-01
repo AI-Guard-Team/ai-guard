@@ -29,6 +29,12 @@ public sealed class DevDataSeeder(
     /// <summary>aday1 ve aday2 dışında eklenen deneme adayı sayısı (aday3…aday12).</summary>
     public const int ExtraCandidates = 10;
 
+    /// <summary>Deney 3 (A6) için açılabilecek en fazla sanal aday; kartta en büyük koşul 50 aday.</summary>
+    public const int MaxLoadTestCandidates = 100;
+
+    /// <summary>Deney 3 sanal adayının e-postası: <c>deney01@aiguard.local</c> …</summary>
+    public static string LoadTestEmail(int index) => $"deney{index:00}@aiguard.local";
+
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         // Program.cs zaten kontrol ediyor; yanlışlıkla başka yerden çağrılırsa diye burada da.
@@ -45,11 +51,6 @@ public sealed class DevDataSeeder(
             return;
         }
 
-        if (await db.Users.AnyAsync(cancellationToken))
-        {
-            return; // zaten yüklü
-        }
-
         var password = configuration["Seed:DefaultPassword"];
         if (password is not null && password.Length < MinimumSeedPasswordLength)
         {
@@ -57,6 +58,17 @@ public sealed class DevDataSeeder(
                 $"Seed:DefaultPassword en az {MinimumSeedPasswordLength} karakter olmalı.");
         }
 
+        if (!await db.Users.AnyAsync(cancellationToken))
+        {
+            await SeedSampleDataAsync(password, cancellationToken);
+        }
+
+        // Örnek veri yüklü olsa da çalışıyor: deney ortamı mevcut bir geliştirme veritabanında kurulabilsin.
+        await SeedLoadTestCandidatesAsync(password, cancellationToken);
+    }
+
+    private async Task SeedSampleDataAsync(string? password, CancellationToken cancellationToken)
+    {
         var now = DateTimeOffset.UtcNow;
 
         User CreateUser(string name, string email, UserRole role)
@@ -121,5 +133,65 @@ public sealed class DevDataSeeder(
             "Örnek veri yüklendi ({UserCount} kullanıcı, 1 sınav). Şifre {PasswordState}.",
             4 + ExtraCandidates,
             password is null ? "TANIMLI DEĞİL: kullanıcılar giriş yapamaz" : "Seed:DefaultPassword değerinden");
+    }
+
+    /// <summary>
+    /// Deney 3 (A6, olay işleme gecikmesi) için sanal adaylar: <c>Seed:LoadTestCandidates</c> kadar
+    /// <c>deney01…deneyNN@aiguard.local</c>, şifreleri <c>Seed:DefaultPassword</c>. Yalnızca eksik olanlar ekleniyor;
+    /// sınava atanmıyor, her koşunun sınavını ve atamalarını deney betiği açıyor (<c>tests/load</c>).
+    /// </summary>
+    /// <remarks>
+    /// Davetle açılan hesabın şifresi yalnızca e-postadaki bağlantıyla belirlenebiliyor; 50 hesabı tek tek açmak
+    /// yerine örnek veriyle aynı yoldan ve yalnızca Development'ta açılıyor (K-06, K-55).
+    /// </remarks>
+    private async Task SeedLoadTestCandidatesAsync(string? password, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(configuration["Seed:LoadTestCandidates"], out var count) || count <= 0)
+        {
+            return;
+        }
+
+        if (count > MaxLoadTestCandidates)
+        {
+            throw new InvalidOperationException($"Seed:LoadTestCandidates en fazla {MaxLoadTestCandidates} olabilir.");
+        }
+
+        if (password is null)
+        {
+            // Şifresiz sanal aday giriş yapamaz; deney betiği anlamsız hatalar almasın.
+            logger.LogWarning("Seed:LoadTestCandidates tanımlı ama Seed:DefaultPassword yok; deney adayları açılmadı.");
+            return;
+        }
+
+        var wanted = Enumerable.Range(1, count).Select(LoadTestEmail).ToList();
+        var normalized = wanted.Select(User.NormalizeEmail).ToList();
+        var existing = (await db.Users
+                .Where(u => normalized.Contains(u.NormalizedEmail))
+                .Select(u => u.NormalizedEmail)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        var now = DateTimeOffset.UtcNow;
+        var missing = Enumerable.Range(1, count)
+            .Where(i => !existing.Contains(User.NormalizeEmail(LoadTestEmail(i))))
+            .Select(i => new User
+            {
+                FullName = $"Deney Adayı {i:00}",
+                Email = LoadTestEmail(i),
+                NormalizedEmail = User.NormalizeEmail(LoadTestEmail(i)),
+                Role = UserRole.Candidate,
+                PasswordHash = passwordHasher.Hash(password),
+                InviteAcceptedAt = now,
+            })
+            .ToList();
+
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        db.Users.AddRange(missing);
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Deney 3 için {Count} sanal aday açıldı (istenen {Total}).", missing.Count, count);
     }
 }
