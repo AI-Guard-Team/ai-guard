@@ -50,6 +50,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Aday ekranı verisi | Sınav listesi adaya kendi son oturumunu (`mySession`) da dönüyor; `GET /api/me/biometric` yalnızca şablon var mı, ne zaman, hangi rıza sürümüyle (K-36) |
 | Veri koruma | Saklama süresi dolan kanıt, olay ve yüz vektörü günlük görevle siliniyor (sonuç ve karar kalıyor); denetim kaydı ve rıza metinleri veritabanı tetikleyicisiyle değiştirilemez; uçlar GAB erişim matrisinden policy kullanıyor; rıza metinleri sürümlü tabloda; aday raporu Excel ve PDF olarak iniyor (K-32) |
 | Kamera olayları | Kurallar API'de, bölüm bitince süresiyle tek kayıt; bakış serisinde 1–2 yüz kaybı seriyi sürdürür ama sayılmaz; telefon 3 sn, kimlik 60 sn; MONITORING_GAP tek bölüm, INVALID_IMAGE boşluk değil (K-45) |
+| Ses olayları | SPEECH art arda 2 konuşma parçasıyla, bitince süresiyle tek kayıt; ses MONITORING_GAP'i kameradan ayrı (`component`); kareler gelirken 10 sn ses gelmezse MONITORING_GAP (S-24); INVALID_AUDIO boşluk değil (K-52) |
 | Arayüz dili | Türkçe ve İngilizce; metinler kullanıldıkları dosyanın yanında iki dilde, tercih tarayıcıda; sunucu metinleri isteğin dilinde (K-46, K-48) |
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
 
@@ -854,7 +855,7 @@ S4 kartı tarayıcının `frames`, `audio` ve `events` uçlarına göndermesini 
 - **Biçim dosyanın ilk baytlarından.** Content-Type'a güvenilmiyor: görüntüde K-27'deki `ImageFile` kuralı, seste WebM (EBML `1A 45 DF A3`) ya da WAV (`RIFF….WAVE`).
 - **Sunucu tarafı hız sınırı.** Oturum ve tür başına 250 ms'den sık gelen parça 429 alıyor (`SessionMediaRateLimiter`), yani en fazla saniyede 4. İlk sürümde 500 ms'ydi; tarayıcı denemesinde ağ gecikmesi değişince saniyede bir gönderilen meşru kareler sunucuya 500 ms'den yakın vardı ve düştü. Sınır API belleğinde; API tek örnekle çalışıyor (S-17 ile aynı varsayım).
 - **Kare bağlantıyı canlı tutuyor.** Kare ya da ses geldiğinde `LastSeenAt` en geç 5 sn'de bir yazılıyor. Her saniye veritabanına yazılmıyor; kesinti eşiği (30 sn) bunun çok üstünde.
-- **Analiz D4/D5'te.** Uçlar veriyi `IMediaAnalyzer`'a veriyor. Şimdiki uygulama (`PendingMediaAnalyzer`) hiçbir şey yapmıyor, çünkü vision'ın analiz uçları henüz 503 dönüyor ve her saniye `MONITORING_GAP` üretirdi. D4/D5 bu arayüzü vision istemcisiyle uygulayıp kaydı değiştirecek. Olay kuralları (S-20) ve `MONITORING_GAP` orada. *D4'te yapıldı (K-45): kare analizi CameraMonitor'da; PendingMediaAnalyzer kaldırıldı. Ses D5'te.*
+- **Analiz D4/D5'te.** Uçlar veriyi `IMediaAnalyzer`'a veriyor. Şimdiki uygulama (`PendingMediaAnalyzer`) hiçbir şey yapmıyor, çünkü vision'ın analiz uçları henüz 503 dönüyor ve her saniye `MONITORING_GAP` üretirdi. D4/D5 bu arayüzü vision istemcisiyle uygulayıp kaydı değiştirecek. Olay kuralları (S-20) ve `MONITORING_GAP` orada. *D4'te yapıldı (K-45): kare analizi CameraMonitor'da; PendingMediaAnalyzer kaldırıldı. Ses D5'te yapıldı (K-52).*
 - **Hiçbir şey saklanmıyor.** Kare ve ses istek bitince bellekten çıkıyor. Tarayıcıda da kuyruğa ya da depolamaya yazılmıyor (kart).
 
 **Önyüz** (`web/src/exam/`):
@@ -1266,7 +1267,7 @@ Yerelde görülen yavaşlık: fotoğraf yükleme görüntü servisine gidiyor; s
 
 ## K-45 · Sınav sırası kamera analizi ve olay kuralları (D4)
 
-S-20 kararı gereği kurallar API'de; vision durumsuz, her kare için yalnızca ölçüm dönüyor (`docs/contracts.md` 5. bölüm, v0.5). K-30'daki `PendingMediaAnalyzer` kaldırıldı; `IMediaAnalyzer`'ın uygulaması artık `CameraMonitor`. Kod: `Application/Monitoring/` (`CameraEpisodeTracker` kurallar, `CameraMonitor` kare akışı, `CameraEpisodeCloser` oturum bitişi ve temizlik, `CameraMonitorStorage` veritabanı ve kanıt), `Infrastructure/Vision/VisionFrameAnalysisService`, `Api/Monitoring/CameraMonitorSweepService`. Ses (`AnalyzeAudioAsync`) D5'e kadar hiçbir şey yapmıyor.
+S-20 kararı gereği kurallar API'de; vision durumsuz, her kare için yalnızca ölçüm dönüyor (`docs/contracts.md` 5. bölüm, v0.5). K-30'daki `PendingMediaAnalyzer` kaldırıldı; `IMediaAnalyzer`'ın uygulaması artık `CameraMonitor`. Kod: `Application/Monitoring/` (`CameraEpisodeTracker` kurallar, `CameraMonitor` kare akışı, `CameraEpisodeCloser` oturum bitişi ve temizlik, `CameraMonitorStorage` veritabanı ve kanıt), `Infrastructure/Vision/VisionFrameAnalysisService`, `Api/Monitoring/CameraMonitorSweepService`. Ses D5'te (K-52).
 
 **Zamanlama** (oturum başına, sunucu saatiyle; ölçümün anı karenin alındığı an):
 
@@ -1295,7 +1296,7 @@ Aynı anda gelen iki kare aynı kontrolü iki kez istemesin diye "istek yolda" i
 - **payload** (görüntü ve vektör yok, birkaç yüz bayt; skorlar 4 basamak): hepsinde `measurements` ve `closedBy` (`condition` / `stale` / `sessionEnd`); `GAZE_AWAY` `faceLostMeasurements`, `poseMissingMeasurements`, `maxAbsYaw`, `maxAbsPitch`; `MULTIPLE_FACES` `maxFaces`; `PHONE` `maxConfidence`; `IDENTITY_MISMATCH` `minSimilarity`, `maxSimilarity`.
 - **Kanıt karesi.** Vision'ın `evidenceFrame`'i çözülmüyor, yalnızca dolu olup olmadığına bakılıyor; saklanan kare API'nin aldığı ve biçimini doğruladığı baytlar. Bölümün ilk `evidenceFrame`'i olay yazılana kadar bellekte; yazılınca `IEvidenceStore` ile şifreli saklanıp `EvidenceFrame` olarak olaya bağlanıyor (saklama süresi sınavın `RetentionDays`'i). Bölüm başına en fazla bir kare; olay oluşmazsa kare saklanmıyor; kaydı yazılamayan dosya geri siliniyor (K-26).
 
-**`MONITORING_GAP`.** Hata ayrımı VisionFaceService ile aynı (K-27): bağlantı hatası, zaman aşımı, 401, 503, 500, `VALIDATION_ERROR`, tanınmayan kod, sözleşmeye uymayan yanıt ya da ayarlanmamış servis anahtarı (`NOT_CONFIGURED`; kare anahtarsız gönderilmiyor) boşluk açıyor. Boşluk ilk başarılı yanıtta süresiyle **tek kayıt** olarak yazılıyor; her kare için olay yok. Payload: `failedFrames`, ilk hatanın `status` ve `code`'u, `closedBy` (`recovered` / `stale` / `sessionEnd`). Kareler arada 10 sn'den uzun kesildiyse boşluk son başarısız karede bitmiş sayılıyor; kesinti `CONNECTION_LOST`'un işi. **422 `INVALID_IMAGE` boşluk değil**: adayın karesi, kare atlanıyor, bölümleri ne kesiyor ne sürdürüyor. Tarayıcı isteği iptal ederse boşluk açılmıyor.
+**`MONITORING_GAP`.** Hata ayrımı VisionFaceService ile aynı (K-27): bağlantı hatası, zaman aşımı, 401, 503, 500, `VALIDATION_ERROR`, tanınmayan kod, sözleşmeye uymayan yanıt ya da ayarlanmamış servis anahtarı (`NOT_CONFIGURED`; kare anahtarsız gönderilmiyor) boşluk açıyor. Boşluk ilk başarılı yanıtta süresiyle **tek kayıt** olarak yazılıyor; her kare için olay yok. Payload: `component` (`camera`; ses boşlukları ayrı bölüm, `audio`, K-52), `failedFrames`, ilk hatanın `status` ve `code`'u, `closedBy` (`recovered` / `stale` / `sessionEnd`). Kareler arada 10 sn'den uzun kesildiyse boşluk son başarısız karede bitmiş sayılıyor; kesinti `CONNECTION_LOST`'un işi. **422 `INVALID_IMAGE` boşluk değil**: adayın karesi, kare atlanıyor, bölümleri ne kesiyor ne sürdürüyor. Tarayıcı isteği iptal ederse boşluk açılmıyor.
 
 **Senkron çağrı, 3 sn zaman aşımı.** Tarayıcı bir önceki kare gitmeden yenisini göndermiyor (K-30). Bu yüzden:
 - vision'ın gecikmesi (p95 ≤ 150 ms) yalnızca kare aralığına ekleniyor;
@@ -1316,7 +1317,7 @@ Zaman aşımı, kesilme (10 sn) ve bağlantı kesintisi (30 sn) eşiklerinin alt
 
 **Günlük.** Yalnızca oturum kimliği, olay türü, HTTP durumu ve hata kodu (K-27). Boşluk başına bir uyarı (açılışta) ve bir bilgi (dönüşte); her kare için yazılmıyor. Görüntü, vektör ve skor yazılmıyor.
 
-**Sınırlılıklar.** Uzun bir bölüm değerlendirici panelinde ancak bitince görünüyor. API yeniden başlarsa açık bölümler yazılmıyor. Deney 2'de baş dönüklüğünde `GAZE_AWAY`/`FACE_MISSING` karışması bu kuralla yeniden ölçülmeli (K-28). Teslim işlemi geri alınırsa (ör. kayıt hatası) açık bölümler kaybolur ve oturumun kamera durumu en geç ~2 dk kapalı kalır; bu sürede kareler işlenmez. Teslimle aynı anda kapanan bir bölüm de kaybolabilir (milisaniyeler mertebesinde pencere). Temizlik turunda ya da kare isteğinde yazma hatası olursa o bölüm kaybolur; temizlik turu her oturumu kendi DI kapsamında (kendi DbContext'iyle) yazar, hata veren oturumu atlayıp günlüğe oturum kimliğiyle uyarı yazar, turun geri kalanı devam eder. Kimliğe özgü kalıcı bir doğrulama hatası olursa (ör. bozuk vektörle `VALIDATION_ERROR`) kimlik her karede yeniden istenir ve izleme boşluğa düşer; kayıtta vektör doğrulandığı için olasılığı düşük. Vision anahtarı olup şifreleme anahtarı olmayan yerel ortamda, bölüm yazılacağı zaman o kare isteği 500 alır (yalnızca yerel geliştirme; Docker ve CI anahtarı zorunlu tutuyor).
+**Sınırlılıklar.** Uzun bir bölüm değerlendirici panelinde ancak bitince görünüyor. API yeniden başlarsa açık bölümler yazılmıyor. Deney 2'de baş dönüklüğünde `GAZE_AWAY`/`FACE_MISSING` karışması bu kuralla yeniden ölçülmeli (K-28). Teslim işlemi geri alınırsa (ör. kayıt hatası) açık bölümler kaybolur ve oturumun kamera durumu en geç ~2 dk kapalı kalır; bu sürede kareler işlenmez. Teslimle aynı anda kapanan bir bölüm de kaybolabilir (milisaniyeler mertebesinde pencere). Temizlik turunda ya da kare isteğinde yazma hatası olursa o bölüm kaybolur; temizlik turu her oturumu kendi DI kapsamında (kendi DbContext'iyle) yazar, hata veren oturumu atlayıp günlüğe oturum kimliğiyle uyarı yazar, turun geri kalanı devam eder. Kimliğe özgü kalıcı bir doğrulama hatası olursa (ör. bozuk vektörle `VALIDATION_ERROR`) kimlik her karede yeniden istenir ve izleme boşluğa düşer; kayıtta vektör doğrulandığı için olasılığı düşük. Vision anahtarı olup şifreleme anahtarı olmayan yerel ortamda, bölüm yazılacağı zaman o kare isteği 500 alır (yalnızca yerel geliştirme; Docker ve CI anahtarı zorunlu tutuyor). *K-52'de daraldı: yalnızca kanıt karesi olan bölümde.*
 
 ## K-46 · Türkçe / İngilizce arayüz (UI1)
 
@@ -1511,7 +1512,7 @@ Galeri ve açıklama metni ("video kaydı yapılmaz") bu yüzden eklendi.
 
 ## K-51 · Sınav sırası ses analizi: ses çözme ve konuşma kararı (D5)
 
-Görüntü servisinin `/internal/analyze/audio` ucu (`docs/contracts.md` 6. bölüm, v0.6). Kod: `vision/app/audio.py` (çözme), `vision/app/audio_service.py` (karar). Olay kuralı (`SPEECH`) ve ses gelmeyen oturum (S-24) api'nin D5 parçasında.
+Görüntü servisinin `/internal/analyze/audio` ucu (`docs/contracts.md` 6. bölüm, v0.6). Kod: `vision/app/audio.py` (çözme), `vision/app/audio_service.py` (karar). Olay kuralı (`SPEECH`) ve ses gelmeyen oturum (S-24) api'nin D5 parçasında (K-52).
 
 | Karar | Gerekçe |
 |---|---|
@@ -1530,6 +1531,48 @@ Görüntü servisinin `/internal/analyze/audio` ucu (`docs/contracts.md` 6. böl
 - İşlem süresi: ortalama ~11 ms, p95 ≤ 13 ms (i5-12450H, pilde, `VISION_ORT_THREADS=1`).
 
 **Sınırlılıklar.** Sentetik gürültülerin hiçbiri tek bir pencerede bile 0,5'e ulaşmadı; 250 ms kuralını kayıttaki 3–4 pencerelik kısa parçalar sınadı (ikisi de elendi). Bu kuralın bedeli: 250 ms'den kısa konuşma tek başına `speech` üretmiyor; sürekli konuşma komşu parçalarda yakalanıyor. Konuşma örneği tek bir konuşmacının temiz İngilizce kaydı; yakın ve uzak mikrofon, Türkçe, fısıltı ve gerçek sınav ortamındaki ses (TV, sokak, başka biri) **Deney 2'de** ölçülmeli; eşik değişirse yalnızca `config.yaml` değişir. Tarayıcı kaydı her parçada yeniden başlattığı için parçalar arasında birkaç ms kayboluyor ve her parça Opus kodlayıcı gecikmesiyle başlıyor; ölçümde etkisi görülmedi.
+
+---
+
+## K-52 · Sınav sırası ses analizi: SPEECH olayı ve ses gelmeyen oturum (D5, api)
+
+S-20 gereği kurallar API'de; vision her ses parçası için yalnızca ölçüm dönüyor (`docs/contracts.md` 6. bölüm, K-51). `CameraMonitor.AnalyzeAudioAsync` artık boş değil. Kod: `Application/Monitoring/` (`SpeechEpisodeTracker` SPEECH kuralı, `AudioPresenceTracker` S-24, `MonitoringGap` kaynağa göre boşluk), `Infrastructure/Vision/VisionAudioAnalysisService`. Oturum durumu, kilit, kapanış, temizlik turu ve tembel depolama D4'teki mekanizmalar (K-45); ses için ayrı store, kapatıcı ya da arka plan görevi yok.
+
+**Vision istemcisi.** Kare istemcisinin kalıbı: ayrı HttpClient, 3 sn zaman aşımı (`VisionTimeoutSeconds`), `ts` InvariantCulture, anahtar yoksa istek gönderilmiyor (`NOT_CONFIGURED`). `format` parçanın ilk baytlarından (`webm` | `wav`, K-30). Yanıt doğrulanıyor: aynı `sessionId`, `prob` [0, 1], `durationSec` (0, 10], `speechSec` [0, durationSec], `speech = false` iken `speechSec = 0`; uymayan yanıt sözleşme hatası.
+
+**SPEECH**
+
+| Kural | Gerekçe |
+|---|---|
+| Art arda en az 2 parçada (`SpeechMinChunks`) `speech = true` olunca bölüm başlar; `speech = true` sürdükçe devam eder, `speech = false` gelince biter; eşiğe ulaşmamış seri atılır | Tek parçalık konuşma (öksürük, tek kelime) olay değil; ekip kararı. Vision'daki 250 ms kuralı parçanın içini, bu kural parçalar arasını süzüyor |
+| Parçanın aralığı `[alınma anı − durationSec, alınma anı]`; `startedAt` ilk konuşma parçasının başı, süre son konuşma parçasının alınma anına kadar | Tarayıcı parçayı kayıt bitince gönderiyor; iki parçalık konuşma ~2 sn. Kameradaki ölçüm anlık, ses parçasının kendi süresi var |
+| `confidence` bölümdeki en yüksek `prob` | PHONE'daki gibi en güçlü kanıt |
+| `payload`: `chunks`, `speechSec` (toplam), `maxProb`, `closedBy` (`condition` / `stale` / `sessionEnd`); ses saklanmıyor | K-16; birkaç yüz bayt |
+| 422 `INVALID_AUDIO` ve servis hatası bölümü ne kesiyor ne sürdürüyor | Adayın parçası / sistemin sorunu; INVALID_IMAGE ile aynı (K-45) |
+| 10 sn ses ölçümü gelmezse açık bölüm son konuşma parçasına göre kapanıyor (`stale`); uzun aradan sonraki parça eski seriyi sürdürmüyor | K-45'teki kesilme kuralı |
+| Önceki ölçümden eski parçanın sonucu yok sayılıyor | Tarayıcı ses parçasını öncekini beklemeden gönderiyor (`useExamMonitoring`); iki istek yolda olabilir, sonuçlar ters sırada gelebilir |
+
+**Ses için MONITORING_GAP.** Hata ayrımı kameradakiyle aynı: bağlantı hatası, zaman aşımı, 401, 503, 500, `VALIDATION_ERROR`, tanınmayan kod, sözleşmeye uymayan yanıt, `NOT_CONFIGURED`. İlk başarılı yanıtta süresiyle tek kayıt. **Kamera ve ses ayrı bölüm**; payload'daki `component` (`camera` / `audio`) kaynağı söylüyor. İkisi ayrı düzeliyor; tek bölüm olsaydı kamera düzelince süren ses boşluğu kapanmış görünürdü. Vision tamamen çökerse iki olay yazılıyor; ağırlık 0 (K-17), yalnızca `MonitoringGap` işareti. Payload: `component: "audio"`, `failedChunks`, ilk hatanın `status` ve `code`'u, `closedBy` (`recovered` / `stale` / `sessionEnd`).
+
+**S-24: kareler geliyor, ses gelmiyor.** Tarayıcı WebM/Opus kaydedemiyorsa ses göndermiyor; değiştirilmiş bir istemci de sesi kesebilir.
+- Başlangıç noktası: son alınan ses parçası ya da kare akışının (yeniden) başladığı an, hangisi yeniyse. Parçanın analiz sonucu önemli değil (INVALID_AUDIO ve servis hatası da "ses geldi" sayılıyor; o boşluk ayrı).
+- Bir kare geldiğinde başlangıç noktasından bu yana `AudioMissingAfterSeconds` (10 sn) geçtiyse ses kaynaklı MONITORING_GAP açılıyor (sınır değerde açılır); başlangıcı başlangıç noktası. 10 sn: 1 sn'lik parçanın çok üstünde, kesilme süresiyle aynı, kesinti eşiğinin (30 sn) altında.
+- Ses gelince süresiyle tek kayıt (`recovered`); kareler 10 sn kesilirse (`stale`) ya da oturum biterse (`sessionEnd`) son karede kapanıyor. Payload: `component: "audio"`, `code: "NO_AUDIO"`, `framesWithoutAudio`, `status: null`, `closedBy`.
+- Kare de gelmiyorsa açılmıyor; bu CONNECTION_LOST'un işi.
+- **PERMISSION_REVOKED ile çakışmıyor.** Kamera ya da mikrofon izi biterse tarayıcı kare ve sesi birlikte durdurup `granted: false` gönderiyor; oturum PermissionPending'e geçiyor, kareler 409 alıyor. Açık ses boşluğu son karede, yani izin kalkmadan önce kapanıyor. Dönüşte kare akışı yeniden başladığı için sayaç sıfırlanıyor, izinsiz süre ses boşluğuna eklenmiyor. `SessionService` değişmedi.
+- Tarayıcıda WAV'a dönüştürme yapılmadı (web'e dokunulmadı); sesi gönderemeyen tarayıcı artık panelde ses boşluğu olarak görünüyor.
+
+**Eşzamanlılık.** Kare ve ses aynı oturum durumunu (`CameraSessionState`) ve aynı kısa kilidi kullanıyor; kilit vision çağrısı ve veritabanı yazımı sırasında tutulmuyor (K-45). Ses yanıtı beklenirken kare, kare yanıtı beklenirken ses işleniyor. Kapanmış oturuma geç gelen ses sonucu atılıyor. Kapanan S-24 boşluğu analizi beklemeden yazılıyor; analiz hatası ya da tarayıcı iptali onu kaybettirmiyor. Olaylar `CancellationToken.None` ile yazılıyor.
+
+**Kapanış ve temizlik.** Teslim ve otomatik teslimde `ISessionMonitoringCloser` açık SPEECH bölümünü ve iki ses boşluğunu da yazıyor (aynı işlem, oturum kapanmadan). Temizlik turu kesilen ses bölümlerini yazıyor. Boşta silme ses parçasını da etkinlik sayıyor ve açık ses bölümü olan durumu silmiyor. İptal edilen oturumda olay yazılmıyor.
+
+**Anahtarsız ortam (D4'teki gizli hata düzeltildi).** `CameraMonitorStorage` kanıt deposunu ve şifreleyiciyi constructor'da alıyordu, ikisi de şifreleme anahtarı istiyor. Vision ve şifreleme anahtarı olmayan ortamda NOT_CONFIGURED boşluğu teslimde yazılırken depolama çözümlenemiyor, teslim 500 veriyordu; ses gelince bu her oturumda olacaktı. Artık ikisi yalnızca kanıt karesi ya da vektör gerektiğinde çözümleniyor; SPEECH ve MONITORING_GAP anahtarsız yazılıyor. K-45'teki "şifreleme anahtarı olmayan ortamda bölüm yazılırken 500" sınırlılığı yalnızca kanıt karesi olan bölümler için geçerli.
+
+**Eşikler** `CameraMonitorOptions`'ta ("CameraMonitoring" bölümü; ad, mevcut ayarlar bozulmasın diye değişmedi): `SpeechMinChunks` 2, `AudioMissingAfterSeconds` 10. Tutarsız değerle (parça < 1, ses eşiği ≤ 1 sn) API açılmıyor.
+
+**Günlük.** Yalnızca oturum kimliği, olay türü, HTTP durumu ve hata kodu (K-27). Ses boşluğu başına bir uyarı ve bir bilgi; ses, olasılık ve skor yazılmıyor.
+
+**Sınırlılıklar.** Uzun konuşma panelde ancak bitince görünüyor. API yeniden başlarsa açık bölümler yazılmıyor. Konuşmacı ayrımı yok: adayın soruyu kendi kendine okuması da SPEECH; gürültülü ortamda art arda iki parça yanlış alarm verebilir. Eşik ve ağırlık Deney 2'de (K-51) ölçülmeli; gerekirse `SpeechMinChunks` ve `riskconfig.json` değişir. Vision yavaşsa ters sırada gelen bir parçanın sonucu atılıyor (bölüm sürüyor, yalnızca o parça sayılmıyor).
 
 ---
 
@@ -1594,7 +1637,7 @@ Trello kartları güncel GAB'a göre yazıldı, ama aşağıdaki kurallar kart m
 | S-21 | `POST /internal/analyze/frame` isteğinde `referenceVector` D4 kartında yok, ama vision vektör saklamadığı için 60 sn'lik kimlik kontrolünde gerekli | Ayşe, Dilan (D4) | Yalnızca `tasks` içinde `identity` varken gönderilsin; vision bu durumda alanı zorunlu tutuyor |
 | S-22 | Ses parçasının uzunluğu ve biçimi belirlenmedi | Yağmur (S4), Dilan (D5) | **Çözüldü (S4):** ~1 sn WebM/Opus, her parça kendi başına tam dosya; API WebM ve WAV kabul ediyor, en fazla 256 KiB (K-30). Vision 16 kHz mono'ya kendisi dönüştürüyor. D5'te doğrulandı: vision her parçayı ayrı çözüyor, WebM'de Opus ve WAV'da PCM kabul ediyor, en fazla 10 sn (K-51) |
 | S-23 | Biyometrik rıza geri alınınca `AgentPairing` ve `IdentityVerification` adımındaki oturumlar iptal edilemiyor: durum makinesinde bu adımlardan `Cancelled` geçişi yok (GAB 3.4.4) | Ayşe (A3), Esma (E4) | Şimdilik oturum olduğu adımda kalıyor, vektör silindiği için doğrulamayı geçemiyor ve son başlangıç zamanını kaçıran takılı oturumlarla (K-24'teki S-16) aynı şekilde ele alınıyor. Tabloya bu iki geçişin eklenmesi önerilir |
-| S-24 | Tarayıcı ses parçasını WebM/Opus olarak kaydedemiyorsa (`MediaRecorder` yok ya da `audio/webm` desteklenmiyor) ses gönderilmiyor; kareler gidiyor | Yağmur (S4), Dilan (D5) | D5'te kare gelirken ses gelmeyen oturum için `MONITORING_GAP` üretilmesi; gerekirse tarayıcıda WAV'a dönüştürme. Desteklenen tarayıcılar `docs/tarayici-deneme-notlari.md`'deki S4 denemesiyle belirlenecek |
+| S-24 | Tarayıcı ses parçasını WebM/Opus olarak kaydedemiyorsa (`MediaRecorder` yok ya da `audio/webm` desteklenmiyor) ses gönderilmiyor; kareler gidiyor | Yağmur (S4), Dilan (D5) | **Çözüldü (D5, K-52):** kareler gelirken 10 sn ses parçası gelmezse ses kaynaklı `MONITORING_GAP` (`code: NO_AUDIO`), ses gelince süresiyle tek kayıt; izin ve bağlantı kesintisiyle çakışmıyor. Tarayıcıda WAV'a dönüştürme yapılmadı; desteklenen tarayıcılar S4 denemesine göre |
 | S-25 | GAB 3.3.8: "Silinen veriler en geç 7 gün içinde yedeklerden de çıkar" | Yağmur (E1b), Ayşe | **Çözüldü (A5, K-50):** proje yedek almıyor; elle alınan yedek en fazla 7 gün, şifreli diskte (README "Veritabanı yedekleri") |
 | S-26 | GAB'da olaylar ve kararlar "saklama süresi sonunda (itiraz süreci bitmişse)" siliniyor; itiraz (FR-32) henüz yok | Ayşe, Esma | Şimdilik saklama süresi itirazı beklemiyor (K-32). FR-32 eklenirse açık itirazı olan oturum saklama görevinde atlanmalı |
 | S-27 | GAB 3.3.2: reddedilen istekler denetim kaydına yazılmalı | Ayşe, Esma | **Çözüldü (A5, K-50):** GAB'da yazdığı gibi her 401 ve 403 `access.denied` olarak kayda giriyor; büyümeyi 1 yıllık saklama sınırlıyor |
