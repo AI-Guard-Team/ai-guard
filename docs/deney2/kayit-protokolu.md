@@ -28,7 +28,7 @@ dosyalar ~5 dk.
 3. **Kimlik eşleştirme listesi** ayrı bir VeraCrypt kabında (ör. `deney2-kimlik.hc`), kayıt kabından **ayrı parola**
    ile. Sütunlar: P kodu, ad soyad, iletişim, kayıt tarihi, senaryo (A/B), rıza sürümü, oturumlar tamam mı, geri çekme.
    Bu liste kayıtlarla aynı yerde durmaz, kimseyle paylaşılmaz; proje sonunda sorumluya (veri sorumlusu adına
-   [sorumlu kişi]) teslim edilir.
+   Dilan Özmen, Deney 2 sorumlusu) teslim edilir.
 4. **Kimlik aralığın.** Kimlikler çakışmasın diye her operatörün aralığı ayrı:
 
    | Operatör | Aralık |
