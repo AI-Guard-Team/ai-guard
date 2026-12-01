@@ -62,12 +62,19 @@ public static class DependencyInjection
         // S-29: sorular yalnızca son kareleri kabul edilen oturuma; bilgi hız sınırının kaydından.
         services.AddSingleton<ICameraPresence>(sp => sp.GetRequiredService<SessionMediaRateLimiter>());
 
-        // D4: sınav sırası kamera analizi ve olay kuralları (K-45). Oturum durumları bellekte, uygulama boyunca tek
+        // D4/D5: sınav sırası kamera ve ses analizi, olay kuralları (K-45, K-52). Oturum durumları bellekte, uygulama boyunca tek
         // (S-17). Eşikler "CameraMonitoring" bölümünden Api'de bağlanıyor; varsayılanlar sınıfta.
         services.AddOptions<CameraMonitorOptions>();
         services.AddSingleton<IValidateOptions<CameraMonitorOptions>, CameraMonitorOptionsValidator>();
         services.AddSingleton<CameraMonitorStore>();
-        services.AddScoped<ICameraMonitorStorage, CameraMonitorStorage>();
+        // Kanıt deposu ve şifreleyici yalnızca kare ya da vektör gerektiğinde çözümleniyor (anahtarsız ortamda
+        // kanıtsız bölümler ve teslim çalışsın, K-26).
+        services.AddScoped<ICameraMonitorStorage>(sp => new CameraMonitorStorage(
+            sp.GetRequiredService<IAppDbContext>(),
+            sp.GetRequiredService<EventService>(),
+            () => sp.GetRequiredService<IEvidenceStore>(),
+            () => sp.GetRequiredService<IFieldEncryptor>(),
+            sp.GetRequiredService<TimeProvider>()));
         services.AddScoped<Func<ICameraMonitorStorage>>(sp => () => sp.GetRequiredService<ICameraMonitorStorage>());
         services.AddScoped<EncryptionKeyConfigured>(sp => () => EncryptionKey.IsConfigured(sp));
         services.AddScoped<IMediaAnalyzer, CameraMonitor>();

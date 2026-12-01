@@ -32,12 +32,24 @@ public interface ICameraMonitorStorage
     Task<IReadOnlyCollection<Guid>> FindEndedAsync(IReadOnlyCollection<Guid> sessionIds, CancellationToken ct = default);
 }
 
+/// <remarks>
+/// Kanıt deposu ve şifreleyici yalnızca gerektiğinde çözümleniyor: biri kanıt karesi olan bölümde, diğeri vektör
+/// yüklemede. İkisi de şifreleme anahtarı istiyor (K-26). SPEECH ve MONITORING_GAP'te kare yok; anahtarı olmayan
+/// ortamda bunlar yazılabiliyor ve teslim 500 vermiyor (K-52).
+/// </remarks>
 public sealed class CameraMonitorStorage(
-    IAppDbContext db, EventService events, IEvidenceStore evidence, IFieldEncryptor encryptor, TimeProvider clock)
+    IAppDbContext db, EventService events, Func<IEvidenceStore> evidenceStore, Func<IFieldEncryptor> fieldEncryptor, TimeProvider clock)
     : ICameraMonitorStorage
 {
+    // Testler kanıt deposu ve şifreleyiciyi hazır veriyor; tembel çözümleme yalnızca DI kaydında gerekli (K-26).
+    public CameraMonitorStorage(IAppDbContext db, EventService events, IEvidenceStore evidence, IFieldEncryptor encryptor, TimeProvider clock)
+        : this(db, events, () => evidence, () => encryptor, clock)
+    {
+    }
+
     public async Task<float[]?> LoadReferenceVectorAsync(Guid sessionId, CancellationToken ct = default)
     {
+        var encryptor = fieldEncryptor();
         var row = await db.ExamSessions.AsNoTracking()
             .Where(s => s.Id == sessionId)
             .Select(s => new { s.CandidateId, Template = s.Candidate.ReferenceFaceTemplate })
@@ -63,7 +75,8 @@ public sealed class CameraMonitorStorage(
     {
         // Olay süresinin üst sınırı 1 sa (EventService); PERMISSION_REVOKED'daki gibi sınırda yazılıyor.
         var duration = Math.Clamp(episode.DurationSec, 0, EventService.MaxDurationSec);
-        var stored = episode.Evidence is { } image ? await evidence.SaveAsync(image, ct) : null;
+        var evidence = episode.Evidence is null ? null : evidenceStore();
+        var stored = evidence is not null ? await evidence.SaveAsync(episode.Evidence!, ct) : null;
         try
         {
             // Oturum bitişinde (SessionService.CompleteAsync) çağıranın işlemine katılıyor.
@@ -74,7 +87,7 @@ public sealed class CameraMonitorStorage(
                 new SystemEvent(episode.Type, episode.StartedAt, duration, episode.Confidence, episode.Payload), ct);
             if (result.Status != EventRecordStatus.Recorded)
             {
-                await DeleteAsync(stored);
+                await DeleteAsync(evidence, stored);
                 return result.Status is EventRecordStatus.SessionClosed or EventRecordStatus.SessionNotFound
                     ? EpisodeWriteStatus.SessionClosed
                     : EpisodeWriteStatus.Rejected;
@@ -105,7 +118,7 @@ public sealed class CameraMonitorStorage(
         catch
         {
             // Kaydı yazılamayan kare dosyası kalmasın (K-26).
-            await DeleteAsync(stored);
+            await DeleteAsync(evidence, stored);
             throw;
         }
     }
@@ -120,9 +133,9 @@ public sealed class CameraMonitorStorage(
         return sessionIds.Except(alive).ToList();
     }
 
-    private async Task DeleteAsync(StoredEvidence? stored)
+    private static async Task DeleteAsync(IEvidenceStore? evidence, StoredEvidence? stored)
     {
-        if (stored is not null)
+        if (evidence is not null && stored is not null)
         {
             await evidence.DeleteAsync(stored.StorageKey, CancellationToken.None);
         }
