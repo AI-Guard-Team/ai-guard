@@ -2,7 +2,7 @@
 
 Ajanın sanal makine, hipervizör ve yasaklı yazılım göstergelerinin gerçek bir Windows bilgisayarında denenmesi. Kurallar ve gerekçeler: `docs/MIMARI-KARARLAR.md` K-22.
 
-*Son güncelleme: 20 Kasım 2026 (Y3)*
+*Son güncelleme: 1 Aralık 2026 (Y7a)*
 
 ## Ortam
 
@@ -44,12 +44,11 @@ Ajan eşleşmiş ve sinyal gönderirken 60 sn ölçüldü (`Get-Process aiguard-
 
 Hedef ortalama %5'in altı; tek çekirdeğe göre hesaplansa bile karşılanıyor.
 
-## Henüz yapılmayan denemeler
+## Sanal makinede yapılan denemeler (Y7a)
 
-Bu bilgisayarda yapılamadı; kabul kriteri için test sanal makinesinde yapılmalı:
+Burada yapılamayan denemeler 1 Aralık 2026'da bir VirtualBox Windows 11 konuğunda yapıldı; ayrıntı `docs/y7a-windows-degerlendirme.md`.
 
-- **VirtualBox ve VMware konuğu:** Windows 10/11 sanal makinede (konuk eklentileri kurulu ve kurulu değilken) ajan `VM_DETECTED` üretmeli; ayrıntıda `wmi`, `bios`, `registry`, `service:...` görünmeli. Ana bilgisayarda VirtualBox/VMware'in kurulu olması tek başına gösterge üretmemeli.
-- **Bilgisayara dışarıdan Uzak Masaüstü:** Windows Home Uzak Masaüstü bağlantısı kabul etmiyor. Pro/Enterprise bir bilgisayara (ya da sanal makineye) başka bir bilgisayardan `mstsc` ile bağlanıp ajan o oturumda çalıştırılınca `FORBIDDEN_APP` "Uzak Masaüstü oturumu" gelmeli.
-- **Gerçek Discord, Zoom, TeamViewer, OBS:** Süreç adları kurallarda ve testlerde var; gerçek uygulamayla bir kez denenmeli. OBS için sanal kamera açıkken `obs64.exe` beklenir.
-
-Sonuçlar bu belgeye eklenecek.
+- **VirtualBox konuğu:** Guest Additions kuruluyken `VM_DETECTED` ayrıntısı `wmi, bios, registry, service:...`, kaldırılınca `wmi, bios`.
+- **Uzak Masaüstü:** Ana bilgisayardan RDP ile bağlanılınca `FORBIDDEN_APP` "Uzak Masaüstü oturumu".
+- **Gerçek Zoom, Discord, TeamViewer, AnyDesk, OBS:** beşi de geldi. İki uzak erişim aracının arka plan servisi de gösterge üretiyor; aday sayfası servisin nasıl durdurulacağını anlatıyor (S-32, Y7a'da düzeltildi).
+- **VMware konuğu:** gerçek konukta denenmedi; birim testinde.

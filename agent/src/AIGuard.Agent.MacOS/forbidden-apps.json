@@ -9,8 +9,8 @@
 //
 // Ekran Paylaşımı: macOS'un kendi uzaktan erişimi. "Ekran Paylaşımı" uygulaması adayın BAŞKA bir Mac'e
 // bağlandığını, screensharingd / ScreensharingAgent / ARDAgent ise bu Mac'e dışarıdan bağlanıldığını
-// gösterir. Süreç adları macOS sürümüne göre değişebiliyor; Y7b'de gerçek bir Ekran Paylaşımı oturumunda
-// doğrulanıp bu liste güncellenir.
+// gösterir. Y7b'de (1 Aralık 2026) gelen bağlantıda screensharingd ve ScreensharingAgent görüldü;
+// ARDAgent o oturumda çalışmadı, listede duruyor.
 //
 // VPN: uygulama sürecinin yanında trafiği taşıyan VPN tüneli (utun, ipsec, ppp) ve sistem vekil sunucu
 // ayarı da denetlenir (kodda, bu dosyada değil); bağlantı uygulamasız kurulsa da bulunur. Yalnızca
