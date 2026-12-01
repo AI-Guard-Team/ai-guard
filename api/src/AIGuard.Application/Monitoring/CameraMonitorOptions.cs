@@ -3,8 +3,9 @@ using Microsoft.Extensions.Options;
 namespace AIGuard.Application.Monitoring;
 
 /// <summary>
-/// Sınav sırası kamera analizinin eşikleri ve zamanlaması (D4, K-45). Değerler tek yerde; varsayılanlar
-/// docs/contracts.md 5. bölümle aynı. Api'de "CameraMonitoring" bölümünden değiştirilebilir.
+/// Sınav sırası kamera (D4, K-45) ve ses (D5, K-52) analizinin eşikleri ve zamanlaması. Değerler tek yerde;
+/// varsayılanlar docs/contracts.md 5. ve 6. bölümle aynı. Api'de "CameraMonitoring" bölümünden değiştirilebilir
+/// (ad ses eklenince değişmedi; mevcut ayarlar bozulmasın).
 /// </summary>
 public sealed class CameraMonitorOptions
 {
@@ -34,6 +35,15 @@ public sealed class CameraMonitorOptions
     /// <summary>Görüntü servisi çağrısının zaman aşımı; kare isteği bu kadar bekleyebilir.</summary>
     public double VisionTimeoutSeconds { get; set; } = 3;
 
+    /// <summary>SPEECH: art arda bu kadar ses parçasında speech = true (tek parçalık konuşma olay değil, K-52).</summary>
+    public int SpeechMinChunks { get; set; } = 2;
+
+    /// <summary>
+    /// S-24: kareler gelirken bu süre boyunca ses parçası gelmezse ses kaynaklı MONITORING_GAP açılıyor (K-52).
+    /// Tarayıcı ~1 sn'lik parça gönderiyor; kesinti eşiğinin (30 sn) altında.
+    /// </summary>
+    public double AudioMissingAfterSeconds { get; set; } = 10;
+
     /// <summary>Temizlik turunun aralığı (Api'deki arka plan görevi).</summary>
     public double SweepIntervalSeconds { get; set; } = 5;
 
@@ -47,6 +57,8 @@ public sealed class CameraMonitorOptions
     public TimeSpan StaleAfter => TimeSpan.FromSeconds(StaleAfterSeconds);
 
     public TimeSpan IdleRemoveAfter => TimeSpan.FromSeconds(IdleRemoveAfterSeconds);
+
+    public TimeSpan AudioMissingAfter => TimeSpan.FromSeconds(AudioMissingAfterSeconds);
 }
 
 public sealed class CameraMonitorOptionsValidator : IValidateOptions<CameraMonitorOptions>
@@ -86,6 +98,17 @@ public sealed class CameraMonitorOptionsValidator : IValidateOptions<CameraMonit
         if (o.IdleRemoveAfterSeconds <= o.StaleAfterSeconds)
         {
             errors.Add($"{p}:IdleRemoveAfterSeconds, StaleAfterSeconds'tan büyük olmalı.");
+        }
+
+        if (o.SpeechMinChunks < 1)
+        {
+            errors.Add($"{p}:SpeechMinChunks en az 1 olmalı.");
+        }
+
+        // ~1 sn'lik parçalar arasındaki olağan boşluk ses kesintisi sayılmasın.
+        if (o.AudioMissingAfterSeconds <= 1)
+        {
+            errors.Add($"{p}:AudioMissingAfterSeconds 1 sn'den büyük olmalı.");
         }
 
         if (o.SweepIntervalSeconds <= 0)
