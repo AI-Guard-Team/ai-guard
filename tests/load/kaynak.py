@@ -28,6 +28,8 @@ VIDEO_UZANTILARI = {".mp4", ".mkv", ".webm", ".avi", ".mov"}
 # WebM/Opus: tarayıcının MediaRecorder'ı gibi 48 kHz mono. Opus 20 ms'lik çerçeve istiyor.
 OPUS_HIZI = 48_000
 OPUS_CERCEVE = 960
+# Tarayıcının gönderdiği bit hızı (docs/contracts.md 6. bölüm: 48 kHz, 32 kbps).
+OPUS_BIT_HIZI = 32_000
 # WAV: görüntü servisinin zaten dönüştürdüğü biçim (16 kHz mono, 16 bit).
 WAV_HIZI = 16_000
 
@@ -116,6 +118,7 @@ def webm_parcasi(ornekler: np.ndarray, hiz: int = OPUS_HIZI) -> bytes:
     tampon = io.BytesIO()
     with av.open(tampon, "w", format="webm") as kap:
         akis = kap.add_stream("libopus", rate=hiz, layout="mono")
+        akis.bit_rate = OPUS_BIT_HIZI
         eksik = (-len(ornekler)) % OPUS_CERCEVE
         dolu = np.concatenate([ornekler, np.zeros(eksik, dtype=np.int16)]) if eksik else ornekler
         for bas in range(0, len(dolu), OPUS_CERCEVE):
