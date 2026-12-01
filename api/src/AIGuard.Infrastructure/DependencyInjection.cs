@@ -68,6 +68,11 @@ public static class DependencyInjection
         services.AddHttpClient<IFrameAnalysisService, VisionFrameAnalysisService>((sp, client) =>
             VisionFrameAnalysisService.Configure(client, configuration, sp.GetRequiredService<IOptions<CameraMonitorOptions>>().Value));
 
+        // D5: sınav sırası ses analizi (K-52). Kare istemcisinin kalıbı: ayrı istemci, aynı kısa zaman aşımı, anahtar
+        // yoksa istek gönderilmiyor.
+        services.AddHttpClient<IAudioAnalysisService, VisionAudioAnalysisService>((sp, client) =>
+            VisionAudioAnalysisService.Configure(client, configuration, sp.GetRequiredService<IOptions<CameraMonitorOptions>>().Value));
+
         // A5 (FR-34): aday raporunun Excel ve PDF hâli. Durumsuz; rapor ucu istenen biçimi Format'a göre seçiyor.
         services.AddSingleton<IReportExporter, ExcelReportExporter>();
         services.AddSingleton<IReportExporter, PdfReportExporter>();
