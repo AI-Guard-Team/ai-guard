@@ -1,13 +1,12 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
-using AIGuard.Domain.Enums;
 
 namespace AIGuard.Application.Monitoring;
 
 /// <summary>
-/// Bir oturumun kamera izleme durumu; yalnızca bellekte (API tek örnek, S-17). Alanlara <see cref="Sync"/>
+/// Bir oturumun kamera ve ses izleme durumu; yalnızca bellekte (API tek örnek, S-17). Alanlara <see cref="Sync"/>
 /// kilidi altında erişilmeli; kilit görüntü servisi çağrısı ve veritabanı yazımı sırasında tutulmuyor
-/// (teslim oturum satırını kilitleyip bu kilidi bekleyebildiği için, K-45).
+/// (teslim oturum satırını kilitleyip bu kilidi bekleyebildiği için, K-45). Kare ve ses istekleri aynı durumu
+/// paylaşıyor ve paralel gelebiliyor (K-52).
 /// </summary>
 public sealed class CameraSessionState(CameraMonitorOptions options, DateTimeOffset createdAt)
 {
@@ -15,8 +14,22 @@ public sealed class CameraSessionState(CameraMonitorOptions options, DateTimeOff
 
     public CameraEpisodeTracker Tracker { get; } = new(options);
 
-    /// <summary>Son kare isteğinin anı (sonucu ne olursa olsun); boşta silme buna bakıyor.</summary>
-    public DateTimeOffset LastActivityAt { get; set; } = createdAt;
+    /// <summary>SPEECH bölümleri (D5, K-52).</summary>
+    public SpeechEpisodeTracker Speech { get; } = new(options);
+
+    /// <summary>S-24: kareler gelirken ses gelmeyen aralık (K-52).</summary>
+    public AudioPresenceTracker AudioPresence { get; } = new(options);
+
+    /// <summary>Son kare ya da ses isteğinin anı (sonucu ne olursa olsun); boşta silme buna bakıyor.</summary>
+    public DateTimeOffset LastActivityAt { get; private set; } = createdAt;
+
+    public void Touch(DateTimeOffset at)
+    {
+        if (at > LastActivityAt)
+        {
+            LastActivityAt = at;
+        }
+    }
 
     /// <summary>Son gerçek telefon ölçümünün anı; yalnızca phone sonucu gelince güncelleniyor.</summary>
     public DateTimeOffset? LastPhoneAt { get; set; }
@@ -38,7 +51,14 @@ public sealed class CameraSessionState(CameraMonitorOptions options, DateTimeOff
     /// <summary>Oturum kapandı; geç gelen sonuçlar atılıyor, durum yeniden oluşturulmuyor.</summary>
     public bool Closed { get; private set; }
 
+    /// <summary>Görüntü servisi kareye yanıt vermiyor.</summary>
     public MonitoringGap? Gap { get; set; }
+
+    /// <summary>Görüntü servisi ses parçasına yanıt vermiyor; kamera boşluğundan ayrı (K-52).</summary>
+    public MonitoringGap? AudioGap { get; set; }
+
+    /// <summary>Kamera ya da ses tarafında yazılmamış bir bölüm ya da boşluk var mı.</summary>
+    public bool HasOpen => Tracker.HasOpen || Gap is not null || Speech.HasOpen || AudioGap is not null || AudioPresence.HasOpen;
 
     /// <summary>Oturumu kapatır ve vektörü bellekten siler.</summary>
     public void Close()
@@ -55,36 +75,6 @@ public sealed class CameraSessionState(CameraMonitorOptions options, DateTimeOff
             Reference = null;
         }
     }
-}
-
-/// <summary>Görüntü servisinin yanıt vermediği aralık: ilk başarısız kareden itibaren tek bölüm (K-45).</summary>
-public sealed class MonitoringGap(DateTimeOffset startedAt, int? httpStatus, string? code)
-{
-    public DateTimeOffset StartedAt { get; } = startedAt;
-
-    public DateTimeOffset LastFailureAt { get; private set; } = startedAt;
-
-    public int FailedFrames { get; private set; } = 1;
-
-    /// <summary>İlk hatanın durumu ve kodu; değerlendirici boşluğun nedenini görsün.</summary>
-    public int? HttpStatus { get; } = httpStatus;
-
-    public string? Code { get; } = code;
-
-    public void Fail(DateTimeOffset at)
-    {
-        FailedFrames++;
-        LastFailureAt = at;
-    }
-
-    /// <param name="end">İlk başarılı yanıt, ya da kareler kesildiyse / oturum bittiyse son başarısız kare.</param>
-    public CameraEpisode ToEpisode(DateTimeOffset end, string closedBy) => new(
-        EventType.MONITORING_GAP,
-        StartedAt,
-        Math.Max(0, (end - StartedAt).TotalSeconds),
-        null,
-        JsonSerializer.Serialize(new { component = "camera", failedFrames = FailedFrames, status = HttpStatus, code = Code, closedBy }),
-        null);
 }
 
 /// <summary>Oturum başına kamera izleme durumları; uygulama boyunca tek (singleton).</summary>

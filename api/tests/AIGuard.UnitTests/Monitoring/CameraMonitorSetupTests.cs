@@ -41,6 +41,8 @@ public class CameraMonitorSetupTests
 
         Assert.IsType<CameraMonitor>(scope.ServiceProvider.GetRequiredService<IMediaAnalyzer>());
         Assert.IsType<CameraEpisodeCloser>(scope.ServiceProvider.GetRequiredService<ISessionMonitoringCloser>());
+        // D5: ses analizi ayrı istemciyle (K-52).
+        Assert.IsType<AIGuard.Infrastructure.Vision.VisionAudioAnalysisService>(scope.ServiceProvider.GetRequiredService<IAudioAnalysisService>());
         Assert.Same(provider.GetRequiredService<CameraMonitorStore>(), provider.GetRequiredService<CameraMonitorStore>());
     }
 
@@ -67,10 +69,22 @@ public class CameraMonitorSetupTests
 
         Assert.NotNull(controller);
         Assert.IsType<CameraMonitor>(scope.ServiceProvider.GetRequiredService<IMediaAnalyzer>());
-        // Depolamanın kendisi anahtar ister; çözümlenmediğini gösteren karşı kontrol.
-        Assert.ThrowsAny<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<ICameraMonitorStorage>());
         // Gerçek kayıtta anahtar eksikliği ayırt ediliyor: kimlik kontrolü bu oturumlarda kapanacak.
         Assert.False(scope.ServiceProvider.GetRequiredService<EncryptionKeyConfigured>()());
+    }
+
+    [Fact]
+    public void Storage_resolves_without_an_encryption_key_and_defers_the_evidence_store()
+    {
+        // Kanıtsız bölümler (SPEECH, MONITORING_GAP) anahtarsız da yazılabilsin; kanıt deposu ve şifreleyici yalnızca
+        // kare ya da vektör gerektiğinde çözümleniyor (K-26, K-52).
+        using var provider = BuildProvider(encryptionKey: null);
+        using var scope = provider.CreateScope();
+
+        Assert.IsType<CameraMonitorStorage>(scope.ServiceProvider.GetRequiredService<ICameraMonitorStorage>());
+        // Karşı kontrol: anahtar isteyen bağımlılıklar gerçekten çözümlenemiyor.
+        Assert.ThrowsAny<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<IEvidenceStore>());
+        Assert.ThrowsAny<InvalidOperationException>(() => scope.ServiceProvider.GetRequiredService<IFieldEncryptor>());
     }
 
     [Fact]

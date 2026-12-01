@@ -311,29 +311,32 @@ public class VisionFrameAnalysisServiceTests
             service.AnalyzeAsync(Session, [1], Ts, false, null, cts.Token));
     }
 
-    public static TheoryData<string, bool, bool> ContractViolations() => new()
+    // İlk değer satırın adı: JSON gövdesi test adında kesildiği için satırlar raporda aynı adla görünmesin. Oturum
+    // kimliği sabit; rastgele değer satırın adını her derlemede değiştiriyordu.
+    public static TheoryData<string, string, bool, bool> ContractViolations() => new()
     {
         // Yüz var, kafa yönü yarım dolu (üçü birden null olması sözleşmeye uygun, ayrı test).
-        { Response(gazeAway: null), false, false },
-        { Response(yaw: null), false, false },
-        { Response(yaw: null, pitch: null), false, false },
+        { "gazeAway yok", Response(gazeAway: null), false, false },
+        { "yaw yok", Response(yaw: null), false, false },
+        { "yaw ve pitch yok", Response(yaw: null, pitch: null), false, false },
         // Telefon istendi ama alan yok ya da aralık dışı.
-        { Response(), true, false },
-        { Response(phone: new { detected = true, confidence = 1.5 }), true, false },
+        { "telefon istendi, alan yok", Response(), true, false },
+        { "telefon güveni 1'den büyük", Response(phone: new { detected = true, confidence = 1.5 }), true, false },
         // Kimlik istendi, yüz var ama identity yok; benzerlik aralık dışı.
-        { Response(), false, true },
-        { Response(identity: new { similarity = 1.2, matched = true }), false, true },
-        { Response(identity: new { similarity = 0.4 }), false, true },
+        { "kimlik istendi, alan yok", Response(), false, true },
+        { "benzerlik 1'den büyük", Response(identity: new { similarity = 1.2, matched = true }), false, true },
+        { "matched yok", Response(identity: new { similarity = 0.4 }), false, true },
         // Başka oturumun yanıtı, negatif yüz sayısı.
-        { Response(sessionId: Guid.NewGuid().ToString()), false, false },
-        { Response(faceCount: -1), false, false },
-        { "{}", false, false },
+        { "başka oturumun yanıtı", Response(sessionId: "8f3c0000-0000-0000-0000-0000000000ff"), false, false },
+        { "negatif yüz sayısı", Response(faceCount: -1), false, false },
+        { "boş nesne", "{}", false, false },
     };
 
     [Theory]
     [MemberData(nameof(ContractViolations))]
-    public async Task Response_outside_the_contract_is_unavailable(string body, bool phone, bool identity)
+    public async Task Response_outside_the_contract_is_unavailable(string violation, string body, bool phone, bool identity)
     {
+        _ = violation;
         var (service, _) = Create(HttpStatusCode.OK, body);
 
         var result = await Analyze(service, phone, identity);

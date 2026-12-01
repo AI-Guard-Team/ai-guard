@@ -6,9 +6,9 @@ using Microsoft.Extensions.Options;
 namespace AIGuard.Application.Monitoring;
 
 /// <summary>
-/// Kamera bölümlerinin kare akışı dışında kapanması (K-45): oturum bitince (<see cref="CloseSessionAsync"/>) ve
-/// birkaç saniyede bir temizlik turunda (<see cref="SweepAsync"/>). Görüntü servisine bağlı değil; vision
-/// ayarlanmamış ortamda da teslim ve temizlik çalışıyor.
+/// Kamera (K-45) ve ses (K-52) bölümlerinin kare/ses akışı dışında kapanması: oturum bitince
+/// (<see cref="CloseSessionAsync"/>) ve birkaç saniyede bir temizlik turunda (<see cref="SweepAsync"/>). Görüntü
+/// servisine bağlı değil; vision ayarlanmamış ortamda da teslim ve temizlik çalışıyor.
 /// </summary>
 /// <remarks>
 /// Depolama (kanıt deposu ve şifreleyici) yalnızca yazılacak ya da sorulacak bir oturum varken çözümleniyor: şifreleme
@@ -44,11 +44,23 @@ public sealed class CameraEpisodeCloser(
                 return;
             }
 
-            episodes = [.. state.Tracker.CloseAll(EpisodeEnd.SessionEnd)];
+            episodes = [.. state.Tracker.CloseAll(EpisodeEnd.SessionEnd), .. state.Speech.CloseAll(EpisodeEnd.SessionEnd)];
             if (state.Gap is { } gap)
             {
-                episodes.Add(gap.ToEpisode(gap.LastFailureAt, EpisodeEnd.SessionEnd));
+                episodes.Add(gap.CloseAtLastFailure(EpisodeEnd.SessionEnd));
                 state.Gap = null;
+            }
+
+            // Ses boşlukları (K-52): servis yanıt vermiyordu ya da kareler gelirken ses gelmiyordu (S-24).
+            if (state.AudioGap is { } audioGap)
+            {
+                episodes.Add(audioGap.CloseAtLastFailure(EpisodeEnd.SessionEnd));
+                state.AudioGap = null;
+            }
+
+            if (state.AudioPresence.Close(EpisodeEnd.SessionEnd) is { } noAudio)
+            {
+                episodes.Add(noAudio);
             }
 
             // Kapalı işaretli durum temizlik turuna kadar kalıyor; yolda olan karenin sonucu atılıyor.
@@ -102,15 +114,32 @@ public sealed class CameraEpisodeCloser(
                         episodes.AddRange(state.Tracker.CloseAll(EpisodeEnd.Stale));
                     }
 
-                    if (state.Gap is { } gap && now - gap.LastFailureAt >= o.StaleAfter)
+                    if (state.Gap is { } gap && gap.IsStale(now, o.StaleAfter))
                     {
-                        episodes.Add(gap.ToEpisode(gap.LastFailureAt, EpisodeEnd.Stale));
+                        episodes.Add(gap.CloseAtLastFailure(EpisodeEnd.Stale));
                         state.Gap = null;
+                    }
+
+                    // Ses (K-52): parçalar ya da kareler kesilme süresi boyunca gelmediyse.
+                    if (state.Speech.IsStale(now))
+                    {
+                        episodes.AddRange(state.Speech.CloseAll(EpisodeEnd.Stale));
+                    }
+
+                    if (state.AudioGap is { } audioGap && audioGap.IsStale(now, o.StaleAfter))
+                    {
+                        episodes.Add(audioGap.CloseAtLastFailure(EpisodeEnd.Stale));
+                        state.AudioGap = null;
+                    }
+
+                    if (state.AudioPresence.CloseIfStale(now) is { } noAudio)
+                    {
+                        episodes.Add(noAudio);
                     }
                 }
 
                 remove = now - state.LastActivityAt >= o.IdleRemoveAfter
-                    && (state.Closed || (!state.Tracker.HasOpen && state.Gap is null && episodes.Count == 0));
+                    && (state.Closed || (!state.HasOpen && episodes.Count == 0));
                 if (remove)
                 {
                     // Kilit altında kapatılıyor: bu arada gelen kare durumu kapalı görüp sonucu atıyor.

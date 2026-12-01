@@ -4,9 +4,9 @@ using Microsoft.Extensions.Options;
 namespace AIGuard.Api.Monitoring;
 
 /// <summary>
-/// Kamera izlemenin temizlik turunu (<see cref="CameraEpisodeCloser.SweepAsync"/>) birkaç saniyede bir çalıştırır
-/// (D4, K-45): kareleri kesilen oturumun açık bölümlerini yazar, biten, iptal edilen ve boşta kalan oturumların
-/// durumunu vektörle birlikte bellekten siler. <c>CameraMonitoring:SweepEnabled=false</c> ile kapatılabilir.
+/// Kamera ve ses izlemenin temizlik turunu (<see cref="CameraEpisodeCloser.SweepAsync"/>) birkaç saniyede bir çalıştırır
+/// (D4, K-45; D5, K-52): kareleri ya da ses parçaları kesilen oturumun açık bölümlerini yazar, biten, iptal edilen ve
+/// boşta kalan oturumların durumunu vektörle birlikte bellekten siler. <c>CameraMonitoring:SweepEnabled=false</c> ile kapatılabilir.
 /// </summary>
 public sealed class CameraMonitorSweepService(
     IServiceScopeFactory scopes, IOptions<CameraMonitorOptions> options, ILogger<CameraMonitorSweepService> logger)

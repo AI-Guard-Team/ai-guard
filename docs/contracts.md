@@ -1,6 +1,7 @@
 # Görüntü/Ses Servisi (vision) – JSON Sözleşmesi
 
-> **Durum:** TASLAK v0.6 · 1 Aralık 2026 · Hazırlayan: Dilan Özmen
+> **Durum:** TASLAK v0.7 · 1 Aralık 2026 · Hazırlayan: Dilan Özmen
+> v0.7 (D5, api): `SPEECH` olay kuralı, ses kaynaklı `MONITORING_GAP` ve `component` alanı, ses gelmeyen oturum (S-24) (MIMARI-KARARLAR K-52)
 > v0.6 (D5): `analyze/audio` uygulandı: `prob`, `speechSec`, `durationSec` tanımları, 250 ms kuralı, boyut ve süre sınırı, `INVALID_AUDIO`, süre (MIMARI-KARARLAR K-51)
 > v0.5 (D4, api): olay bölümleri (süreyle, bitişte tek kayıt), `startedAt`/`durationSec` tanımı, bakış serisinde tekil yüz kaybı kuralı, `MONITORING_GAP`'in tek bölüm olması (MIMARI-KARARLAR K-45)
 > v0.4 (D4): `analyze/frame` uygulandı: görev başına alanlar, `null` kuralları, telefon eşiği, kimlik eşiği, kanıt karesi, yaw/pitch işareti, süre
@@ -216,7 +217,7 @@ Arka uç olayı `EventService.RecordSystemEventAsync` ile `SystemEvent(Type, Sta
 - **`startedAt` / `durationSec`.** Zamanlar sunucunun karenin alındığı an. `startedAt` = koşulun sağlandığı **ilk** ölçüm (`FACE_MISSING`'de üç kaybın ilki); `durationSec` = ilk ölçümden koşulun sağlandığı **son** ölçüme. Tek ölçümlük olay 0 sn'dir.
 - **Bakış serisinde tekil yüz kaybı.** `GAZE_AWAY` serisinin içine giren 1–2 ardışık `faceCount = 0` ölçümü seriyi sıfırlamaz, sürdürür, ama 5'e sayılmaz: `G G 0 G G` olay değildir, `G G 0 G G G` `GAZE_AWAY`'dir. 3. ardışık kayıpta bakış serisi kapanır, `FACE_MISSING` başlar.
 - **Yüz var ama kafa yönü yok.** Dönüşüm matrisi gelmediği için `faceCount ≥ 1` iken `yaw`, `pitch` ve `gazeAway` üçü birden `null` dönerse arka uç bunu sözleşme hatası saymaz: yüz sayısı kuralları (`FACE_MISSING`, `MULTIPLE_FACES`) normal işler, bakış serisinde ise ölçüm tekil yüz kaybı gibi sayılmaz ve seriyi sıfırlamaz.
-- **`MONITORING_GAP` tek bölüm.** Bağlantı hatası, zaman aşımı (3 sn), 401, 503, 500, `VALIDATION_ERROR`, tanınmayan kod ya da sözleşmeye uymayan yanıtta boşluk açılır; ilk başarılı yanıtta süresiyle **tek kayıt** olarak yazılır, her kare için ayrı olay yazılmaz. **422 `INVALID_IMAGE` boşluk değildir**: adayın karesidir, o kare atlanır ve bölümlere dokunmaz.
+- **`MONITORING_GAP` tek bölüm.** Bağlantı hatası, zaman aşımı (3 sn), 401, 503, 500, `VALIDATION_ERROR`, tanınmayan kod ya da sözleşmeye uymayan yanıtta boşluk açılır; ilk başarılı yanıtta süresiyle **tek kayıt** olarak yazılır, her kare için ayrı olay yazılmaz. **422 `INVALID_IMAGE` boşluk değildir**: adayın karesidir, o kare atlanır ve bölümlere dokunmaz. Payload'daki `component` boşluğun kaynağını söyler (`camera`); ses boşlukları ayrı bölümdür (`audio`, Bölüm 6).
 - **Kanıt karesi.** Bölümün ilk `evidenceFrame`'i olay yazılırsa şifreli saklanıp olaya bağlanır (bölüm başına en fazla bir kare); olay oluşmazsa kare saklanmaz.
 
 ---
@@ -263,9 +264,22 @@ Alanlar (kod: `vision/app/audio_service.py`; eşikler ve gerekçeleri `vision/co
 - Sayılar yuvarlanmaz. Konuşmacı tanıma ve metne dökme yok; ses diske yazılmaz, istek bitince bellekten atılır.
 - Günlüğe yalnızca uç, sonuç kodu ve süre yazılır; ses, olasılık ve oturum kimliği yazılmaz (K-27).
 - Hatalar: 401 `UNAUTHORIZED`, 422 `VALIDATION_ERROR` / `INVALID_AUDIO`, 503 `MODELS_NOT_READY` (Bölüm 1).
-- Arka uç `speech = true` olan parçalardan `SPEECH` olayı üretir; kaynak `EventCatalog`'dan gelir (K-16). Olay kuralı api'nin D5 parçasında.
 
 **Süre** (`processingMs`; 1 sn'lik parça, `VISION_ORT_THREADS=1`, i5-12450H, pilde, ısınma sonrası): WAV ortalama 10,8 ms (p95 12, n=178), WebM/Opus 11,5 ms (p95 13, n=72).
+
+### Olay kuralı ve ses boşlukları (arka uç, K-52)
+
+| Olay | Kural |
+|---|---|
+| `SPEECH` | Art arda en az **2** parçada `speech = true` (tek parça olay değil); `speech = false` gelince biter |
+| `MONITORING_GAP` (`component: "audio"`) | Servis ses parçasına yanıt vermiyor; ya da kareler gelirken **10 sn** ses parçası gelmiyor (`code: "NO_AUDIO"`, S-24) |
+
+- **Bölümün bitişinde tek kayıt** (Bölüm 5'teki kalıp). Zamanlar sunucunun parçayı aldığı an; parça `[alınma anı − durationSec, alınma anı]` aralığını kapsar. `startedAt` ilk konuşma parçasının başı, `durationSec` son konuşma parçasının alınma anına kadar; `confidence` bölümdeki en yüksek `prob`. Kaynak `EventCatalog`'dan (`SPEECH` → Audio, K-16).
+- **422 `INVALID_AUDIO` boşluk değildir**: adayın parçasıdır, atlanır, `SPEECH` bölümünü ne keser ne sürdürür. Servis hatası da bölüme dokunmaz.
+- **Ses boşluğu kamera boşluğundan ayrıdır.** Hata ayrımı Bölüm 5'teki gibi; ilk başarılı yanıtta süresiyle tek kayıt.
+- **Ses gelmeyen oturum (S-24).** Başlangıç noktası son ses parçası ya da kare akışının (yeniden) başladığı an. Kare gelmiyorsa boşluk açılmaz (`CONNECTION_LOST`). Ses gelince, kareler 10 sn kesilince ya da oturum bitince kapanır.
+- 10 sn ses ölçümü gelmezse ya da oturum biterse (teslim, otomatik teslim) açık bölümler o ana kadarki hâliyle yazılır; iptal edilen oturumda yazılmaz.
+- Parçalar beklenmeden gönderildiği için arka uç, önceki ölçümden eski bir parçanın sonucunu yok sayar.
 
 ---
 
