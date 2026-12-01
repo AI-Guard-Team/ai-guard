@@ -6,16 +6,16 @@ Windows ajanının Y3 ve Y4'te fiziksel bilgisayarda yapılamayan denemeleri, bi
 
 ## Özet
 
-- 14 senaryo denendi; 12'si beklendiği gibi sonuçlandı, 2'si açık konu olarak yazıldı (S-32, S-33).
+- 14 senaryo denendi. İlk turda 12'si beklendiği gibi sonuçlandı; kalan iki sorun aynı kartta düzeltilip yeniden denendi (04b, 04c, 14b). Açık sorun kalmadı.
 - **Sanal makine:** VirtualBox konuğu Guest Additions kuruluyken de kaldırılmışken de `VM_DETECTED` üretti.
 - **Yasaklı yazılım:** Gerçek Zoom, Discord, TeamViewer, AnyDesk ve OBS'nin beşi de doğru adla geldi; yalnızca kurulu olmaları gösterge üretmedi.
 - **Ağ:** Cloudflare WARP, WireGuard tüneli ve Windows vekil ayarı `VPN_PROXY` üretti; bağlantı kesilince gösterge aynı oturumda kayboldu.
 - **Uzak Masaüstü:** Ana bilgisayardan RDP ile bağlanılıp ajan o oturumda açılınca "Uzak Masaüstü oturumu" geldi.
 - **SmartScreen:** İnternetten inmiş exe'de uyarı çıktı; kılavuzdaki "Ek bilgi → Yine de çalıştır" adımlarıyla ajan yönetici izni istemeden açıldı.
 - **İşlemci:** Konukta tek çekirdeğe göre %0,60; hedef %5'in altı.
-- **Bulgular:**
-  - AnyDesk'in arka plan servisi aday uygulamayı açmasa da gösterge üretiyor, TeamViewer'ınki üretmiyor (S-32).
-  - Adayın saati 30 sn'den fazla kaymışsa bütün sinyaller reddediliyor ve sanal makine bile kaydedilemiyor (S-33).
+- **Denemede bulunup düzeltilenler:**
+  - **Uzak erişim servisleri (S-32):** TeamViewer'ın arka plan servisi de artık AnyDesk'inki gibi gösterge üretiyor. Aday sayfası servisin "Hizmetler"den nasıl durdurulacağını anlatıyor; servisler durdurulunca gösterge kayboldu.
+  - **Adayın saati (S-33):** Ajan imza zamanını sunucunun saatine göre veriyor; konuğun saati kaymışken de bütün sinyaller kabul edildi.
 
 ## Ortam
 
@@ -35,7 +35,7 @@ Windows ajanının Y3 ve Y4'te fiziksel bilgisayarda yapılamayan denemeleri, bi
   - Rıza kabul edilip oturum `AgentPairing`'e geçti.
   - Kod `POST /api/sessions/{id}/agent-code` ile alınıp konukta `127.0.0.1:47321/pair`'e, `Origin: http://localhost:5173` başlığıyla gönderildi.
 - **Uygulamalar:** winget ile kuruldu: Zoom, Discord, TeamViewer, AnyDesk, OBS Studio, Cloudflare WARP, WireGuard.
-- **Saat:** Konuğun saati her denemeden önce API'nin `Date` başlığına eşitlendi (S-33'e bakın).
+- **Saat:** Konuğun saati denemelerden önce API'nin `Date` başlığına eşitlendi; 14 ve 14b'de bilerek ileri alındı.
 
 ## Sonuçlar
 
@@ -49,7 +49,9 @@ Her senaryoda bakılanlar:
 | 01 | Guest Additions kurulu konuk | `VM_DETECTED` VirtualBox | `VM_DETECTED` VirtualBox, ayrıntı `wmi, bios, registry, service:VBoxGuest, service:VBoxMouse, service:VBoxSF, service:VBoxService`. Skor katkısı 10, oturum `AgentPairing`'de kaldı. Sayfada "Sınav bir sanal makinenin içinde açılmış görünüyor (VirtualBox)" ve gerekçeyle devam |
 | 02 | Zoom, Discord, TeamViewer, AnyDesk, OBS kurulu, hepsi kapalı | Yalnızca `VM_DETECTED` | Yalnızca `VM_DETECTED`; kurulum izi gösterge üretmedi |
 | 03 | Beş uygulama normal kullanıcıyla açık, OBS `--startvirtualcam` ile | `FORBIDDEN_APP` × 5 | Beşi de geldi: Zoom (`Zoom.exe`), Discord (`Discord.exe`), TeamViewer (`TeamViewer.exe`), AnyDesk (`AnyDesk.exe`), OBS Studio (sanal kamera) (`obs64.exe`) |
-| 04 | Uygulamalar kapalı, kurulumla gelen AnyDesk ve TeamViewer servisleri çalışıyor | Karar gerekiyor | AnyDesk servisi (`AnyDesk.exe`, SYSTEM) `FORBIDDEN_APP` üretti; TeamViewer servisi (`TeamViewer_Service.exe`) üretmedi. **S-32** |
+| 04 | Uygulamalar kapalı, kurulumla gelen AnyDesk ve TeamViewer servisleri çalışıyor | İkisi de gösterge | İlk tur: AnyDesk servisi (`AnyDesk.exe`, SYSTEM) `FORBIDDEN_APP` üretti, TeamViewer servisi (`TeamViewer_Service.exe`) üretmedi. Düzeltildi (S-32), 04b'de yeniden denendi |
+| 04b | 04, düzeltmeden sonra | İkisi de gösterge, servisi durdurma talimatı | `FORBIDDEN_APP` AnyDesk (`AnyDesk.exe`) ve TeamViewer (`TeamViewer_Service.exe`). Sayfada "Bilgisayarınızda uzak erişim aracı çalışıyor" ve "Hizmetler"den durdurma adımı |
+| 04c | 04b'deki oturumda iki servis durduruldu | Göstergeler kaybolur | 40 sn sonra yalnızca `VM_DETECTED` kaldı |
 | 05 | Cloudflare WARP açık, bağlı değil | `VPN_PROXY` Cloudflare WARP | `VPN_PROXY` Cloudflare WARP (`Cloudflare WARP.exe`) |
 | 06 | WARP bağlı (`warp=on`) | Uygulama ve bağdaştırıcı | İkisi de geldi; bağdaştırıcı `Cloudflare WARP Interface Tunnel (CloudflareWARP)` |
 | 07 | 06'daki oturumda WARP kesildi, uygulama kapandı | Göstergeler kaybolur | 40 sn sonra son sinyalde ve aday görünümünde yalnızca `VM_DETECTED` kaldı |
@@ -59,28 +61,33 @@ Her senaryoda bakılanlar:
 | 11 | Ana bilgisayardan Microsoft Remote Desktop istemcisiyle başka bir yerel kullanıcıyla bağlanıldı, ajan RDP oturumunda çift tıklamayla açıldı | `FORBIDDEN_APP` Uzak Masaüstü oturumu | `FORBIDDEN_APP` "Uzak Masaüstü oturumu", ayrıntı `gelen bağlantı (SM_REMOTESESSION)`. Sayfada "Bilgisayarınıza Uzak Masaüstü ile bağlanılmış" |
 | 12 | Guest Additions kaldırıldı, konuk yeniden başlatıldı | `VM_DETECTED` (WMI, BIOS) | `VM_DETECTED` VirtualBox, ayrıntı `wmi, bios` |
 | 13 | 12'deki ajan eşleşmiş, 60 sn | Ortalama %5 altı | 359 ms işlemci süresi: tek çekirdeğe göre %0,60, üç çekirdeğe göre %0,20; bellek 72 MB |
-| 14 | Konuğun saati 2 dk ileri | — | 35 sn'de 7 sinyalin 7'si `AGENT_SIGNAL_INVALID` `{"reason":"stale"}`. Risk 95. `VM_DETECTED` hiç kaydedilmedi. **S-33** |
+| 14 | Konuğun saati 2 dk ileri | Sinyaller kabul edilir | İlk tur: 35 sn'de 7 sinyalin 7'si `AGENT_SIGNAL_INVALID` `{"reason":"stale"}`, risk 95, `VM_DETECTED` kaydedilmedi. Düzeltildi (S-33), 14b'de yeniden denendi |
+| 14b | 14, düzeltmeden sonra (konuk saati 83 sn ileri) | Sinyaller kabul edilir | 10 sinyalin 10'u geçerli; yalnızca `VM_DETECTED`, risk 10 |
 
-Senaryo 01–13'te gelen sinyallerin hepsinin imzası geçerliydi. Her gösterge oturumda bir kez olay oldu, sinyal başına tekrar yok (S-11).
+Senaryo 14'ün ilk turu dışında gelen sinyallerin hepsinin imzası geçerliydi. Her gösterge oturumda bir kez olay oldu, sinyal başına tekrar yok (S-11).
 
-## Bulgular
+## Denemede bulunup düzeltilenler
 
 ### S-32 · Uzak erişim servisleri
 
-AnyDesk ve TeamViewer kurulunca otomatik başlayan bir servis kuruyor:
-- **AnyDesk:** servisin süreci de `AnyDesk.exe`. Aday uygulamayı hiç açmasa da gösterge oluşuyor. Servis SYSTEM hesabıyla çalıştığı için aday onu sistem tepsisinden kapatamıyor; tek yolu yönetici olarak servisi durdurmak ya da gerekçeyle devam etmek.
-- **TeamViewer:** servisin süreci `TeamViewer_Service.exe` ve listede yok. Gözetimsiz erişim açıksa bilgisayara dışarıdan bağlanılabilir ama gösterge oluşmuyor. K-22'deki "AnyDesk ve TeamViewer servis olarak kuruluysa gösterge oluşuyor" cümlesi TeamViewer için doğru değildi; düzeltildi.
+**Bulunan:** AnyDesk ve TeamViewer kurulunca otomatik başlayan bir servis kuruyor.
+- AnyDesk'in servisi de `AnyDesk.exe`: aday uygulamayı açmasa da gösterge oluşuyordu, ama düzeltme metni yalnızca "sistem tepsisinden kapatın" diyordu. Servis SYSTEM hesabıyla çalıştığı için bu işe yaramıyor.
+- TeamViewer'ın servisi `TeamViewer_Service.exe` listede yoktu. Gözetimsiz erişim açıksa bilgisayara dışarıdan bağlanılabilir ama gösterge oluşmuyordu.
 
-Karar ekipte. Seçenekler `docs/MIMARI-KARARLAR.md` S-32'de.
+**Düzeltme:**
+- `forbidden-apps.json`: TeamViewer'a `TeamViewer_Service.exe` eklendi; iki araç aynı davranıyor.
+- `IndicatorAdvice`: AnyDesk ve TeamViewer için ayrı metin ("uzak erişim aracı"); uyarı sürerse "Hizmetler"den servisi durdurma ya da uygulamayı kaldırma adımı.
+- Yeniden deneme: 04b'de iki servis de geldi; 04c'de servisler durdurulunca göstergeler kayboldu.
 
 ### S-33 · Adayın saati
 
-Sunucu imzalı sinyalin zamanını kendi saatiyle karşılaştırıyor; fark 30 sn'yi aşarsa sinyal `stale` diye reddediliyor (`AgentSignalService.MaxClockSkew`). Bu kural tekrar saldırısına karşı doğru, ama adayın saati kaymışsa:
-- Bütün sinyaller reddediliyor; her biri `AGENT_SIGNAL_INVALID` olayı ve risk puanı.
-- Gerçek göstergeler (ör. `VM_DETECTED`) hiç kaydedilmiyor.
-- Aday bunu sayfada göremiyor; yalnızca ajan "eşleşti" görünüyor.
+**Bulunan:** Sunucu imzalı sinyalin zamanını kendi saatiyle karşılaştırıyor; fark 30 sn'yi aşarsa sinyal `stale` diye reddediliyor (`AgentSignalService.MaxClockSkew`). Adayın saati kaymışsa bütün sinyaller reddediliyor, her biri risk puanı oluyor ve gerçek göstergeler (ör. `VM_DETECTED`) hiç kaydedilmiyordu. 24 Kasım'daki ilk denemede konuğun saati 8 saat kaymıştı: 22 olay, risk 344.
 
-Bu konukta ilk açılışta saat 8 saat geriydi (VirtualBox'ın saat dilimi ayarı). 24 Kasım'daki ilk denemede bu durumda 22 olay ve 344 risk oluşmuştu. Öneri S-33'te.
+**Düzeltme (K-53):** Ajan her sunucu yanıtındaki HTTP `Date` başlığından sunucu saatiyle farkı ölçüyor ve imzadaki zamanı buna göre veriyor (`ServerClock`).
+- Fark eşleşme yanıtından alındığı için ilk sinyal de doğru zamanla gidiyor.
+- Sinyal yanıtlarında da yenileniyor; aday saatini sınav sırasında değiştirirse en geç bir sonraki sinyal düzelir.
+- API değişmedi; sunucunun 30 sn kuralı ve nonce ile tekrar koruması aynen sürüyor.
+- Yeniden deneme: 14b'de konuğun saati 83 sn ileriyken 10 sinyalin 10'u geçerli sayıldı.
 
 ## Kanıtlar
 

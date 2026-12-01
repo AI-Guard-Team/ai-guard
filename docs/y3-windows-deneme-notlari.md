@@ -50,5 +50,5 @@ Burada yapılamayan denemeler 1 Aralık 2026'da bir VirtualBox Windows 11 konuğ
 
 - **VirtualBox konuğu:** Guest Additions kuruluyken `VM_DETECTED` ayrıntısı `wmi, bios, registry, service:...`, kaldırılınca `wmi, bios`.
 - **Uzak Masaüstü:** Ana bilgisayardan RDP ile bağlanılınca `FORBIDDEN_APP` "Uzak Masaüstü oturumu".
-- **Gerçek Zoom, Discord, TeamViewer, AnyDesk, OBS:** beşi de geldi. AnyDesk'in arka plan servisi tek başına gösterge üretiyor, TeamViewer'ınki üretmiyor (S-32).
+- **Gerçek Zoom, Discord, TeamViewer, AnyDesk, OBS:** beşi de geldi. İki uzak erişim aracının arka plan servisi de gösterge üretiyor; aday sayfası servisin nasıl durdurulacağını anlatıyor (S-32, Y7a'da düzeltildi).
 - **VMware konuğu:** gerçek konukta denenmedi; birim testinde.
