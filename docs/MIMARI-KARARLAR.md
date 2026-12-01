@@ -530,7 +530,7 @@ FR-18, FR-19, UC-08 4a/4b. Ajan sanal makine, genel hipervizör ve yasaklı yaz�
 
 **Y4'e not:** Göstergeli oturumda (`VM_DETECTED` veya `FORBIDDEN_APP`) oturum `AgentPairing`'de bekliyor. Gerekçeyle devam ve `SessionFlags.Indicated` Y4'te.
 
-**Sınırlılıklar:** OBS sanal kamerası OBS sürecinden anlaşılıyor; kamera aygıtı ayrıca denetlenmiyor. AnyDesk ve TeamViewer servis olarak kuruluysa aday kullanmasa da süreç çalışıyor ve gösterge oluşuyor. Hyper-V konuğu (Hyper-V'de açılmış sanal makine) karta göre `HYPERVISOR_INFO` sayılıyor, `VM_DETECTED` değil.
+**Sınırlılıklar:** OBS sanal kamerası OBS sürecinden anlaşılıyor; kamera aygıtı ayrıca denetlenmiyor. AnyDesk ve TeamViewer kurulunca arka planda servis çalıştırıyor (`AnyDesk.exe`, `TeamViewer_Service.exe`); servis açıkken aday uygulamayı açmasa da gösterge oluşuyor ve adaya servisi "Hizmetler"den durdurması söyleniyor (Y7a, S-32). Hyper-V konuğu (Hyper-V'de açılmış sanal makine) karta göre `HYPERVISOR_INFO` sayılıyor, `VM_DETECTED` değil. Sanal makine denemesi (VirtualBox konuğu, gerçek uygulamalar, RDP, VPN, SmartScreen): `docs/y7a-windows-degerlendirme.md`.
 
 **macOS (Y5).** Çekirdek değişmeden çalışıyor; macOS modülü yalnızca `IDeviceInspector`'ı uyguluyor. `Platform` `"MacOS"`, gösterge biçimi ve "kurulum izi değil konuk izi" kuralı aynı. Parallels ve VMware için bakılan yerler: `kern.hv_vmm_present`, `system_profiler` model adı/kimliği, `IOPlatformExpertDevice` içindeki manufacturer/product/model. Adlar `Parallels` ve `VMware`. Ürün belli değilse (ör. UTM, `VirtualMac`) yalnızca `HYPERVISOR_INFO`. Bütün `ioreg` ağacı okunmuyor; ana bilgisayarda Parallels veya Fusion kurulu olması gösterge üretmiyor. Sonuç bir kez saklanıyor. Yasaklı yazılım ve VPN S6'da. Deneme: `docs/y5-macos-deneme-notlari.md`.
 
@@ -1609,6 +1609,18 @@ Trello kartları güncel GAB'a göre yazıldı, ama aşağıdaki kurallar kart m
 
 ---
 
+## K-53 · Ajanın saati sunucu saatine göre (Y7a)
+
+Y7a sanal makine denemesinde adayın saati kaymışsa bütün sinyallerin reddedildiği görüldü (S-33). Sunucunun 30 sn kuralı tekrar saldırısına karşı doğru; düzeltme ajanda.
+
+| Karar | Gerekçe |
+|---|---|
+| Ajan her sunucu yanıtındaki (eşleşme ve sinyal, ret dahil) HTTP `Date` başlığından `sunucu − yerel` farkını ölçüyor ve imzadaki `ts`'i buna göre veriyor (`Agent.Core/Signals/ServerClock`) | Adayın saati yanlış diye sinyalleri reddedilmesin, göstergeler kaydedilsin. `Date` her yanıtta var; API'ye alan eklemek gerekmedi |
+| 2 sn'nin altındaki farklar yok sayılıyor | `Date` saniye çözünürlüklü ve istek süresi kadar gecikmeli; doğru saatli bilgisayarda zaman sıçramasın |
+| Fark yalnızca TLS ile gelen sunucu yanıtından alınıyor; sunucudaki 30 sn kuralı ve nonce değişmedi | Tekrar koruması sürüyor: imzalanan zaman yine sunucunun saatine yakın, eski sinyal yeniden gönderilemez |
+
+Deneme: `docs/y7a-windows-degerlendirme.md` (senaryo 14 ve 14b).
+
 ## Açık konular
 
 | # | Konu | İlgili | Öneri |
@@ -1645,3 +1657,5 @@ Trello kartları güncel GAB'a göre yazıldı, ama aşağıdaki kurallar kart m
 | S-29 | Sorular kamera/mikrofon açılmadan önyüzde gizleniyor, ama sunucu `InProgress`'te soruları yine döndürüyor; değiştirilmiş bir istemci kamera açmadan soruları okuyabilir | Yağmur (S4), Esma (E4) | **Çözüldü (A5, K-50):** sunucu soruları yalnızca son 15 sn'de kamera karesi kabul edilen oturuma veriyor; önyüz ilk karede oturumu yeniden okuyor. GAB 3.3.2 ve FR-17'ye dayanıyor; tarayıcıda sahte kamerayla denendi |
 | S-30 | Risk ağırlıkları şu an platform geneli ve salt okunur (`riskconfig.json`, K-41); Stitch 29 sınav başına düzenleme gösteriyordu | Ayşe | **Çözüldü (UI1):** `GET/PUT/DELETE /api/exams/{id}/risk-settings`; ilk oturumdan sonra kilitli, böylece bir sınavın bütün skorları aynı ayarla (K-49) |
 | S-31 | API'nin hata metinleri (ProblemDetails) yalnızca Türkçe; İngilizce arayüzde istemci genel metin gösteriyor | Ekip | **Çözüldü (UI1):** istemci `Accept-Language` gönderiyor, sunucu `title`/`detail`'ı çeviriyor (K-48) |
+| S-32 | Uzak erişim servisleri: AnyDesk'in servisi (`AnyDesk.exe`, SYSTEM) aday uygulamayı açmasa da `FORBIDDEN_APP` üretiyor ve aday onu tepsiden kapatamıyor; TeamViewer'ın servisi (`TeamViewer_Service.exe`) gösterge üretmiyordu (Y7a, senaryo 04) | Yağmur | **Çözüldü (Y7a):** `TeamViewer_Service.exe` listeye eklendi; iki araç için düzeltme metni servisi "Hizmetler"den durdurmayı anlatıyor (`IndicatorAdvice`). Servis durdurulunca gösterge kayboluyor (senaryo 04b, 04c) |
+| S-33 | Adayın saati 30 sn'den fazla kaymışsa (`AgentSignalService.MaxClockSkew`) bütün sinyaller `stale` diye reddediliyordu: her biri `AGENT_SIGNAL_INVALID` ve risk puanı, gerçek göstergeler kaydedilmiyordu (Y7a, senaryo 14: 2 dk farkla 35 sn'de risk 95) | Yağmur (Y2) | **Çözüldü (Y7a, K-53):** ajan imza zamanını sunucu yanıtlarının `Date` başlığına göre veriyor; API değişmedi. Konuk saati 83 sn ileriyken 10 sinyalin 10'u geçerli (senaryo 14b) |
