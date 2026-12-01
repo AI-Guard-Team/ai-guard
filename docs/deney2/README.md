@@ -1,7 +1,7 @@
 # Deney 2: sınav sırası kamera ve ses olaylarının doğruluğu
 
 Kart: **D3** (gönüllü kayıtları; bu klasör kayıt aracı ve belgeler). Kayıtları kullanan kartlar: **E7** (etiketleme),
-**D7** (analiz). Kararlar: [MIMARI-KARARLAR K-53](../MIMARI-KARARLAR.md). Olay kuralları:
+**D7** (analiz). Kararlar: [MIMARI-KARARLAR K-54](../MIMARI-KARARLAR.md). Olay kuralları:
 [contracts.md](../contracts.md) 5. ve 6. bölüm, K-45, K-52.
 
 **H2:** [proje önerisindeki metin eklenecek]

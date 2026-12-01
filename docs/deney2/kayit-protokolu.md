@@ -1,7 +1,7 @@
 # Deney 2 kayıt protokolü (operatör için)
 
 Kart D3. Bu belge kaydı yapan ekip üyesi (operatör) içindir. Tasarım ve çizelgeler: [README.md](README.md). Aracın
-ayrıntıları: `vision/deney2/record_session.py` (`--help`). Kararlar: MIMARI-KARARLAR K-53.
+ayrıntıları: `vision/deney2/record_session.py` (`--help`). Kararlar: MIMARI-KARARLAR K-54.
 
 Gönüllü başına süre ~30 dk: anlatım ve rıza ~8 dk, senaryolu oturum 7 dk, ara 2–3 dk, temiz oturum 5 dk, kontrol ve
 dosyalar ~5 dk.

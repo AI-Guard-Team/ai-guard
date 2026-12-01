@@ -7,7 +7,7 @@
 Her kayıttan sonra operatör çalıştırır (protokol). Dosya yanında <oturum>_meta.json varsa planlanan süre de
 karşılaştırılır. Bütün kontroller geçerse çıkış kodu 0, biri geçmezse 1. Hiçbir şey diske yazılmaz.
 
-Senkron iki yoldan kontrol edilir (K-53):
+Senkron iki yoldan kontrol edilir (K-54):
 1. Yapı: iki akışın başlangıç ve bitiş farkı; ardışık ses çerçeveleri arasındaki en büyük boşluk (düşen ses).
    Damga aralığı ile örnek süresinin farkı bilgi olarak yazılır: ses aygıt saatine göre yerleştirildiği için
    senkronu bozmaz.
@@ -36,7 +36,7 @@ MIN_AUDIO_DBFS = -60.0
 MAX_EDGE_DIFF_SEC = 0.2
 MAX_DURATION_DIFF_SEC = 1.0
 # Görsel tahmin (hareket tepesi) temas anını ancak ±3–4 kare bulabiliyor: deneme kaydında aynı akıştaki iki alkış +2
-# ve +124 ms verdi. Ölçüt bu yüzden 0,2 sn; kaba kaymaları yakalar, D7'nin ±2 sn toleransının çok altında (K-53).
+# ve +124 ms verdi. Ölçüt bu yüzden 0,2 sn; kaba kaymaları yakalar, D7'nin ±2 sn toleransının çok altında (K-54).
 MAX_CLAP_OFFSET_SEC = 0.2
 MAX_AUDIO_GAP_SEC = 0.1
 CLAP_SEARCH_SEC = 0.5

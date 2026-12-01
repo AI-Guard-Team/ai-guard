@@ -1,4 +1,4 @@
-"""Deney 2 senaryo çizelgesi kuralları (D3, K-53). Kamera ve mikrofon gerektirmez."""
+"""Deney 2 senaryo çizelgesi kuralları (D3, K-54). Kamera ve mikrofon gerektirmez."""
 
 import csv
 from collections import Counter, defaultdict

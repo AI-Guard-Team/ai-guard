@@ -19,7 +19,7 @@ kimlik P00; 5. ve 25. saniyede el çırpılır, sonra check_recording ile kontro
 - Çıktılar: <oturum>.mkv (H.264 640x480 30 fps + PCM ses), <oturum>_zaman.csv (session_id, event_type, start_sec,
   end_sec; yönergelerin gerçek gösterim zamanları), <oturum>_meta.json.
 
-Senkron (K-53): kamera ve mikrofon tek FFmpeg girdisi olarak açılır (Windows dshow, macOS avfoundation); iki akış aynı
+Senkron (K-54): kamera ve mikrofon tek FFmpeg girdisi olarak açılır (Windows dshow, macOS avfoundation); iki akış aynı
 aygıt saatiyle damgalanır ve damgalar korunarak yazılır. Yönerge zamanları medya zamanına, paketlerin varış anı ile
 damgası arasındaki en küçük farkla çevrilir. Esc iki kez: kaydı durdur.
 """
