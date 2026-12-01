@@ -89,6 +89,18 @@ Senaryo 14'ün ilk turu dışında gelen sinyallerin hepsinin imzası geçerliyd
 - API değişmedi; sunucunun 30 sn kuralı ve nonce ile tekrar koruması aynen sürüyor.
 - Yeniden deneme: 14b'de konuğun saati 83 sn ileriyken 10 sinyalin 10'u geçerli sayıldı.
 
+## macOS sonuçlarıyla karşılaştırma (Y7b)
+
+Şeyma'nın macOS tablosu (12 satır) ile bu tablo yan yana konuldu. Gösterge türleri ve adlar iki platformda aynı: Zoom, Microsoft Teams, AnyDesk, TeamViewer, OBS Studio (sanal kamera), Cloudflare WARP, "VPN bağdaştırıcısı", "Vekil sunucu (… ayarı)". Platforma özgü olanlar tasarım gereği farklı: sanal makine adı (`VirtualBox` / `Apple Sanal Makine`), uzaktan erişim (`Uzak Masaüstü oturumu` / `macOS Ekran Paylaşımı`), ayrıntıdaki süreç adları (`.exe` uzantılı ve uzantısız).
+
+Bulunan uyuşmazlıklar:
+
+- **Düzeltme metni platforma bakmıyordu (düzeltildi).** Mac'teki aday da "Windows ayarlarındaki vekil sunucu", "sistem tepsisi" ve "Başlat → Hizmetler" adımlarını görüyordu. `IndicatorAdvice` artık eşleşmedeki işletim sistemine (`AgentPairing.Platform`) göre metin seçiyor: macOS'ta Cmd+Q, menü çubuğu, Sistem Ayarları → Ağ → Vekil Sunucular, uzak erişim aracı için uygulamayı kaldırma.
+- **macOS Ekran Paylaşımı genel metin alıyordu (düzeltildi).** Windows'taki Uzak Masaüstü gibi özel metin eklendi: Ekran Paylaşımı uygulamasından çıkma ve Sistem Ayarları → Genel → Paylaşma'dan Ekran Paylaşımı ile Uzaktan Yönetim'i kapatma.
+- **Uzak erişim servisleri:** Windows'ta TeamViewer'ın arka plan servisi artık sayılıyor (S-32). macOS listesinde TeamViewer için yalnızca `TeamViewer` süreci var; Mac'te uygulama kapalıyken arka planda kalan süreç olup olmadığı denenmedi. Y7b'de "uygulama kapalı" satırıyla denenmeli.
+- **macOS tablosunda:** özet satırı "13 satır" ve "Discord adlı süreç" diyor ama tabloda 12 satır var, Discord satırı yok.
+- **Yalnızca bir tarafta denenenler:** Windows'ta Guest Additions'sız konuk, kurulu ama kapalı uygulamalar, saat kayması ve işlemci ölçümü; macOS'ta Teams gerçek uygulamayla (Windows'ta Y3'te fiziksel bilgisayarda).
+
 ## Kanıtlar
 
 Ekran görüntüleri ve veritabanı/API çıktıları repoya eklenmedi (yalnızca sonuçlar bu belgede). Dosyalar `Y7a-kanit` klasöründe ekiple paylaşılıyor, senaryo numarasıyla:

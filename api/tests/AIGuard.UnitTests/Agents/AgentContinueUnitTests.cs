@@ -28,6 +28,7 @@ public class IndicatorAdviceTests
     [InlineData("FORBIDDEN_APP", "Zoom", "Cmd+Q")]
     [InlineData("FORBIDDEN_APP", "AnyDesk", "Uygulamalar klasöründen kaldırın")]
     [InlineData("VPN_PROXY", "Cloudflare WARP", "Sistem Ayarları → Ağ")]
+    [InlineData("FORBIDDEN_APP", "macOS Ekran Paylaşımı", "Genel → Paylaşma")]
     public void Mac_candidate_gets_mac_steps_not_windows_ones(string type, string name, string inFix)
     {
         // Y7a: macOS adayına "Başlat", "Hizmetler", "Windows ayarları" denmemeli.

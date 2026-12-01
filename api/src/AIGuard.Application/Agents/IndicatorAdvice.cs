@@ -16,6 +16,12 @@ public static class IndicatorAdvice
     public const string IncomingRemoteDesktopName = "Uzak Masaüstü oturumu";
 
     /// <summary>
+    /// macOS'un kendi uzaktan erişimi (Y5/S6, macOS ajanının <c>forbidden-apps.json</c>'ı): hem Ekran Paylaşımı uygulaması hem
+    /// Mac'e dışarıdan bağlanılması (<c>screensharingd</c>, <c>ARDAgent</c>). Windows'taki Uzak Masaüstü'nün karşılığı (Y7a).
+    /// </summary>
+    public const string MacScreenSharingName = "macOS Ekran Paylaşımı";
+
+    /// <summary>
     /// Kurulunca arka planda servis çalıştıran uzak erişim araçları (Y7a, S-32). Servis SYSTEM hesabıyla çalıştığı için
     /// sistem tepsisinden kapatılamıyor; adaya servisi nasıl durduracağı söyleniyor.
     /// </summary>
@@ -40,6 +46,10 @@ public static class IndicatorAdvice
         "VM_DETECTED" => (
             $"Sınav bir sanal makinenin içinde açılmış görünüyor ({name}).",
             "Sınava sanal makine dışında, doğrudan kendi bilgisayarınızdan girin."),
+        "FORBIDDEN_APP" when name == MacScreenSharingName => (
+            "Mac'inizde Ekran Paylaşımı açık: bilgisayarınıza uzaktan bağlanılmış ya da başka bir ekrana bağlısınız.",
+            "Ekran Paylaşımı uygulamasından çıkın. Bilgisayarınıza bağlanan biri varsa Sistem Ayarları → Genel → Paylaşma'dan "
+            + $"Ekran Paylaşımı'nı ve Uzaktan Yönetim'i kapatın. {Refresh}"),
         "FORBIDDEN_APP" when name == IncomingRemoteDesktopName => (
             "Bilgisayarınıza Uzak Masaüstü ile bağlanılmış.",
             $"Uzak Masaüstü oturumunu kapatıp sınava bilgisayarın başından girin. {Refresh}"),
@@ -71,6 +81,10 @@ public static class IndicatorAdvice
         "VM_DETECTED" => (
             $"The exam appears to be open inside a virtual machine ({name}).",
             "Take the exam directly on your own computer, outside the virtual machine."),
+        "FORBIDDEN_APP" when name == MacScreenSharingName => (
+            "Screen Sharing is active on your Mac: someone is connected to your computer or you are connected to another screen.",
+            "Quit the Screen Sharing app. If someone is connected to your Mac, turn off Screen Sharing and Remote Management in "
+            + $"System Settings → General → Sharing. {RefreshEn}"),
         "FORBIDDEN_APP" when name == IncomingRemoteDesktopName => (
             "Someone is connected to your computer through Remote Desktop.",
             $"Close the Remote Desktop session and take the exam at the computer itself. {RefreshEn}"),
