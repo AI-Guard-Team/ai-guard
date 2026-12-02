@@ -1,0 +1,5 @@
+# Deney betikleri (deney1/, D6): Wilson aralığı (statsmodels) ve ki-kare/Fisher testleri (scipy).
+# Servise ve Docker imajına girmez; CI'daki vision işi testler için kurar. Sürümler sabit.
+#   .venv\Scripts\python -m pip install -r requirements-deney.txt
+scipy==1.17.1
+statsmodels==0.15.0
