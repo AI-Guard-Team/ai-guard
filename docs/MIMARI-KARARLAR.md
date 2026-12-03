@@ -4,7 +4,7 @@ Bu belgede `api/` tarafında aldığımız tasarım kararlarını ve gerekçeler
 
 Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve kodu aynı PR'da güncelleyelim. Yeni karar eklerken sıradaki numarayı kullanın; eski numaraları değiştirmeyin, çünkü kod yorumlarında bu numaralara atıf var.
 
-*Son güncelleme: 26 Kasım 2026 (D4)*
+*Son güncelleme: 3 Aralık 2026 (D6)*
 
 ---
 
@@ -53,6 +53,9 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Ses olayları | SPEECH art arda 2 konuşma parçasıyla, bitince süresiyle tek kayıt; ses MONITORING_GAP'i kameradan ayrı (`component`); kareler gelirken 10 sn ses gelmezse MONITORING_GAP (S-24); INVALID_AUDIO boşluk değil (K-52) |
 | Arayüz dili | Türkçe ve İngilizce; metinler kullanıldıkları dosyanın yanında iki dilde, tercih tarayıcıda; sunucu metinleri isteğin dilinde (K-46, K-48) |
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
+| Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-56) |
+| Deney 2 ikinci etiketleme | İki kişi bağımsız `_etiket_1/_2.csv`; `compare_labels` D7 kuralıyla (±2 sn örtüşme) eşleştirir, uyum ve 1 sn'lik dilimlerde kappa verir; oturumların %30'u; uzlaşılan dosya `_etiket.csv` (K-57) |
+| Deney 1 değerlendirmesi | Servisin fonksiyonları aynı süreçte (eşdeğerlik testi), eşik `config.yaml`'dan; yakalanamayanlar ISO tarzı (birincil) ve sistem düzeyinde (ikincil); APCER_max kartın üç grubundan, ACER boş grupta tanımsız; Normal–Dark 2×2 (Yates, gerekirse Fisher); H1 iki kısımlı ve yönlü; CelebA-Spoof resmî kaynaktan, repo dışında (K-58) |
 
 ---
 
@@ -1620,6 +1623,92 @@ Y7a sanal makine denemesinde adayın saati kaymışsa bütün sinyallerin redded
 | Fark yalnızca TLS ile gelen sunucu yanıtından alınıyor; sunucudaki 30 sn kuralı ve nonce değişmedi | Tekrar koruması sürüyor: imzalanan zaman yine sunucunun saatine yakın, eski sinyal yeniden gönderilemez |
 
 Deneme: `docs/y7a-windows-degerlendirme.md` (senaryo 14 ve 14b).
+
+---
+
+## K-56 · Deney 2 kayıt aracı, senaryo çizelgesi ve etiket biçimi (D3)
+
+Deney 2 için gönüllü kayıtlarının nasıl yapılacağı. Kod: `vision/deney2/` (`record_session.py`, `check_recording.py`, `scenario.py`, `senaryo_A.csv`, `senaryo_B.csv`). Belgeler: `docs/deney2/` (aydınlatma ve rıza metni v1, kayıt protokolü, etiketleme yönergesi). Danışmanla güncellenen kararlar kartın yerine geçiyor: etik kurul yok, ekranda KVKK aydınlatma metni ve açık rıza; en az 50 gönüllü; 7 dk senaryolu + 5 dk temiz oturum; kayıtlar ekip üyelerine dağıtılıyor.
+
+| Karar | Gerekçe |
+|---|---|
+| Kamera ve mikrofon tek FFmpeg girdisi olarak PyAV ile açılıyor (Windows `dshow`, macOS `avfoundation`); ek kurulum yok (`av==18.1.1` vision'da zaten var, K-51), ekran tkinter | İki akış aynı aygıt saatiyle damgalanıyor. OpenCV ses yakalayamıyor; ayrı bir ses kütüphanesi (sounddevice/PortAudio) ikinci bir saat ve kayma getirirdi; ffmpeg CLI ayrı kurulum isterdi. cv2.putText Türkçe karakter çizemiyor |
+| MKV; video H.264 (libx264 veryfast, CRF 20; yoksa MPEG-4), ses aygıtın verdiği gibi PCM; damgalar `pts − t0` ile korunuyor (değişken kare hızı dahil); ses örnek sayısından yeniden damgalanmıyor | MKV yarıda kesilse de açılır, MP4 açılmaz. PCM kayıpsız ve kodlayıcı gecikmesi yok. Aygıt damgası kullanıldığı için ses saati kaysa da görüntüyle hizalı kalır |
+| Yönerge zamanları medya zamanına "en küçük (varış − damga)" farkıyla çevriliyor; kayıt, medya zamanı planlanan süreye ulaşınca bitiyor | Tahmin en fazla kamera gecikmesi kadar (~0,1–0,3 sn) erken; ±2 sn'nin çok altında. Ekranın kapanışı dosyaya girmiyor (ilk denemede 1,5 sn ekliyordu) |
+| Senaryo: 6 olay × 2; `GAZE_AWAY` 10 sn, diğerleri 8 sn; ilk olay 30. sn, aralar 24 sn (kural ≥ 20), son temiz süre 26 sn, toplam 420 sn. B, A'nın ters sırası; tek kimlik A, çift kimlik B (araç zorunlu tutuyor) | `GAZE_AWAY` art arda 5 ölçüm istiyor; 8 sn'de tepki gecikmesi ve tekil yüz kayıplarıyla pay 1–2 ölçüme iniyordu. 20 sn'lik ara, PHONE'un ≤ 3 sn'lik kapanış gecikmesi ile ±2 sn toleransın toplamından büyük. Ters sırayla her türün ortalama konumu eşit |
+| Bakışın bir tekrarı yana ~45° (yaw eşiği 30°), biri aşağı (pitch eşiği 20°); konuşma ve fısıltıda ekrandaki sınav içerikli bir cümle okunuyor | İki eşik de ölçülüyor; 90°'lik dönüş `FACE_MISSING`'e kayıyordu (K-28). Okuma, konuşmayı kesintisiz ve gönüllüler arasında tutarlı yapıyor (art arda 2 parça kuralı, K-52) |
+| Çizelgeler kurallardan üretiliyor (`python -m deney2.scenario`); testler kuralları ve repodaki CSV'nin üretilenle aynı olduğunu doğruluyor | Elle düzenlenen bir CSV kuralları sessizce bozabilirdi |
+| `SPEECH_WHISPER` yalnızca senaryo ve etiket adı; sistemde olay türü değil (K-05'e eklenmedi) | SPEECH'in fısıltıyı yakalama oranı ayrı raporlanacak (D7) |
+| Gönüllü kimliği P01–P99 (ad kabul edilmiyor); `session_id` = `P07_senaryolu_A` / `P08_temiz`; dosyalar `<session_id>.mkv`, `_zaman.csv`, `_meta.json`, etiketler `_etiket.csv`; kimlik aralıkları operatör başına ayrı | KVKK; ad ile kodu eşleştiren liste ayrı şifreli kapta. Dağıtık kayıtta kodlar çakışmıyor |
+| Etiket biçimi (E7, D7): `session_id,event_type,start_sec,end_sec`, saniye videonun başından. Aracın `_zaman.csv`'si aynı biçimde ama yönergelerin gösterim anlarını tutuyor (taslak); yer gerçeği videodan etiketleme | Gönüllünün tepkisi yönergeden ~1 sn sonra geliyor (deneme kaydında el çırpma 0,8–1,2 sn sonra) |
+| Rıza: kamera açılmadan önce tam ekranda metin ve üç onay kutusu (okudum, açık rıza, 18 yaşını doldurdum); üçü işaretlenmeden onay verilemiyor; onay yoksa ne kayıt ne dosya var; meta'ya sürüm, metnin sha256'sı, UTC onay zamanı ve yaş beyanı yazılıyor, ad yazılmıyor; her oturumda ayrı. Deneme oturumu (P00, 30 sn) rızasız, yalnızca operatörün aygıt kontrolü | Gösterilen metin sonradan değişse de hangisinin onaylandığı ispatlanabiliyor. 18 yaşından küçük gönüllü alınmıyor |
+| `--out` zorunlu, var olan bir klasör olmalı ve repo dışında olmalı; aynı adlı dosyanın üzerine yazılmıyor. Otomatik şifreleme ve bulut yükleme yok; şifreli disk (VeraCrypt) protokolde | Kart kapsamı. Windows 11 Home'da BitLocker yok; VeraCrypt Windows ve macOS'ta aynı |
+| `deney2/` vision imajına girmiyor (`.dockerignore`); testleri CI'daki vision işinde çalışıyor | Servisin parçası değil |
+
+**Senkron doğrulaması (`check_recording.py`).**
+- Yapısal kontroller: iki akışın başlangıç ve bitiş farkı ≤ 0,2 sn; ardışık ses çerçeveleri arasındaki en büyük boşluk ≤ 0,1 sn; ortalama 28–31 fps; düşen kare ≤ %1.
+- Alkış kontrolü: yalnızca tek ve ayrık alkışlar kullanılıyor, art arda alkış kümeleri kullanılmıyor (hangi darbenin hangi kareye denk geldiği belirsiz). Her alkış için ±0,5 sn içinde hareketin en büyük olduğu kare aranıyor; ölçüt her alkışta |ses − görüntü| ≤ 0,2 sn.
+- Planda bu ölçüt 0,1 sn'ydi. Deneme kaydında aynı akıştaki iki alkış +2 ve +124 ms verdi; ses akışı 30 sn boyunca sabit olduğundan aradaki fark senkron kayması değil, hareket tepesinin temas anını ancak ±3–4 kare doğrulukla bulması. Ölçüt kaba kaymaları yakalıyor; senkronun asıl güvencesi yapısal kontroller.
+
+**Deneme kaydı** (1 Aralık 2026; Windows 11, i5-12450H, "USB webcam" ve yerleşik Realtek mikrofon; 30 sn; kayıt silindi):
+- Video: 640×480 H.264 (kamera MJPEG veriyor), 898 kare, 30,06 fps, düşen kare yok (en uzun aralık 48 ms).
+- Ses: 44,1 kHz 2 kanal PCM; en büyük boşluk 16 ms (yalnızca başta), toplam +18 ms.
+- Senkron: görüntü sesten 78 ms sonra başlıyor; süre 30,0 sn; alkışlar +2 ve +124 ms.
+- Boyut: 30 sn'de 18 MB, yani gönüllü başına ~450 MB, 50 gönüllüde ~22 GB.
+- İlk denemede art arda alkış yapılmıştı; alkış kontrolü bundan sonra tek alkışa göre yeniden yazıldı ve yönerge "TEK BİR KEZ" oldu.
+
+**D7'ye notlar.**
+1. Eşleştirme aralık örtüşmesiyle: etiket iki yana 2 sn genişletilir; sistem olayının aralığı bununla örtüşüyorsa eşleşme. Yalnızca başlangıç anı karşılaştırılırsa PHONE (3 sn'lik kontrol aralığı) kaçırılmış sayılır.
+2. Aynı etiketle örtüşen birden fazla SPEECH bölümü yanlış alarm değildir.
+3. Etiket ile taslak arasında 2 sn'den büyük fark varsa etiket yeniden kontrol edilir.
+4. Videolar sisteme yalnızca `face`, `pose`, `phone` görevleriyle gönderilir; `identity` yok.
+5. Temiz oturumlar da etiketlenir; etiketli gerçek olay yanlış alarm sayılmaz.
+6. Deney 1 (D6) saldırı videoları ayrı onay ve ayrı seansla çekilir; bu kararın kapsamı dışında.
+
+**Sınırlılıklar.**
+- macOS yolu (avfoundation, Tk) yazıldı ama denenmedi; Mac'li operatör ilk gerçek kayıttan önce deneme kaydı yapmalı. Linux desteklenmiyor.
+- Windows'ta ASCII dışı aygıt adlarında FFmpeg'in alternatif adı kullanılıyor.
+- Yönerge zamanı gösterim anıdır; gönüllünün tepki süresini etiket ölçer.
+- PyAV wheel'indeki FFmpeg LGPL-3.0+ bildiriyor ama libx264 ile derlenmiş; x264 GPL-2.0+. Araç dağıtılmadığı, yalnızca ekip içinde çalıştığı için sorun değil; servis libx264 kullanmıyor.
+
+## K-57 · Deney 2 ikinci etiketleme ve etiketleyenler arası uyum (E7)
+
+Kart E7: Deney 2 kayıtlarının ikinci etiketlemesi. Kod: `vision/deney2/compare_labels.py`, testler `vision/tests/test_deney2_compare.py`. Yönerge: `docs/deney2/etiketleme-yonergesi.md`, "İkinci etiketleme" bölümü. Etiket biçimi K-56'daki gibi.
+
+| Karar | Gerekçe |
+|---|---|
+| İki etiketleyen bağımsız dosya yazar: `<session_id>_etiket_1.csv`, `_etiket_2.csv`; dosya adında kişi adı yok. İkinci etiketleyen birincinin dosyasını açmaz | Aynı adla iki dosya birbirinin üzerine yazılırdı. Birinciyi gören ikinci etiketleyen ondan etkilenir, uyum yapay olarak yükselir |
+| Eşleştirme D7'nin kuralıyla: aynı tür, biri iki yana 2 sn genişletilince örtüşme; birebir, önce başlangıç ve bitiş farkı en küçük çift. Türler arası eşleşme yok (`SPEECH` ile `SPEECH_WHISPER` anlaşmazlık) | Yer gerçeğinin güvenilirliği, D7'nin sistemi ölçtüğü ölçekte ölçülmeli. Fısıltı ayrı raporlandığı için türün kendisi de uyuşmalı |
+| Eşleşen çiftte başlangıç ya da bitiş farkı 2 sn'den büyükse "sınır farkı" olarak listelenir | Örtüşen ama sınırı çok farklı etiket (ör. bakışın bitişi) D7'de farklı sonuç verebilir |
+| Ölçüler: olay türü başına pozitif uyum (2 × eşleşen / toplam olay) ve 1 sn'lik dilimlerde Cohen kappa (kart E7; scikit-learn `cohen_kappa_score` ile aynı formül, testte karşılaştırılıyor); oturum süresi `session_id`'den (senaryolu 420, temiz 300 sn) | Olay tespitinde "olay yok" sayılamadığı için olay düzeyinde kappa tanımsız; pozitif uyum F1'le aynı formül. Zaman kappası sınır örtüşmesini de yansıtır. scikit-learn vision imajını büyütmesin diye formül elle yazıldı |
+| Araç son etiketi yazmaz; anlaşmazlık videodan birlikte izlenerek çözülür, sonuç `_etiket.csv`. Rapordaki uyum uzlaşmadan önceki dosyalarla | Hangisinin doğru olduğunu yalnızca video söyler. Uzlaşmadan sonraki dosyalarla uyum her zaman 1 olurdu |
+| Araç yalnızca okur ve ekrana yazar; dosya üretmez. Yalnızca standart kütüphane | Etiketler şifreli kapta kalır; operatör bilgisayarında ek kurulum gerekmez |
+| Dosya doğrulaması: başlık, oturum adı (dosya adıyla aynı), altı tür, sayısal zaman, 0 ≤ başlangıç < bitiş ≤ oturum süresi, sıralı satırlar; noktalı virgül görülürse Türkçe Excel uyarısı | Yönergedeki kurallar; en olası hata Türkçe bölge ayarlı Excel |
+| Bir türde uyum 0,80'in altındaysa tanım ekipçe yeniden okunur, netleşirse yönergeye yazılır ve o türün etiketleri gözden geçirilir | Düşük uyum genelde tanımın belirsizliğinden gelir; ölçüt sabit, D7'den önce |
+
+Kapsam (kart E7): Dilan'ın seçtiği oturumların %30'u; birinci etiketleyen Dilan, ikinci Esma.
+
+## K-58 · Deney 1 canlılık değerlendirmesi: CelebA-Spoof (D6)
+
+Kart D6, H1 (Öneri Formu 1.1). Kod: `vision/deney1/` (`score_images.py`, `report.py`, `metrics.py`, `celeba_spoof.py`), testler `vision/tests/test_deney1_*.py`. Ayrıntılar ve indirme planı: `docs/deney1/README.md`. Ek paketler `vision/requirements-deney.txt` (scipy, statsmodels); servise ve imaja girmiyor.
+
+| Karar | Gerekçe |
+|---|---|
+| Değerlendirme servisin fonksiyonlarıyla, aynı süreçte ve `face_service.verify` ile aynı sırada: kare sınırı (base64 1 398 104 karakteri aşarsa `VALIDATION_ERROR`), `decode_bytes`, MediaPipe, tek yüzde iki MiniFASNet. Uç kullanılmıyor. Eşdeğerlik testi: sahte modellerle `verify` ve uçla aynı durum, skor ve karar; `models` işaretli test gerçek modellerle | Uç 3–5 kare ve referans vektörü istiyor, sınıf olasılıklarını döndürmüyor (K-29'daki argmax karşılaştırması için gerekli). Ayrı yazılmış bir hat, ölçülenin sistemin kendisi olduğunu garanti etmezdi |
+| Eşik `config.yaml`'dan (0,5) okunur ve CSV'nin her satırına yazılır; bu kart eşiği değiştirmez | H1 varsayılan eşikte ölçülüyor (K-29) |
+| Yakalanamayan görüntüler (`VALIDATION_ERROR`, `INVALID_IMAGE`, `NO_FACE`, `MULTIPLE_FACES`) iki biçimde sayılır. ISO tarzı (birincil): APCER ve BPCER yalnızca `OK` görüntülerde, FTA ayrı tabloda. Sistem düzeyi (ikincil): hepsi "geçmedi", saldırıda doğru ret, canlıda hatalı ret | Sınıflandırıcının hatası yüz bulucununkinden ayrı görünsün; adayın gerçekte yaşadığı sonuç da raporda kalsın |
+| Kartın üç saldırı grubu: basılı (Photo, Poster, A4), telefon (Phone), dizüstü (PC). APCER_max yalnızca bunlar üzerinden; Pad ve maskeler ayrı satırda. ACER = (APCER_max + BPCER) / 2; gruplardan biri boşsa tanımsız | Kartın saldırı türleri. Eksik bir grupla en büyük APCER olduğundan küçük görünürdü |
+| Oranlar için %95 Wilson (`proportion_confint`, `method="wilson"`); ACER'e aralık verilmez | Kart; ACER bir oran değil |
+| Işık: kartın üç grubundaki saldırılar birlikte, `Normal`–`Dark` 2×2 `chi2_contingency` (Yates açık); beklenen değer 5'in altındaysa karar `fisher_exact` ile. İkincil: saldırısı olan bütün ışık düzeyleri. α = 0,05 | Kart. CelebA-Spoof'ta canlıların ışık etiketi büyük olasılıkla yok; o durumda BPCER tüm canlılardan |
+| H1 iki kısımlı: (1) normal ışıkta ACER < 0,10; (2) birincil test anlamlı **ve** hata düşük ışıkta daha yüksek. İkisi sağlanırsa "doğrulandı", biri sağlanmazsa "doğrulanmadı", veri yoksa "değerlendirilemedi". ISO tarzı ve sistem düzeyi ayrı yazılır | Test iki yönlü, hipotez yönlü ("artar") |
+| CelebA-Spoof yalnızca resmî kaynaktan (GitHub README'deki Drive/Baidu) ve repo dışında (`--root`) kullanılır. Skor CSV'si de repo dışında; betik repo içine ve var olan dosyanın üzerine yazmayı reddeder. Repoya yalnızca toplu tablo girer | Lisans yalnızca ticari olmayan araştırmaya izin veriyor; veri seti ve türetilen veri dağıtılamaz. Üçüncü taraf kopyaların kaynağı belirsiz |
+| Kaynak veri seti ile ekip kayıtlarının sonuçları ayrı raporlanır | Kart |
+
+**Doğrulanacaklar (veri indirilince):** Drive'daki dosya listesi ve boyutları; ışık ve ortam kodlarının sayısal karşılığı ve canlılarda ışık etiketi olup olmadığı; "PC = dizüstü" eşlemesi; ISO/IEC 30107-3'ün ACER hakkındaki ifadesi.
+
+**Sonraki PR (ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle):** ekip saldırı kayıtları. Koşullar: basılı fotoğraf, telefon ekranında fotoğraf, dizüstü ekranında video; normal ve düşük ışık. Karar video düzeyinde: K-29 kuralı videodan örneklenen karelere uygulanır. Deneme sayıları kayıttan önce sabitlenir. Deney 1 için ayrı rıza metni hazırlanır; K-56'daki altyapı kullanılır, ayrı onay ve ayrı seansla. Kod: `record_attack.py`, `score_videos.py`.
+
+**Sınırlılık:** Silent-Face orijinalde başka bir yüz bulucunun kutusuyla eğitildi, servis ise MediaPipe kutusunu kullanıyor (K-28). Ölçülen, sistemin gerçek davranışı; kutu farkının etkisi ayrıca ölçülmüyor.
 
 ## Açık konular
 

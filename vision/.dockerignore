@@ -13,3 +13,8 @@ recordings/
 evidence/
 # Yerelde indirilen model dosyaları; imaja derleme sırasında ayrıca konacak (Dockerfile, E1b ile).
 models/
+# Deney 2 kayıt aracı (D3) imaja girmez; operatörlerin bilgisayarında çalışır.
+deney2/
+# Deney 1 değerlendirme betikleri (D6) ve bağımlılıkları imaja girmez.
+deney1/
+requirements-deney.txt

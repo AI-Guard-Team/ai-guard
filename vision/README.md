@@ -74,9 +74,37 @@ uv venv --python 3.11 --seed .venv-export
 
 Kaynaklar, sürümler ve lisans ayrıntıları: [MIMARI-KARARLAR K-28](../docs/MIMARI-KARARLAR.md#k-28--görüntü-servisinin-model-ve-paket-seçimi-d1).
 
+## Deney 2 kayıt aracı (D3)
+
+`deney2/`: gönüllü kayıtları için kayıt aracı (kamera + mikrofon tek MKV dosyasında, senaryo yönergeleri ekranda),
+kayıt kontrolü ve senaryo çizelgeleri. Servisin parçası değil, Docker imajına girmez (`.dockerignore`). Ek paket
+gerekmez (PyAV, numpy, tkinter). Protokol, rıza metni ve etiketleme yönergesi: [`docs/deney2/`](../docs/deney2/README.md).
+
+```powershell
+.venv\Scripts\python -m deney2.record_session --list-devices
+.venv\Scripts\python -m deney2.record_session --session deneme --out E:\deney2
+.venv\Scripts\python -m deney2.check_recording E:\deney2\P00_deneme.mkv
+.venv\Scripts\python -m deney2.compare_labels --dir E:\deney2   # ikinci etiketleme (E7)
+```
+
+Araç repo içine yazmayı reddeder; kayıtlar şifreli diskte durur.
+
+## Deney 1 değerlendirme betikleri (D6)
+
+`deney1/`: CelebA-Spoof test alt kümesinde canlılık skoru (servisin aynı fonksiyonlarıyla) ve APCER/BPCER/ACER, Wilson
+aralığı, ışık için ki-kare raporu. Servisin parçası değil, Docker imajına girmez. Ek paketler `requirements-deney.txt`
+(scipy, statsmodels). Veri seti repo dışında durur (`--root`). Ayrıntılar: [`docs/deney1/`](../docs/deney1/README.md).
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-deney.txt
+.venv\Scripts\python -m deney1.score_images --root C:\datasets\celeba-spoof --out C:\datasets\d6\skorlar.csv
+.venv\Scripts\python -m deney1.report C:\datasets\d6\skorlar.csv --out ..\docs\deney1\sonuc-celeba-spoof.md
+```
+
 ## Test ve lint (CI ile aynı)
 
 ```powershell
+pip install -r requirements-deney.txt   # deney1 testleri için scipy ve statsmodels
 pip install ruff pytest
 ruff check .
 pytest -q            # model dosyaları yoksa "models" işaretli testler atlanır
