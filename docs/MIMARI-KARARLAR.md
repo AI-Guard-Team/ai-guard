@@ -54,6 +54,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Arayüz dili | Türkçe ve İngilizce; metinler kullanıldıkları dosyanın yanında iki dilde, tercih tarayıcıda; sunucu metinleri isteğin dilinde (K-46, K-48) |
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
 | Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-56) |
+| Deney 2 ikinci etiketleme | İki kişi bağımsız `_etiket_1/_2.csv`; `compare_labels` D7 kuralıyla (±2 sn örtüşme) eşleştirir, uyum ve 1 sn'lik dilimlerde kappa verir; oturumların %30'u; uzlaşılan dosya `_etiket.csv` (K-57) |
 
 ---
 
@@ -1668,6 +1669,23 @@ Deney 2 için gönüllü kayıtlarının nasıl yapılacağı. Kod: `vision/dene
 - Windows'ta ASCII dışı aygıt adlarında FFmpeg'in alternatif adı kullanılıyor.
 - Yönerge zamanı gösterim anıdır; gönüllünün tepki süresini etiket ölçer.
 - PyAV wheel'indeki FFmpeg LGPL-3.0+ bildiriyor ama libx264 ile derlenmiş; x264 GPL-2.0+. Araç dağıtılmadığı, yalnızca ekip içinde çalıştığı için sorun değil; servis libx264 kullanmıyor.
+
+## K-57 · Deney 2 ikinci etiketleme ve etiketleyenler arası uyum (E7)
+
+Kart E7: Deney 2 kayıtlarının ikinci etiketlemesi. Kod: `vision/deney2/compare_labels.py`, testler `vision/tests/test_deney2_compare.py`. Yönerge: `docs/deney2/etiketleme-yonergesi.md`, "İkinci etiketleme" bölümü. Etiket biçimi K-56'daki gibi.
+
+| Karar | Gerekçe |
+|---|---|
+| İki etiketleyen bağımsız dosya yazar: `<session_id>_etiket_1.csv`, `_etiket_2.csv`; dosya adında kişi adı yok. İkinci etiketleyen birincinin dosyasını açmaz | Aynı adla iki dosya birbirinin üzerine yazılırdı. Birinciyi gören ikinci etiketleyen ondan etkilenir, uyum yapay olarak yükselir |
+| Eşleştirme D7'nin kuralıyla: aynı tür, biri iki yana 2 sn genişletilince örtüşme; birebir, önce başlangıç ve bitiş farkı en küçük çift. Türler arası eşleşme yok (`SPEECH` ile `SPEECH_WHISPER` anlaşmazlık) | Yer gerçeğinin güvenilirliği, D7'nin sistemi ölçtüğü ölçekte ölçülmeli. Fısıltı ayrı raporlandığı için türün kendisi de uyuşmalı |
+| Eşleşen çiftte başlangıç ya da bitiş farkı 2 sn'den büyükse "sınır farkı" olarak listelenir | Örtüşen ama sınırı çok farklı etiket (ör. bakışın bitişi) D7'de farklı sonuç verebilir |
+| Ölçüler: olay türü başına pozitif uyum (2 × eşleşen / toplam olay) ve 1 sn'lik dilimlerde Cohen kappa (kart E7; scikit-learn `cohen_kappa_score` ile aynı formül, testte karşılaştırılıyor); oturum süresi `session_id`'den (senaryolu 420, temiz 300 sn) | Olay tespitinde "olay yok" sayılamadığı için olay düzeyinde kappa tanımsız; pozitif uyum F1'le aynı formül. Zaman kappası sınır örtüşmesini de yansıtır. scikit-learn vision imajını büyütmesin diye formül elle yazıldı |
+| Araç son etiketi yazmaz; anlaşmazlık videodan birlikte izlenerek çözülür, sonuç `_etiket.csv`. Rapordaki uyum uzlaşmadan önceki dosyalarla | Hangisinin doğru olduğunu yalnızca video söyler. Uzlaşmadan sonraki dosyalarla uyum her zaman 1 olurdu |
+| Araç yalnızca okur ve ekrana yazar; dosya üretmez. Yalnızca standart kütüphane | Etiketler şifreli kapta kalır; operatör bilgisayarında ek kurulum gerekmez |
+| Dosya doğrulaması: başlık, oturum adı (dosya adıyla aynı), altı tür, sayısal zaman, 0 ≤ başlangıç < bitiş ≤ oturum süresi, sıralı satırlar; noktalı virgül görülürse Türkçe Excel uyarısı | Yönergedeki kurallar; en olası hata Türkçe bölge ayarlı Excel |
+| Bir türde uyum 0,80'in altındaysa tanım ekipçe yeniden okunur, netleşirse yönergeye yazılır ve o türün etiketleri gözden geçirilir | Düşük uyum genelde tanımın belirsizliğinden gelir; ölçüt sabit, D7'den önce |
+
+Kapsam (kart E7): Dilan'ın seçtiği oturumların %30'u; birinci etiketleyen Dilan, ikinci Esma.
 
 ## Açık konular
 

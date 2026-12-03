@@ -84,6 +84,7 @@ gerekmez (PyAV, numpy, tkinter). Protokol, rıza metni ve etiketleme yönergesi:
 .venv\Scripts\python -m deney2.record_session --list-devices
 .venv\Scripts\python -m deney2.record_session --session deneme --out E:\deney2
 .venv\Scripts\python -m deney2.check_recording E:\deney2\P00_deneme.mkv
+.venv\Scripts\python -m deney2.compare_labels --dir E:\deney2   # ikinci etiketleme (E7)
 ```
 
 Araç repo içine yazmayı reddeder; kayıtlar şifreli diskte durur.
