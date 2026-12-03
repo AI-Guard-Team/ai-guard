@@ -63,7 +63,7 @@ Sağlık kontrolü. E1b'den geliyor ve değişmiyor: docker-compose.yml'deki hea
 ```json
 { "image": "<base64 JPEG/PNG/WebP>" }
 ```
-Arka uç, yöneticinin `POST /api/users/{id}/photo` ile yüklediği fotoğrafı (multipart; aday önce biyometrik rıza verir, K-51) base64'e çevirip gönderir; vektörü AES-GCM ile şifreleyip `ReferenceFaceTemplate.EncryptedVector`'a yazar (A3).
+Arka uç, yöneticinin `POST /api/users/{id}/photo` ile yüklediği fotoğrafı (multipart; aday önce biyometrik rıza verir, K-54) base64'e çevirip gönderir; vektörü AES-GCM ile şifreleyip `ReferenceFaceTemplate.EncryptedVector`'a yazar (A3).
 
 **Yanıt 200**
 ```json

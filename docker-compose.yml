@@ -120,6 +120,8 @@ services:
       EVIDENCE_ENCRYPTION_KEY: ${EVIDENCE_ENCRYPTION_KEY:?EVIDENCE_ENCRYPTION_KEY tanımlı değil}
       # DevDataSeeder en az 12 karakter istiyor; boş verilirse açılışta hata verir.
       Seed__DefaultPassword: ${Seed__DefaultPassword:?Seed__DefaultPassword tanımlı değil (en az 12 karakter)}
+      # Deney 3 (A6) sanal adayları; 0 ise açılmaz (K-55).
+      Seed__LoadTestCandidates: ${Seed__LoadTestCandidates:-0}
       # X-Forwarded-For yalnızca web (nginx) container'ından kabul edilsin (K-16). Başka biri başlığı
       # yazsa da yok sayılır; aday IP değişimini gizleyemez.
       ForwardedHeaders__KnownNetworks__0: 172.30.47.10/32
