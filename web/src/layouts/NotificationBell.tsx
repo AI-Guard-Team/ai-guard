@@ -24,7 +24,7 @@ const messages = defineMessages({
       InvitesExpired: (i: NotificationItem) => `${i.count ?? 0} davetin süresi doldu`,
       ExamOpensSoon: (i: NotificationItem) => `${i.examName ?? 'Sınav'} yakında açılıyor`,
       ExamOpenNow: (i: NotificationItem) => `${i.examName ?? 'Sınav'} şu an açık; başlayabilirsiniz`,
-      PhotoMissing: () => 'Sınava girmeden önce kayıt fotoğrafınızı yükleyin',
+      PhotoMissing: () => 'Kayıt fotoğrafınız henüz yok: biyometrik rızanızı verin, vesikalığınızı sınav sorumlusu yükleyecek',
     } as Record<NotificationKind, (item: NotificationItem) => string>,
   },
   en: {
@@ -41,7 +41,7 @@ const messages = defineMessages({
       InvitesExpired: (i: NotificationItem) => `${i.count ?? 0} ${i.count === 1 ? 'invitation has' : 'invitations have'} expired`,
       ExamOpensSoon: (i: NotificationItem) => `${i.examName ?? 'An exam'} opens soon`,
       ExamOpenNow: (i: NotificationItem) => `${i.examName ?? 'An exam'} is open now; you can start`,
-      PhotoMissing: () => 'Upload your reference photo before taking an exam',
+      PhotoMissing: () => 'No reference photo yet: give your biometric consent; the exam coordinator will upload your ID photo',
     },
   },
 })

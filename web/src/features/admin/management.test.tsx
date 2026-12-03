@@ -125,6 +125,25 @@ describe('bildirim zili', () => {
     expect(await screen.findByText('Dosya açıldı')).toBeInTheDocument()
   })
 
+  it('fotoğrafı olmayan adaya rıza vermesini söyler, fotoğrafı yöneticinin yükleyeceğini belirtir (K-54)', async () => {
+    const photo: NotificationItem = { ...item, id: 'photo', kind: 'PhotoMissing', examId: null, examName: null, sessionId: null, candidateName: null, count: 1 }
+    render(
+      <MemoryRouter initialEntries={['/exams']}>
+        <Routes>
+          <Route path="/exams" element={<NotificationBell notifications={notifications({ items: [photo] })} collapsed={false} />} />
+          <Route path="/profile/photo" element={<p>Kayıt fotoğrafı sayfası</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Bildirimler, 1 okunmamış' }))
+    const button = screen.getByRole('button', { name: /biyometrik rızanızı verin, vesikalığınızı sınav sorumlusu yükleyecek/ })
+    // Aday artık fotoğraf yüklemiyor; eski "fotoğrafınızı yükleyin" metni yanıltıcıydı.
+    expect(button).not.toHaveTextContent(/fotoğrafınızı yükleyin/)
+    await userEvent.click(button)
+    expect(await screen.findByText('Kayıt fotoğrafı sayfası')).toBeInTheDocument()
+  })
+
   it('Esc ile kapanır; bildirim yoksa boş durum', async () => {
     render(
       <MemoryRouter>
