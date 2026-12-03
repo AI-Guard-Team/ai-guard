@@ -1,8 +1,8 @@
 # Deney 1: canlılık tespiti (H1)
 
 Kart: **D6**. Kod: `vision/deney1/` (`celeba_spoof.py`, `score_images.py`, `report.py`, `metrics.py`). Testler:
-`vision/tests/test_deney1_*.py` (sentetik veri, CI'daki vision işinde çalışır). Karar: **K-?? (birleştirmede
-verilecek)**. İlgili kararlar: [K-28](../MIMARI-KARARLAR.md) (model ve ön işleme), [K-29](../MIMARI-KARARLAR.md)
+`vision/tests/test_deney1_*.py` (sentetik veri, CI'daki vision işinde çalışır). Karar:
+**[K-58](../MIMARI-KARARLAR.md)**. İlgili kararlar: [K-28](../MIMARI-KARARLAR.md) (model ve ön işleme), [K-29](../MIMARI-KARARLAR.md)
 (doğrulama kuralları ve eşikler), [K-56](../MIMARI-KARARLAR.md) (Deney 2 kayıt aracı).
 
 **H1** (Proje Öneri Formu, Bölüm 1.1):
@@ -13,7 +13,8 @@ verilecek)**. İlgili kararlar: [K-28](../MIMARI-KARARLAR.md) (model ve ön işl
 İki kaynak var ve sonuçları **ayrı** raporlanır:
 
 1. **CelebA-Spoof test alt kümesi** (görüntü düzeyi). Bu PR'daki betikler.
-2. **Ekip saldırı kayıtları** (video düzeyi). Danışman onayından sonra, ayrı bir PR'da (aşağıda "Sonraki PR").
+2. **Ekip saldırı kayıtları** (video düzeyi). Ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle, ayrı bir PR'da
+   (aşağıda "Sonraki PR").
 
 ## Değerlendirilen sistem
 
@@ -209,7 +210,7 @@ cd vision
 - CelebA-Spoof ünlü fotoğraflarından ve çeşitli cihazlarla çekilmiş saldırılardan oluşuyor; web kamerası koşulları için
   ekip kayıtları gerekli.
 
-## Sonraki PR: ekip saldırı kayıtları (danışman onayından sonra)
+## Sonraki PR: ekip saldırı kayıtları (ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle)
 
 Bu PR'da yok: `vision/deney1/record_attack.py`, `vision/deney1/score_videos.py`,
 `docs/deney1/aydinlatma-ve-riza-v1.md` (Deney 1 rıza metni) ve kayıt protokolü.
@@ -230,6 +231,6 @@ Bu PR'da yok: `vision/deney1/record_attack.py`, `vision/deney1/score_videos.py`,
   başına döküm de verilir.
 - **Rıza:** ekip üyeleri de katılımcı sayılır; Deney 1 için ayrı aydınlatma metni ve açık rıza (`deney1-riza-v1`).
   Metin şunları kapsar: fotoğrafın basılması ve ekranda gösterilmesi, basılı kopyaların deney sonunda imhası, yüz
-  şablonu çıkarılmaması, saklama süresi. Danışman onayından önce kayıt yapılmaz.
+  şablonu çıkarılmaması, saklama süresi. Kayıtlar, Deney 1 rıza metni hazırlanıp ekip üyeleri onay verdikten sonra yapılır.
 - Metrikler ve testler bu PR'daki `metrics.py` ile aynı. Rapor kaynak veri setinden ayrı bir dosyada
   (`sonuc-ekip.md`) yer alır.

@@ -4,7 +4,7 @@ Bu belgede `api/` tarafında aldığımız tasarım kararlarını ve gerekçeler
 
 Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve kodu aynı PR'da güncelleyelim. Yeni karar eklerken sıradaki numarayı kullanın; eski numaraları değiştirmeyin, çünkü kod yorumlarında bu numaralara atıf var.
 
-*Son güncelleme: 1 Aralık 2026 (D3)*
+*Son güncelleme: 3 Aralık 2026 (D6)*
 
 ---
 
@@ -55,6 +55,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Giriş ve koyu tema | Giriş panelinde dönen, parlayan halkalar (Şeyma'nın S1 tasarımı); koyu temada yan menü sayfayla aynı ailede, kontrastlar AA (K-47) |
 | Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-56) |
 | Deney 2 ikinci etiketleme | İki kişi bağımsız `_etiket_1/_2.csv`; `compare_labels` D7 kuralıyla (±2 sn örtüşme) eşleştirir, uyum ve 1 sn'lik dilimlerde kappa verir; oturumların %30'u; uzlaşılan dosya `_etiket.csv` (K-57) |
+| Deney 1 değerlendirmesi | Servisin fonksiyonları aynı süreçte (eşdeğerlik testi), eşik `config.yaml`'dan; yakalanamayanlar ISO tarzı (birincil) ve sistem düzeyinde (ikincil); APCER_max kartın üç grubundan, ACER boş grupta tanımsız; Normal–Dark 2×2 (Yates, gerekirse Fisher); H1 iki kısımlı ve yönlü; CelebA-Spoof resmî kaynaktan, repo dışında (K-58) |
 
 ---
 
@@ -1686,6 +1687,28 @@ Kart E7: Deney 2 kayıtlarının ikinci etiketlemesi. Kod: `vision/deney2/compar
 | Bir türde uyum 0,80'in altındaysa tanım ekipçe yeniden okunur, netleşirse yönergeye yazılır ve o türün etiketleri gözden geçirilir | Düşük uyum genelde tanımın belirsizliğinden gelir; ölçüt sabit, D7'den önce |
 
 Kapsam (kart E7): Dilan'ın seçtiği oturumların %30'u; birinci etiketleyen Dilan, ikinci Esma.
+
+## K-58 · Deney 1 canlılık değerlendirmesi: CelebA-Spoof (D6)
+
+Kart D6, H1 (Öneri Formu 1.1). Kod: `vision/deney1/` (`score_images.py`, `report.py`, `metrics.py`, `celeba_spoof.py`), testler `vision/tests/test_deney1_*.py`. Ayrıntılar ve indirme planı: `docs/deney1/README.md`. Ek paketler `vision/requirements-deney.txt` (scipy, statsmodels); servise ve imaja girmiyor.
+
+| Karar | Gerekçe |
+|---|---|
+| Değerlendirme servisin fonksiyonlarıyla, aynı süreçte ve `face_service.verify` ile aynı sırada: kare sınırı (base64 1 398 104 karakteri aşarsa `VALIDATION_ERROR`), `decode_bytes`, MediaPipe, tek yüzde iki MiniFASNet. Uç kullanılmıyor. Eşdeğerlik testi: sahte modellerle `verify` ve uçla aynı durum, skor ve karar; `models` işaretli test gerçek modellerle | Uç 3–5 kare ve referans vektörü istiyor, sınıf olasılıklarını döndürmüyor (K-29'daki argmax karşılaştırması için gerekli). Ayrı yazılmış bir hat, ölçülenin sistemin kendisi olduğunu garanti etmezdi |
+| Eşik `config.yaml`'dan (0,5) okunur ve CSV'nin her satırına yazılır; bu kart eşiği değiştirmez | H1 varsayılan eşikte ölçülüyor (K-29) |
+| Yakalanamayan görüntüler (`VALIDATION_ERROR`, `INVALID_IMAGE`, `NO_FACE`, `MULTIPLE_FACES`) iki biçimde sayılır. ISO tarzı (birincil): APCER ve BPCER yalnızca `OK` görüntülerde, FTA ayrı tabloda. Sistem düzeyi (ikincil): hepsi "geçmedi", saldırıda doğru ret, canlıda hatalı ret | Sınıflandırıcının hatası yüz bulucununkinden ayrı görünsün; adayın gerçekte yaşadığı sonuç da raporda kalsın |
+| Kartın üç saldırı grubu: basılı (Photo, Poster, A4), telefon (Phone), dizüstü (PC). APCER_max yalnızca bunlar üzerinden; Pad ve maskeler ayrı satırda. ACER = (APCER_max + BPCER) / 2; gruplardan biri boşsa tanımsız | Kartın saldırı türleri. Eksik bir grupla en büyük APCER olduğundan küçük görünürdü |
+| Oranlar için %95 Wilson (`proportion_confint`, `method="wilson"`); ACER'e aralık verilmez | Kart; ACER bir oran değil |
+| Işık: kartın üç grubundaki saldırılar birlikte, `Normal`–`Dark` 2×2 `chi2_contingency` (Yates açık); beklenen değer 5'in altındaysa karar `fisher_exact` ile. İkincil: saldırısı olan bütün ışık düzeyleri. α = 0,05 | Kart. CelebA-Spoof'ta canlıların ışık etiketi büyük olasılıkla yok; o durumda BPCER tüm canlılardan |
+| H1 iki kısımlı: (1) normal ışıkta ACER < 0,10; (2) birincil test anlamlı **ve** hata düşük ışıkta daha yüksek. İkisi sağlanırsa "doğrulandı", biri sağlanmazsa "doğrulanmadı", veri yoksa "değerlendirilemedi". ISO tarzı ve sistem düzeyi ayrı yazılır | Test iki yönlü, hipotez yönlü ("artar") |
+| CelebA-Spoof yalnızca resmî kaynaktan (GitHub README'deki Drive/Baidu) ve repo dışında (`--root`) kullanılır. Skor CSV'si de repo dışında; betik repo içine ve var olan dosyanın üzerine yazmayı reddeder. Repoya yalnızca toplu tablo girer | Lisans yalnızca ticari olmayan araştırmaya izin veriyor; veri seti ve türetilen veri dağıtılamaz. Üçüncü taraf kopyaların kaynağı belirsiz |
+| Kaynak veri seti ile ekip kayıtlarının sonuçları ayrı raporlanır | Kart |
+
+**Doğrulanacaklar (veri indirilince):** Drive'daki dosya listesi ve boyutları; ışık ve ortam kodlarının sayısal karşılığı ve canlılarda ışık etiketi olup olmadığı; "PC = dizüstü" eşlemesi; ISO/IEC 30107-3'ün ACER hakkındaki ifadesi.
+
+**Sonraki PR (ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle):** ekip saldırı kayıtları. Koşullar: basılı fotoğraf, telefon ekranında fotoğraf, dizüstü ekranında video; normal ve düşük ışık. Karar video düzeyinde: K-29 kuralı videodan örneklenen karelere uygulanır. Deneme sayıları kayıttan önce sabitlenir. Deney 1 için ayrı rıza metni hazırlanır; K-56'daki altyapı kullanılır, ayrı onay ve ayrı seansla. Kod: `record_attack.py`, `score_videos.py`.
+
+**Sınırlılık:** Silent-Face orijinalde başka bir yüz bulucunun kutusuyla eğitildi, servis ise MediaPipe kutusunu kullanıyor (K-28). Ölçülen, sistemin gerçek davranışı; kutu farkının etkisi ayrıca ölçülmüyor.
 
 ## Açık konular
 
