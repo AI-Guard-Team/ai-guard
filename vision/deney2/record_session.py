@@ -412,6 +412,7 @@ class MediaWriter:
         self.audio_end_sec: float | None = None
         self.audio_rate = None
         self.audio_layout = None
+        self._audio_resampler = None
 
     def add_video(self, width: int, height: int, fps: int = FPS) -> None:
         codecs = self._av.codecs_available
@@ -440,8 +441,20 @@ class MediaWriter:
             self._out.mux(packet)
 
     def write_audio(self, frame, t_sec: float) -> None:
+        # macOS avfoundation pcm_f32le (flt) verir; Windows dshow s16. Çıktı her iki tarafta da pcm_s16le.
         if frame.format.name != "s16" or frame.layout.name != self.audio_layout:
-            raise ValueError(f"Ses biçimi beklenmiyor: {frame.format.name} {frame.layout.name}")
+            if self._audio_resampler is None:
+                from av.audio.resampler import AudioResampler
+                self._audio_resampler = AudioResampler(format="s16", layout=self.audio_layout,
+                                                       rate=self.audio_rate)
+            frames = self._audio_resampler.resample(frame)
+        else:
+            frames = [frame]
+        for item in frames:
+            self._write_s16(item, t_sec)
+            t_sec += item.samples / self.audio_rate
+
+    def _write_s16(self, frame, t_sec: float) -> None:
         rate = self.audio_rate
         pts = max(round(t_sec * rate), self._last_audio_pts + 1)
         frame.pts, frame.time_base, frame.sample_rate = pts, Fraction(1, rate), rate
@@ -603,33 +616,45 @@ class DeviceRecorder:
             pending: list[tuple[object, float]] = []
             first: dict[str, float] = {}
             t0 = None
-            for packet in container.demux(vin, ain):
-                if self._stop.is_set():
-                    break
-                if packet.pts is None:
-                    continue
-                arrival = self.clock()
-                kind = packet.stream.type
-                first.setdefault(kind, float(packet.pts * packet.time_base))
-                if t0 is None:
-                    pending.append((packet, arrival))
-                    if len(first) < 2:
-                        continue
-                    t0 = min(first.values())
-                    batch, pending = pending, []
-                else:
-                    batch = [(packet, arrival)]
-                if float(packet.pts * packet.time_base) - t0 >= self.max_sec:
-                    break
-                for pkt, arr in batch:
-                    t = float(pkt.pts * pkt.time_base) - t0
-                    self._note(arr, t)
-                    for frame in pkt.decode():
-                        ft = float(frame.pts * frame.time_base) - t0 if frame.pts is not None else t
-                        if pkt.stream.type == "video":
-                            self.writer.write_video(frame, max(ft, 0.0))
+            # macOS avfoundation kare hazır değilken EAGAIN (Errno 35) verir. PyAV bunu hataya çevirir;
+            # Windows'ta bu ara olmaz. Bir anlık boşluk kaydı düşürmesin.
+            finished = False
+            while not finished and not self._stop.is_set():
+                try:
+                    for packet in container.demux(vin, ain):
+                        if self._stop.is_set():
+                            finished = True
+                            break
+                        if packet.pts is None:
+                            continue
+                        arrival = self.clock()
+                        kind = packet.stream.type
+                        first.setdefault(kind, float(packet.pts * packet.time_base))
+                        if t0 is None:
+                            pending.append((packet, arrival))
+                            if len(first) < 2:
+                                continue
+                            t0 = min(first.values())
+                            batch, pending = pending, []
                         else:
-                            self.writer.write_audio(frame, max(ft, 0.0))
+                            batch = [(packet, arrival)]
+                        if float(packet.pts * packet.time_base) - t0 >= self.max_sec:
+                            finished = True
+                            break
+                        for pkt, arr in batch:
+                            t = float(pkt.pts * pkt.time_base) - t0
+                            self._note(arr, t)
+                            for frame in pkt.decode():
+                                ft = float(frame.pts * frame.time_base) - t0 if frame.pts is not None else t
+                                if pkt.stream.type == "video":
+                                    self.writer.write_video(frame, max(ft, 0.0))
+                                else:
+                                    self.writer.write_audio(frame, max(ft, 0.0))
+                    else:
+                        finished = True
+                except BlockingIOError:
+                    # Uzun bekleyiş Mac'te ses kuyruğunu taşırıp örnek düşürüyor.
+                    time.sleep(0.001)
         except BaseException as e:  # noqa: BLE001 - arayüze iletilir
             self.error = e
         finally:
