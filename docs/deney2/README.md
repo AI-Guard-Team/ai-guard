@@ -17,7 +17,7 @@ sayısı saatte 2'nin altındadır. Fısıltı ayrıca raporlanır. (Kaynak: Pro
 | [etiketleme-yonergesi.md](etiketleme-yonergesi.md) | Etiketleyen (E7, D7): olay başlangıç ve bitişleri, CSV biçimi |
 
 Kod: `vision/deney2/` (`record_session.py` kayıt, `check_recording.py` kayıt kontrolü, `scenario.py` ve
-`senaryo_A.csv` / `senaryo_B.csv` çizelgeler). Testler `vision/tests/test_deney2_*.py`, CI'daki vision işinde çalışır.
+`senaryo_A.csv` / `senaryo_B.csv` çizelgeler, `compare_labels.py` iki etiketleyenin karşılaştırması). Testler `vision/tests/test_deney2_*.py`, CI'daki vision işinde çalışır.
 
 ## Tasarım
 
@@ -82,7 +82,8 @@ Gönüllü kimliği **P01–P99**; dosya adlarında ad yok. Oturum kimliği (`se
 | `P07_senaryolu_A.mkv` | 640×480 30 fps H.264 video + aygıtın verdiği PCM ses (tek dosya) |
 | `P07_senaryolu_A_zaman.csv` | Aracın yazdığı çizelge: `session_id,event_type,start_sec,end_sec`; yönergelerin gerçek gösterim zamanları (taslak) |
 | `P07_senaryolu_A_meta.json` | Rıza metni sürümü, sha256'sı ve onay zamanı (ad yok), aygıtlar, kare ve ses istatistikleri |
-| `P07_senaryolu_A_etiket.csv` | Etiketleyenin videodan çıkardığı yer gerçeği (aynı sütunlar) |
+| `P07_senaryolu_A_etiket_1.csv`, `_etiket_2.csv` | İki kişinin etiketlediği oturumlarda her etiketleyenin bağımsız dosyası (E7) |
+| `P07_senaryolu_A_etiket.csv` | Etiketleyenin videodan çıkardığı yer gerçeği (aynı sütunlar); iki kişi etiketlediyse uzlaşmadan sonraki dosya. D7 bunu kullanır |
 
 Zaman sıfırı videonun başı (oynatıcıdaki 00:00). Bütün dosyalar şifreli diskte (VeraCrypt) durur, ekip dışına çıkmaz,
 repoya girmez (`.gitignore`: `P[0-9][0-9]_*`, `*.mkv`, `*.hc`). Araç repo içine yazmayı reddeder.
