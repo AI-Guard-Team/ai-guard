@@ -19,8 +19,8 @@
   senaryolu oturum olarak çekilir, olaylar videonun içinde olur. D3 gönüllü videoları kullanılmaz: gönüllülerin rıza
   metni (`docs/deney2/aydinlatma-ve-riza-v1.md`) yalnızca olay tespitinin doğruluğunu kapsıyor ve yüz şablonu
   çıkarılmayacağını söylüyor; Deney 3'te ise kayıt fotoğrafından yüz vektörü çıkarılıyor.
-- **Video klasörü:** ekip videoları ayrı bir klasöre konur (ör. `D:\deney3\videolar`), D3 videolarıyla aynı klasöre
-  konmaz. Betik klasördeki bütün videoları ada göre sıralı alır (`.mp4`, `.mkv`, `.webm`, `.avi`, `.mov`); D3 aracının
+- **Video klasörü:** ekip videoları VeraCrypt kasasında ayrı bir klasöre konur (ör. `E:\deney3\`), D3 videolarıyla aynı
+  klasöre konmaz; kodlar P90–P99, tek kod senaryo A, çift kod senaryo B (Dilan'ın kayıt rehberi). Betik klasördeki bütün videoları ada göre sıralı alır (`.mp4`, `.mkv`, `.webm`, `.avi`, `.mov`); D3 aracının
   verdiği adlar (`P07_senaryolu_A.mkv` gibi) değiştirilmeden kalabilir. Videolar repoya kopyalanmaz; betik yalnızca
   okuyup kareleri bellekte tutuyor.
 - İki bilgisayarın saati NTP'ye bağlı (Windows: Ayarlar → Saat → "Şimdi eşitle").
@@ -48,7 +48,7 @@ cd tests/load
 py -3.11 -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 $env:DENEY3_SIFRE = "<Seed__DefaultPassword>"   # komut satırına ve dosyaya yazılmaz
-.venv\Scripts\python hazirla.py adaylar --api http://SUNUCU:8080 --videolar D:\deney3\videolar --adaylar 50
+.venv\Scripts\python hazirla.py adaylar --api http://SUNUCU:8080 --videolar E:\deney3 --adaylar 50
 ```
 
 Her aday kendi hesabıyla biyometrik rızayı verir, yönetici hesabı videonun ilk 10 sn'sinden bir kareyi kayıt
@@ -59,7 +59,7 @@ Kısa bir deneme koşusu (planın ilk koşusu değil, ayrı bir klasöre):
 ```powershell
 $sinav = .venv\Scripts\python hazirla.py sinav --api http://SUNUCU:8080 --adaylar 10 --ad "Deney 3 deneme"
 .venv\Scripts\python -m locust -f locustfile.py --headless -u 10 -r 10 --run-time 5m --host http://SUNUCU:8080 `
-  --sinav-id $sinav --kare-hizi 1 --videolar D:\deney3\videolar --olcum-sn 60 --cikti sonuclar-deneme\k1
+  --sinav-id $sinav --kare-hizi 1 --videolar E:\deney3 --olcum-sn 60 --cikti sonuclar-deneme\k1
 ```
 
 `sonuclar-deneme\k1\adaylar.csv`'de `hata` sütunu boş, `olcum.json`'da `hazir` 10 olmalı.
@@ -87,7 +87,7 @@ python tests/load/kaynak_izle.py --kip docker --cikti tests/load/sonuclar/kaynak
 Locust bilgisayarında:
 
 ```powershell
-.venv\Scripts\python kosu.py --api http://SUNUCU:8080 --videolar D:\deney3\videolar --sonuclar sonuclar
+.venv\Scripts\python kosu.py --api http://SUNUCU:8080 --videolar E:\deney3 --sonuclar sonuclar
 ```
 
 Yarıda kalırsa aynı komutu yeniden çalıştırın; `kosu.json`'u olan koşular atlanır. Tek koşuyu yeniden yapmak için
