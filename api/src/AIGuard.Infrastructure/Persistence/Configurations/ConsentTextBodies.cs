@@ -30,6 +30,31 @@ internal static class ConsentTextBodies
         Yukarıdaki bilgileri okudum. Kayıt fotoğrafımdan elde edilecek yüz vektörünün kimlik doğrulama amacıyla işlenmesine açık rıza veriyorum.
         """;
 
+    /// <summary>
+    /// 2. sürüm (K-54): kayıt fotoğrafını artık aday değil sınav sorumlusu (yönetici) yüklüyor. Yalnızca bu cümleler
+    /// değişti; amaç, saklama, erişim ve haklar 1. sürümle aynı.
+    /// </summary>
+    public const string BiometricV2 =
+        """
+        Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında kayıt fotoğrafınızdan elde edilen biyometrik verinin nasıl işlendiğini açıklar.
+
+        İşlenen veri: Sınav sorumlusunun sisteme yüklediği kayıt fotoğrafınızdan (vesikalık) bir yüz vektörü (sayısal yüz şablonu) çıkarılır. Fotoğraf ancak siz bu rızayı verdikten sonra yüklenebilir. Fotoğrafın kendisi saklanmaz; vektör çıkarıldıktan hemen sonra silinir. Yüz vektörü KVKK'ya göre özel nitelikli kişisel veridir.
+
+        Amaç: Yüz vektörü yalnızca sınav başında ve sınav sırasında kimliğinizi doğrulamak, yani sınava sizin girdiğinizi kontrol etmek için kullanılır.
+
+        Hukuki sebep: Açık rızanız (KVKK madde 6).
+
+        Saklama: Yüz vektörü şifreli olarak saklanır. Son sınavınızdan 30 gün sonra ya da rızanızı geri aldığınızda silinir.
+
+        Erişim: Yüz vektörünü hiçbir kullanıcı göremez ve indiremez; yalnızca sistem kimlik eşleştirmesi için kullanır.
+
+        Rızanızı geri alma: Rızanızı profil sayfanızdan istediğiniz zaman geri alabilirsiniz. Bu durumda yüz vektörünüz silinir ve süren sınav oturumunuz iptal edilir. Rıza vermemeniz ya da geri almanız durumunda sınavı biyometrik olmayan alternatif bir yöntemle yapmak için sınavı düzenleyen birime başvurabilirsiniz.
+
+        Haklarınız: KVKK madde 11 kapsamındaki haklarınızı (bilgi talep etme, düzeltme, silme vb.) kullanmak için sınavı düzenleyen birime başvurabilirsiniz.
+
+        Yukarıdaki bilgileri okudum. Sınav sorumlusunun yükleyeceği kayıt fotoğrafımdan elde edilecek yüz vektörünün kimlik doğrulama amacıyla işlenmesine açık rıza veriyorum.
+        """;
+
     public const string SessionV1 =
         """
         Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında sınav sırasında hangi verilerin işlendiğini açıklar.

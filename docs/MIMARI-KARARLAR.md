@@ -1451,7 +1451,7 @@ Ekibin 30 Kasım'da sitede kamerayla yaptığı denemede çıkan maddeler ("AI G
   - Yönetici kullanıcılar sayfasında aday satırında "Kayıt fotoğrafı" düğmesi ve fotoğraf durumu var.
   - Adayın "Kayıt fotoğrafı" sayfası artık yalnızca rıza, durum ve rızayı geri alma için.
   - "Sınavlarım", genel bakış ve sınav kartındaki "yükle" metinleri "Durumu gör" oldu.
-- **Rıza metni:** Biyometrik aydınlatma metni hâlâ "Yüklediğiniz kayıt fotoğrafından" diyor. Metin hukuki içerik olduğu ve değiştirilemediği (K-32) için göçle değiştirilmedi; yönetici Ayarlar'dan yeni sürüm yayımlamalı ("sınav sorumlusunun yüklediği kayıt fotoğrafından").
+- **Rıza metni:** Biyometrik aydınlatma metninin 2. sürümü (`kvkk-biometric-v2`) göçle eklendi (`UI1_BiyometrikRizaMetniV2`, K-32'deki kurala göre yeni sürüm göçle): "Sınav sorumlusunun sisteme yüklediği kayıt fotoğrafınızdan" ve fotoğrafın ancak rızadan sonra yüklenebileceği yazıyor; amaç, saklama, erişim ve haklar 1. sürümle aynı. 1. sürüme verilmiş rızalar geçerli kalıyor (etkin rıza sürüme bağlı değil); yeni rıza yalnızca 2. sürüme veriliyor. Önceden burada "yönetici Ayarlar'dan yeni sürüm yayımlamalı" yazıyordu.
 
 **Fotoğrafta kırpma alanı.** Yönetici fotoğrafı seçince ya da kameradan çekince vesikalık oranında (3:4) bir kırpma alanı açılıyor.
 - Fotoğraf sürüklenip yakınlaştırılıyor; oval, yüzün yerini gösteriyor.

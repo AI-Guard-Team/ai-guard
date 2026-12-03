@@ -43,7 +43,7 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         return new MultipartFormDataContent { { file, "photo", "foto.jpg" } };
     }
 
-    private static Task<HttpResponseMessage> GiveConsentAsync(HttpClient candidate, string version = ConsentText.InitialBiometricVersion) =>
+    private static Task<HttpResponseMessage> GiveConsentAsync(HttpClient candidate, string version = ConsentText.CurrentBiometricVersion) =>
         candidate.PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = version });
 
     private async Task<User> AdminAsync()
@@ -139,7 +139,7 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
         Assert.False(consented.Enrolled);
         Assert.True(after!.Enrolled);
         Assert.NotNull(after.EnrolledAt);
-        Assert.Equal(ConsentText.InitialBiometricVersion, after.ConsentTextVersion);
+        Assert.Equal(ConsentText.CurrentBiometricVersion, after.ConsentTextVersion);
         Assert.Equal("no-store", afterResponse.Headers.CacheControl?.ToString());
         Assert.DoesNotContain("vector", afterJson, StringComparison.OrdinalIgnoreCase);
         Assert.False(withdrawn!.Enrolled);
@@ -231,8 +231,8 @@ public class BiometricsApiTests(PostgresFixture fx) : IClassFixture<PostgresFixt
             await db.SaveChangesAsync();
         }
 
-        var anonymous = await factory.CreateClient().PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = ConsentText.InitialBiometricVersion });
-        var asReviewer = await As(factory, reviewer).PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = ConsentText.InitialBiometricVersion });
+        var anonymous = await factory.CreateClient().PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = ConsentText.CurrentBiometricVersion });
+        var asReviewer = await As(factory, reviewer).PostAsJsonAsync("/api/me/biometric-consent", new { textVersion = ConsentText.CurrentBiometricVersion });
         var candidateUploads = await As(factory, otherCandidate).PostAsync($"/api/users/{otherCandidate.Id}/photo", PhotoForm(Jpeg()));
         var foreignSession = await As(factory, otherCandidate).PostAsJsonAsync($"/api/sessions/{sessionId}/consent",
             new { accepted = false });

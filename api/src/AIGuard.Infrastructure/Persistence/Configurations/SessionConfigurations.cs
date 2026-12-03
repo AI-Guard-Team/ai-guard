@@ -165,6 +165,17 @@ internal sealed class ConsentTextConfiguration : IEntityTypeConfiguration<Consen
                 Title = "Sınav izleme aydınlatma metni ve açık rıza",
                 Body = ConsentTextBodies.SessionV1,
                 PublishedAt = InitialPublishedAt,
+            },
+            // K-54: vesikalığı yönetici yüklüyor. Eski rızalar geçerli kalıyor (rıza sürüme bağlı değil); yeni rıza
+            // bu metne veriliyor.
+            new ConsentText
+            {
+                Id = new Guid("6f1e2d0a-5b7c-4c39-9a51-0c2f6d8e1a03"),
+                Type = ConsentType.Biometric,
+                Version = ConsentText.CurrentBiometricVersion,
+                Title = "Biyometrik veri aydınlatma metni ve açık rıza",
+                Body = ConsentTextBodies.BiometricV2,
+                PublishedAt = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
             });
     }
 }

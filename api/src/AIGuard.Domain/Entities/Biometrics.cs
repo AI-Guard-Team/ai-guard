@@ -80,6 +80,9 @@ public class ConsentText : Entity, IAppendOnly
 
     public const string InitialSessionVersion = "kvkk-session-v1";
 
+    /// <summary>Güncel biyometrik metin (K-54: vesikalığı yönetici yüklüyor). Yeni rıza bu sürüme veriliyor.</summary>
+    public const string CurrentBiometricVersion = "kvkk-biometric-v2";
+
     public ConsentType Type { get; init; }
 
     /// <summary>Örn. "kvkk-biometric-v2". <see cref="ConsentRecord.TextVersion"/> ile aynı uzunluk sınırı.</summary>

@@ -105,7 +105,7 @@ internal sealed class E2EFlow(TestApi api)
 
         // 4. Kayıt fotoğrafı (A3): aday biyometrik açık rıza verir, fotoğrafı yönetici yükler (ekip kararı 30 Kasım).
         await Step("biyometrik rıza", HttpStatusCode.NoContent, candidate.PostAsJsonAsync("/api/me/biometric-consent",
-            new { textVersion = ConsentText.InitialBiometricVersion }));
+            new { textVersion = ConsentText.CurrentBiometricVersion }));
         using (var photo = new MultipartFormDataContent())
         {
             var file = new ByteArrayContent(BiometricTestHelpers.Jpeg());

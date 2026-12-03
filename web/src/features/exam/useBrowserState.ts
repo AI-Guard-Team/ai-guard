@@ -78,11 +78,17 @@ export function useExamLock(locked: boolean, fullscreen: boolean) {
     wasLocked.current = false
     if (typeof document !== 'undefined' && document.fullscreenElement) void document.exitFullscreen?.()?.catch(() => undefined)
   }, [locked])
-  useEffect(
-    () => () => {
+  // Sayfadan çıkılınca tam ekran kapanır. Çıkış bir sonraki tura bırakılıyor: React StrictMode (geliştirme) bileşeni
+  // takıp söküp hemen yeniden takıyor; doğrudan kapatınca kimlik adımında açılan tam ekran sınav başlar başlamaz kapanıyordu.
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
       keyboard()?.unlock?.()
-      if (typeof document !== 'undefined' && document.fullscreenElement) void document.exitFullscreen?.()?.catch(() => undefined)
-    },
-    [],
-  )
+      window.setTimeout(() => {
+        if (!mounted.current && document.fullscreenElement) void document.exitFullscreen?.()?.catch(() => undefined)
+      }, 0)
+    }
+  }, [])
 }

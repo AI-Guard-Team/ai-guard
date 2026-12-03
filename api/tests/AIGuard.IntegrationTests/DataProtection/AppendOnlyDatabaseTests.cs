@@ -89,7 +89,7 @@ public class AppendOnlyDatabaseTests(PostgresFixture fx) : IClassFixture<Postgre
         var biometric = await service.GetCurrentAsync(ConsentType.Biometric);
         var session = await service.GetCurrentAsync(ConsentType.Session);
 
-        Assert.Equal(ConsentText.InitialBiometricVersion, biometric?.Version);
+        Assert.Equal(ConsentText.CurrentBiometricVersion, biometric?.Version);
         Assert.Equal(ConsentText.InitialSessionVersion, session?.Version);
         Assert.Contains("30 gün", biometric!.Body);
         Assert.Contains("saklama süresi", session!.Body);

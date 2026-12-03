@@ -49,7 +49,7 @@ const tr = build(
       {
         icon: 'camera',
         title: 'Önce kayıt fotoğrafı',
-        text: 'Sınavdan önce bir kez kayıt fotoğrafı yüklersiniz. Sınav başında kimliğiniz bu fotoğrafla doğrulanır; açık rızanız olmadan biyometrik işlem yapılmaz.',
+        text: 'İlk sınavınızdan önce Kayıt fotoğrafı sayfasından bir kez biyometrik açık rızanızı verirsiniz; vesikalığınızı sınav sorumlusu yükler. Sınav başında kimliğiniz bu fotoğrafla doğrulanır; rızanız olmadan biyometrik işlem yapılmaz.',
       },
       {
         icon: 'shield',
@@ -137,7 +137,7 @@ const en = build(
       {
         icon: 'camera',
         title: 'Reference photo first',
-        text: 'Before your first exam you upload a reference photo once. At the start of each exam your identity is checked against it; no biometric processing happens without your explicit consent.',
+        text: 'Before your first exam you give your biometric consent once on the Reference photo page; the exam coordinator uploads your ID photo. At the start of each exam your identity is checked against it; no biometric processing happens without your consent.',
       },
       {
         icon: 'shield',
