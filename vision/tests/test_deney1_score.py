@@ -12,9 +12,11 @@ import json
 import cv2
 import numpy as np
 import pytest
+from conftest import KEY
 
 from app import face_service
 from app.errors import ServiceError
+from app.images import MAX_FRAME_B64, MAX_FRAME_BYTES
 from app.models.face_landmarks import Face, FaceBox, FaceLandmarksResult
 from app.models.liveness import LivenessResult
 from deney1 import celeba_spoof as cs
@@ -126,6 +128,70 @@ def test_equivalent_on_invalid_image():
     assert e.value.code == "INVALID_IMAGE"
 
 
+# ---------- kare boyutu sınırı (servisin şeması, 1 MiB) ----------
+
+def padded_png(size: int, faces=1, real=0.9) -> bytes:
+    """Tam `size` baytlık PNG: IEND'den sonra dolgu (çözücüler IEND sonrasını okumaz)."""
+    data = png(faces=faces, real=real)
+    assert len(data) <= size
+    return data + b"\0" * (size - len(data))
+
+
+def noise_png() -> bytes:
+    """Sıkıştırılamayan, 1 MiB'tan büyük gerçek bir PNG; sahte modele göre tek yüzlü ve canlı."""
+    img = np.random.default_rng(1).integers(0, 256, (700, 700, 3), dtype=np.uint8)
+    img[0, 0] = (1, 225, 125)
+    ok, data = cv2.imencode(".png", img)
+    assert ok and len(data) > MAX_FRAME_BYTES
+    return data.tobytes()
+
+
+def service_status(client, models, data: bytes) -> str:
+    """Servisin ucu üzerinden, sahte modellerle: 200 ise OK/NO_FACE/MULTIPLE_FACES, 422 ise hata kodu."""
+    client.app.state.models = models
+    frame = base64.b64encode(data).decode()
+    r = client.post("/internal/face/verify", json={"frames": [frame] * 3, "referenceVector": E0.tolist()},
+                    headers=KEY)
+    if r.status_code == 422:
+        return r.json()["error"]["code"]
+    assert r.status_code == 200
+    reason = r.json()["reason"]
+    return reason if reason in (si.NO_FACE, si.MULTIPLE_FACES) else si.OK
+
+
+@pytest.mark.parametrize("n,too_large", [
+    (MAX_FRAME_BYTES - 1, False), (MAX_FRAME_BYTES, False),
+    (MAX_FRAME_BYTES + 1, False), (MAX_FRAME_BYTES + 2, False),  # base64 uzunluğu aynı kalıyor
+    (MAX_FRAME_BYTES + 3, True), (5 * MAX_FRAME_BYTES, True),
+])
+def test_frame_limit_is_the_schema_rule(n, too_large):
+    assert si.frame_too_large(n) is too_large
+    assert too_large == (len(base64.b64encode(b"\0" * n)) > MAX_FRAME_B64)
+
+
+def test_oversized_frame_is_validation_error_without_models():
+    models = fake_models()
+    assert si.score_bytes(models, noise_png()) == si.ImageScore(si.VALIDATION_ERROR, 0)
+    assert models.face.calls == 0  # serviste olduğu gibi çözülmeden reddedilir
+
+
+def test_oversized_corrupt_file_is_still_validation_error():
+    assert si.score_bytes(fake_models(), b"x" * (MAX_FRAME_BYTES + 3)).status == si.VALIDATION_ERROR
+
+
+@pytest.mark.parametrize("data", [
+    pytest.param(noise_png(), id="gercek-buyuk-png"),
+    pytest.param(padded_png(MAX_FRAME_BYTES + 2), id="sinirda-gecer"),
+    pytest.param(padded_png(MAX_FRAME_BYTES + 3), id="sinirin-1-bayt-ustu"),
+    pytest.param(padded_png(MAX_FRAME_BYTES + 3, faces=0), id="sinir-ustu-yuzsuz"),
+])
+def test_equivalent_to_service_endpoint_on_frame_limit(client, data):
+    """Uç üzerinden servisin döndürdüğü durum betiğinkiyle aynı (sınırın iki yanı dahil)."""
+    service_models, our_models = fake_models(), fake_models()
+    assert si.score_bytes(our_models, data).status == service_status(client, service_models, data)
+    assert (service_models.face.calls == 0) == (our_models.face.calls == 0)
+
+
 # ---------- CSV ve komut satırı ----------
 
 def make_dataset(root, items):
@@ -164,7 +230,7 @@ def test_score_all_writes_csv(tmp_path):
     samples = cs.read_labels(root.joinpath(*cs.LABEL_FILE.parts))
     out = tmp_path / "skor.csv"
     counts = si.score_all(fake_models(), root, samples, 0.5, out)
-    assert counts == {si.OK: 2, si.NO_FACE: 1, si.MULTIPLE_FACES: 0, si.INVALID_IMAGE: 1}
+    assert counts == {si.OK: 2, si.NO_FACE: 1, si.MULTIPLE_FACES: 0, si.INVALID_IMAGE: 1, si.VALIDATION_ERROR: 0}
 
     rows = read_csv(out)
     assert tuple(rows[0]) == si.COLUMNS

@@ -34,7 +34,15 @@ canlılık kararı tek karelik `face_service.verify` ile birebir aynı (eşiğin
 
 ### Yüzü bulunamayan görüntüler
 
-Her görüntüye bir durum yazılır: `OK`, `NO_FACE`, `MULTIPLE_FACES` (servis bu durumda reddeder), `INVALID_IMAGE`.
+Her görüntüye servisin sırasıyla bir durum yazılır:
+
+| Durum | Ne zaman | Servisteki karşılığı |
+|---|---|---|
+| `VALIDATION_ERROR` | Dosya servisin kare sınırını aşıyor: base64 uzunluğu 1 398 104 karakterden (1 MiB'ın karşılığı) fazla. Görüntü çözülmez | `/internal/face/verify` şemada 422 `VALIDATION_ERROR` döner, hiçbir model çalışmaz. Durumun adı servisin hata koduyla aynı. Kural base64 uzunluğuyla işlediği için 1 MiB'ı 1–2 bayt aşan dosya servisten geçer, betikten de geçer; api kareyi bayta göre daha önce reddeder |
+| `INVALID_IMAGE` | Çözülemiyor ya da kenarı 6000 px'ten büyük | 422 `INVALID_IMAGE` |
+| `NO_FACE` | Yüz yok | `reason: NO_FACE` |
+| `MULTIPLE_FACES` | Birden fazla yüz | `reason: MULTIPLE_FACES` (servis reddeder) |
+| `OK` | Tek yüz; skor ve sınıf olasılıkları yazılır | Skor `livenessScore` ile aynı |
 
 | Değerlendirme | Pay ve payda | Neden |
 |---|---|---|
@@ -161,7 +169,7 @@ Karar ISO tarzı (birincil) ve sistem düzeyi (ikincil) için ayrı yazılır.
 | H1 | İki değerlendirmede ACER (Normal), APCER Normal → Dark, test ve p, kısımlar, karar |
 | 1 | Kartın üç grubu: APCER, BPCER, en büyük APCER, ACER; ISO ve sistem düzeyi yan yana, Wilson aralıkları |
 | 2 | Ham türler (Pad ve maskeler dahil): N, yüz bulunan, FTA, oran (eşik), Wilson, oran (argmax) |
-| 3 | Yakalanamayanlar: sınıf başına `OK` / `NO_FACE` / `MULTIPLE_FACES` / `INVALID_IMAGE` sayıları ve FTA |
+| 3 | Yakalanamayanlar: sınıf başına `OK` / `NO_FACE` / `MULTIPLE_FACES` / `INVALID_IMAGE` / `VALIDATION_ERROR` sayıları ve FTA |
 | 4 | Işık başına grup APCER'leri, toplu APCER ve aralığı, ACER; testler tablosu (χ², sd, p, en küçük beklenen) |
 | 5 | Skor dağılımı (p25, medyan, p75), ara bölgedeki görüntü sayısı, eşik ile argmax'ın ayrıştığı görüntüler |
 
@@ -180,6 +188,9 @@ cd vision
 - Benchmark'a göre (D1) görüntü başına ~15–25 ms; 67 bin görüntü tek iş parçacığıyla yaklaşık 20–30 dk.
 - Skorlama ile rapor ayrı adımlar. CSV'nin üzerine yazılmaz; rapor her çalıştırmada yeniden üretilir ve elle
   düzenlenmez.
+- **Skorlama yarıda kesilirse** (Ctrl+C, hata, kapanma) o ana kadarki satırlarla yarım bir CSV kalır ve betik
+  devam etmez. Yeniden çalıştırmadan önce yarım dosya silinmeli ya da `--out` başka bir adla verilmeli; yarım CSV
+  rapora verilmemeli (eksik görüntüler sessizce dışarıda kalır).
 
 ## Doğrulanacaklar (veri indirilince)
 

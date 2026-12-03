@@ -5,8 +5,8 @@
 
 İki değerlendirme (docs/deney1/README.md):
 - ISO tarzı (birincil): APCER ve BPCER yalnızca yüzü bulunan (OK) görüntülerde; yakalanamayanlar (FTA) ayrı tabloda.
-- Sistem düzeyi (ikincil): serviste NO_FACE, MULTIPLE_FACES ve INVALID_IMAGE "geçmedi" demek; saldırıda doğru ret,
-  canlıda hatalı ret sayılır.
+- Sistem düzeyi (ikincil): serviste NO_FACE, MULTIPLE_FACES, INVALID_IMAGE ve VALIDATION_ERROR (kare sınırı)
+  "geçmedi" demek; saldırıda doğru ret, canlıda hatalı ret sayılır.
 İki karar kuralı: eşik (skor ≥ config.yaml'daki eşik → canlı; birincil) ve Silent-Face test.py'nin argmax kararı
 (K-29: ikisi de raporlanır).
 """
@@ -129,7 +129,7 @@ def error_rate(rows: Iterable[Row], mode: str, rule: str = THRESHOLD_RULE) -> Ra
 
 
 def failure_rate(rows: Sequence[Row]) -> Rate:
-    """Yakalanamayan (yüz bulunamayan, birden fazla yüz, çözülemeyen) oranı."""
+    """Yakalanamayan (yüz bulunamayan, birden fazla yüz, çözülemeyen, kare sınırını aşan) oranı."""
     return Rate(sum(r.status != OK for r in rows), len(rows))
 
 
@@ -294,8 +294,9 @@ def render(rows: Sequence[Row], source: str, today: dt.date) -> str:
 
     # 2. Ham türler
     out += ["", "## 2. Ham saldırı türleri (ISO tarzı)", "",
-            ("Canlı satırında oran BPCER, diğerlerinde APCER. FTA: yüzü bulunamayan, birden fazla yüzlü ya da "
-             "çözülemeyen görüntülerin oranı (oranın paydasına girmez)."), ""]
+            ("Canlı satırında oran BPCER, diğerlerinde APCER. FTA: yüzü bulunamayan, birden fazla yüzlü, "
+             "çözülemeyen ya da servisin 1 MiB'lık kare sınırını aşan (VALIDATION_ERROR) görüntülerin oranı "
+             "(oranın paydasına girmez)."), ""]
     body = []
     for t, name in cs.SPOOF_TYPES.items():
         sel = [r for r in rows if r.spoof_type == t]

@@ -7,9 +7,9 @@
 
 Hat servisinkiyle aynı, aynı fonksiyonlar aynı sırayla (app/face_service.py verify, MIMARI-KARARLAR K-28, K-29):
 app.images.decode_bytes → MediaPipe Face Landmarker → tek yüz varsa iki MiniFASNet (kendi ölçekleriyle kırpma,
-80×80, BGR, 0–255) → skor 0–1 aralığına kırpılır. Görüntü tek kareli bir doğrulama gibi işlenir: yüz yoksa NO_FACE,
-birden fazla yüz varsa MULTIPLE_FACES, çözülemezse INVALID_IMAGE. Servisle eşdeğerlik testi:
-tests/test_deney1_score.py.
+80×80, BGR, 0–255) → skor 0–1 aralığına kırpılır. Görüntü tek kareli bir doğrulama gibi işlenir, servisin
+sırasıyla: kare sınırını aşarsa VALIDATION_ERROR (çözülmeden), çözülemezse INVALID_IMAGE, yüz yoksa NO_FACE,
+birden fazla yüz varsa MULTIPLE_FACES. Servisle eşdeğerlik testi: tests/test_deney1_score.py.
 
 Eşik CSV'nin her satırına config.yaml'dan (verify.liveness_threshold) yazılır; betikte eşik sayısı yok.
 CSV'de görüntü yok, yalnızca göreli yol, etiketler ve skorlar; yine de veri setinden türetildiği için repo içine
@@ -28,14 +28,17 @@ from pathlib import Path
 import numpy as np
 
 from app.errors import ServiceError
-from app.images import decode_bytes
+from app.images import MAX_FRAME_B64, base64_length, decode_bytes
 from deney1 import celeba_spoof
 
 VISION_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = VISION_DIR.parent
 
 OK, NO_FACE, MULTIPLE_FACES, INVALID_IMAGE = "OK", "NO_FACE", "MULTIPLE_FACES", "INVALID_IMAGE"
-STATUSES = (OK, NO_FACE, MULTIPLE_FACES, INVALID_IMAGE)
+# Servisin kare sınırını aşan görüntü: /internal/face/verify şemada (app/schemas.py, Frame) 422 VALIDATION_ERROR
+# döner, hiçbir model çalışmaz. Durum adı servisin hata koduyla aynı.
+VALIDATION_ERROR = "VALIDATION_ERROR"
+STATUSES = (OK, NO_FACE, MULTIPLE_FACES, INVALID_IMAGE, VALIDATION_ERROR)
 
 COLUMNS = ("path", "live", "spoof_type", "illumination", "environment", "status", "face_count", "score",
            "p0", "p1", "p2", "threshold")
@@ -61,7 +64,19 @@ def score_image(models, image: np.ndarray) -> ImageScore:
     return ImageScore(OK, 1, score, tuple(float(p) for p in result.probabilities))
 
 
+def frame_too_large(n_bytes: int) -> bool:
+    """Servisin kuralı: kare base64 olarak MAX_FRAME_B64 (1 MiB'ın karşılığı, 1 398 104) karakterden uzun olamaz.
+
+    Kural baytla değil base64 uzunluğuyla işlediği için 1 MiB'ı 1–2 bayt aşan dosya servisten geçer
+    (4 · ⌈n / 3⌉ aynı kalır); betik servisle birebir aynı olsun diye aynı hesabı yapar. api kareyi bayta göre
+    (1 MiB) daha önce reddeder; aradaki 2 baytlık fark sonuçları etkilemez.
+    """
+    return base64_length(n_bytes) > MAX_FRAME_B64
+
+
 def score_bytes(models, data: bytes) -> ImageScore:
+    if frame_too_large(len(data)):  # serviste şema doğrulaması görüntü çözülmeden önce
+        return ImageScore(VALIDATION_ERROR, 0)
     try:
         image = decode_bytes(data)
     except ServiceError:

@@ -210,6 +210,24 @@ def test_render(tmp_path):
     assert_tables_consistent(text)
 
 
+def test_oversized_frames_counted_as_capture_failures(tmp_path):
+    """Kare sınırını aşan (VALIDATION_ERROR) görüntü: ISO'da paydaya girmez, sistem düzeyinde ret; tabloda görünür."""
+    too_big = si.ImageScore(si.VALIDATION_ERROR, 0)
+    items = h1_items(20) + [(sample(9, NORMAL), too_big), (sample(0), too_big), (sample(0), too_big)]
+    rows = rows_of(tmp_path, items)
+    lives = [r for r in rows if r.live]
+    assert rp.error_rate(lives, rp.ISO) == Rate(4, 100)
+    assert rp.error_rate(lives, rp.SYSTEM) == Rate(6, 102)
+    text = rp.render(rows, "skor.csv", dt.date(2026, 12, 3))
+    capture = text.split("## 3.")[1].split("## 4.")[0]
+    header = next(line for line in capture.splitlines() if line.startswith("| Sınıf"))
+    assert "VALIDATION_ERROR" in header
+    live_row = next(line for line in capture.splitlines() if line.startswith("| Canlı |"))
+    cells = [c.strip() for c in live_row.strip("|").split("|")]
+    assert cells[header.strip("|").split("|").index(" VALIDATION_ERROR ")] == "2"
+    assert_tables_consistent(text)
+
+
 def test_render_skips_empty_light_levels(tmp_path):
     """Saldırısı olmayan ışık düzeyi tabloya girmez; ikincil test yalnızca veri olan düzeylerle yapılır."""
     items = h1_items(20) + batch(1, 20, 1, 2)  # Normal, Dark ve Strong var; Back yok

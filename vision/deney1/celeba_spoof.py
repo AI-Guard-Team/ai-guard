@@ -48,7 +48,7 @@ GROUP_NAMES = {
     "dizustu": "Dizüstü ekranı (PC)",
 }
 SHORT_GROUP_NAMES = {"basili": "Basılı fotoğraf", "telefon": "Telefon ekranı", "dizustu": "Dizüstü ekranı"}
-GROUP_OF_TYPE ={t: group for group, types in CARD_GROUPS.items() for t in types}
+GROUP_OF_TYPE = {t: group for group, types in CARD_GROUPS.items() for t in types}
 
 
 @dataclass(frozen=True)
