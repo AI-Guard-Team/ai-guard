@@ -89,9 +89,22 @@ gerekmez (PyAV, numpy, tkinter). Protokol, rıza metni ve etiketleme yönergesi:
 
 Araç repo içine yazmayı reddeder; kayıtlar şifreli diskte durur.
 
+## Deney 1 değerlendirme betikleri (D6)
+
+`deney1/`: CelebA-Spoof test alt kümesinde canlılık skoru (servisin aynı fonksiyonlarıyla) ve APCER/BPCER/ACER, Wilson
+aralığı, ışık için ki-kare raporu. Servisin parçası değil, Docker imajına girmez. Ek paketler `requirements-deney.txt`
+(scipy, statsmodels). Veri seti repo dışında durur (`--root`). Ayrıntılar: [`docs/deney1/`](../docs/deney1/README.md).
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-deney.txt
+.venv\Scripts\python -m deney1.score_images --root C:\datasets\celeba-spoof --out C:\datasets\d6\skorlar.csv
+.venv\Scripts\python -m deney1.report C:\datasets\d6\skorlar.csv --out ..\docs\deney1\sonuc-celeba-spoof.md
+```
+
 ## Test ve lint (CI ile aynı)
 
 ```powershell
+pip install -r requirements-deney.txt   # deney1 testleri için scipy ve statsmodels
 pip install ruff pytest
 ruff check .
 pytest -q            # model dosyaları yoksa "models" işaretli testler atlanır

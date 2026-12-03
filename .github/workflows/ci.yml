@@ -89,6 +89,7 @@ jobs:
         working-directory: vision
         run: |
           pip install -r requirements.txt
+          pip install -r requirements-deney.txt
           pip install ruff pytest
       - name: Lint (ruff)
         if: steps.check.outputs.exists == 'true'
