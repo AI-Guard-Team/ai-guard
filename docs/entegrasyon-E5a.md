@@ -13,6 +13,7 @@ Akış: **davet → şifre → giriş → kayıt fotoğrafı → sınava başla 
 - Sonunda veritabanında akışın izleri kontrol ediliyor: oturum `Completed`, cevap kaydı, rıza kaydı, ilk doğrulama, ajan platformu, kullanılmış oturum hakkı, yalnızca şifreli yüz vektörü, giriş denetim kaydı. Ayrıca aynı sınava ikinci kez başlanamadığı doğrulanıyor.
 - Bir adım bozulursa test o adımın adıyla düşüyor, ör. `E2E adımı "rıza": beklenen 200, gelen 409. Yanıt: …`.
 - Entegrasyon testi projesinde olduğu için **CI'da her PR'da çalışıyor** (`api` işi, PostgreSQL servisiyle).
+- Adımlar E5b'den beri `E2E/E2EFlow.cs`'te; E5b testi ([entegrasyon-E5b.md](entegrasyon-E5b.md)) aynı adımlarla başlıyor.
 
 Yerelde çalıştırma:
 
