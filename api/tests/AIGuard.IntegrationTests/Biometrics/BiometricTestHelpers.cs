@@ -103,7 +103,7 @@ internal static class BiometricTestHelpers
     }
 
     /// <summary>Aday rıza verir, kayıt fotoğrafı yüklenir (yönetici yerine adayın kendi kimliğiyle; denetim kaydı için yeterli).</summary>
-    public static async Task EnrollAsync(AppDbContext db, Guid candidateId, IFaceService? faces = null, string version = ConsentText.InitialBiometricVersion)
+    public static async Task EnrollAsync(AppDbContext db, Guid candidateId, IFaceService? faces = null, string version = ConsentText.CurrentBiometricVersion)
     {
         var enrollment = Enrollment(db, faces ?? new FakeFaceService());
         Assert.Equal(ConsentGrantStatus.Granted, await enrollment.GrantConsentAsync(candidateId, version));

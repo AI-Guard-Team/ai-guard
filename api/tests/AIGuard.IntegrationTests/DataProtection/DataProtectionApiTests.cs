@@ -32,7 +32,7 @@ public class DataProtectionApiTests(PostgresFixture fx) : IClassFixture<Postgres
         var client = api.As(candidate);
 
         var current = await client.GetFromJsonAsync<ConsentTextView>("/api/consent-texts/Biometric", Json);
-        Assert.Equal(ConsentText.InitialBiometricVersion, current?.Version);
+        Assert.Equal(ConsentText.CurrentBiometricVersion, current?.Version);
         Assert.False(string.IsNullOrWhiteSpace(current?.Body));
 
         var session = await client.GetFromJsonAsync<ConsentTextView>($"/api/consent-texts/Session/{ConsentText.InitialSessionVersion}", Json);

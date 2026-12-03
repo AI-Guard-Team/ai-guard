@@ -1,4 +1,4 @@
-using AIGuard.Application.Abstractions;
+﻿using AIGuard.Application.Abstractions;
 using AIGuard.Application.Biometrics;
 using AIGuard.Domain.Entities;
 using AIGuard.Domain.Enums;
@@ -21,7 +21,7 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         db.Users.AddRange(candidate, admin);
         await db.SaveChangesAsync();
         var enrollment = Enrollment(db, new FakeFaceService());
-        Assert.Equal(ConsentGrantStatus.Granted, await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion));
+        Assert.Equal(ConsentGrantStatus.Granted, await enrollment.GrantConsentAsync(candidate.Id, ConsentText.CurrentBiometricVersion));
         var photo = Jpeg();
 
         var status = await enrollment.EnrollAsync(admin.Id, candidate.Id, photo);
@@ -32,7 +32,7 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
 
         Assert.Equal(EnrollStatus.Enrolled, status.Status);
         Assert.Equal(Vector(1), FaceVector.FromBytes(plain));
-        Assert.Equal((candidate.Id, ConsentType.Biometric, ConsentText.InitialBiometricVersion), (consent.UserId, consent.Type, consent.TextVersion));
+        Assert.Equal((candidate.Id, ConsentType.Biometric, ConsentText.CurrentBiometricVersion), (consent.UserId, consent.Type, consent.TextVersion));
         Assert.All(photo, b => Assert.Equal(0, b)); // ham fotoğraf bellekte de bırakılmıyor
         Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "biometric.enroll" && a.ActorUserId == admin.Id));
         Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "consent.grant" && a.ActorUserId == candidate.Id));
@@ -49,8 +49,8 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         await db.SaveChangesAsync();
         var enrollment = Enrollment(db, new FakeFaceService());
 
-        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
-        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.CurrentBiometricVersion);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.CurrentBiometricVersion);
 
         Assert.Equal(1, await db.ConsentRecords.CountAsync(c => c.UserId == candidate.Id));
         Assert.True((await enrollment.GetStatusAsync(candidate.Id)) is { Enrolled: false, ConsentGiven: true });
@@ -58,7 +58,9 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
 
     [SkippableTheory]
     [InlineData("kvkk-biometric-v0", UserRole.Candidate, ConsentGrantStatus.VersionMismatch)]
-    [InlineData("kvkk-biometric-v1", UserRole.Reviewer, ConsentGrantStatus.NotCandidate)]
+    // Eski metin (v1) artık güncel değil: yeni rıza ancak güncel metne verilebiliyor (K-54).
+    [InlineData(ConsentText.InitialBiometricVersion, UserRole.Candidate, ConsentGrantStatus.VersionMismatch)]
+    [InlineData(ConsentText.CurrentBiometricVersion, UserRole.Reviewer, ConsentGrantStatus.NotCandidate)]
     public async Task Consent_needs_the_current_text_and_a_candidate(string version, UserRole role, ConsentGrantStatus expected)
     {
         RequireDb();
@@ -88,7 +90,7 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         var enrollment = Enrollment(db, faces);
         if (consent)
         {
-            await enrollment.GrantConsentAsync(user.Id, ConsentText.InitialBiometricVersion);
+            await enrollment.GrantConsentAsync(user.Id, ConsentText.CurrentBiometricVersion);
         }
 
         user.Role = role;
@@ -111,7 +113,7 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         await db.SaveChangesAsync();
         var faces = new FakeFaceService();
         var enrollment = Enrollment(db, faces);
-        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.CurrentBiometricVersion);
         await enrollment.WithdrawConsentAsync(candidate.Id);
 
         var status = await enrollment.EnrollAsync(admin.Id, candidate.Id, Jpeg());
@@ -130,7 +132,7 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         await db.SaveChangesAsync();
         var faces = new FakeFaceService { EnrollResult = FaceEnrollResult.Rejection(FaceIssue.MultipleFaces) };
         var enrollment = Enrollment(db, faces);
-        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.InitialBiometricVersion);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.CurrentBiometricVersion);
 
         var status = await enrollment.EnrollAsync(candidate.Id, candidate.Id, Jpeg());
 
