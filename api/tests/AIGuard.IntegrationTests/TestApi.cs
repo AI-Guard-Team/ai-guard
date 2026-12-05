@@ -18,7 +18,8 @@ internal sealed class TestApi
     // Yalnızca testler için; gerçek ortamda JWT_SECRET ortam değişkeninden geliyor.
     public const string JwtSecret = "integration-tests-only-jwt-secret-0123456789";
 
-    public TestApi(PostgresFixture fx, string environment = "Development", Action<IServiceCollection>? services = null)
+    public TestApi(PostgresFixture fx, string environment = "Development", Action<IServiceCollection>? services = null,
+        IReadOnlyDictionary<string, string>? settings = null)
     {
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
@@ -36,6 +37,13 @@ internal sealed class TestApi
             // onlara dayanmıyor (CameraMonitorIntegrationTests ve AgentSignalMonitorTests doğrudan sınıyor) ve her
             // sunucuda 5 sn'de bir veritabanına gidiyorlardı. Ajan denetiminin ayarı olmadığı için kaydı kaldırılıyor.
             b.UseSetting("CameraMonitoring:SweepEnabled", "false");
+            // Y6: testler yüzlerce girişi aynı istemciden yapıyor; hız sınırı kapalı. Sınırın kendisi
+            // AuthRateLimitTests'te açılıp sınanıyor.
+            b.UseSetting("RateLimiting:Enabled", "false");
+            foreach (var (key, value) in settings ?? new Dictionary<string, string>())
+            {
+                b.UseSetting(key, value);
+            }
             b.ConfigureServices(s =>
             {
                 foreach (var hosted in s.Where(d => d.ServiceType == typeof(IHostedService)

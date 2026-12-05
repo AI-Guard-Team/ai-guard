@@ -1,0 +1,12 @@
+# Y6: gitleaks taramasında çıkan ve incelenip yanlış alarm olduğu görülen kayıtlar (test verisi ve CI-only anahtarlar).
+b5c0047af26abde04c9e524e61f3bd6c10cfb9ea:api/tests/AIGuard.IntegrationTests/Auth/AuthRateLimitTests.cs:generic-api-key:26
+b5c0047af26abde04c9e524e61f3bd6c10cfb9ea:api/tests/AIGuard.IntegrationTests/Auth/AuthRateLimitTests.cs:generic-api-key:30
+b5c0047af26abde04c9e524e61f3bd6c10cfb9ea:api/tests/AIGuard.IntegrationTests/Auth/AuthRateLimitTests.cs:generic-api-key:54
+b5c0047af26abde04c9e524e61f3bd6c10cfb9ea:api/tests/AIGuard.IntegrationTests/Auth/AuthRateLimitTests.cs:generic-api-key:65
+b5c0047af26abde04c9e524e61f3bd6c10cfb9ea:api/tests/AIGuard.IntegrationTests/Auth/AuthRateLimitTests.cs:generic-api-key:66
+b5c0047af26abde04c9e524e61f3bd6c10cfb9ea:api/tests/AIGuard.IntegrationTests/Email/LoggingEmailSenderTests.cs:generic-api-key:12
+3ba0a76b14bd17a8e5515d625f918d2c95e67ccf:web/src/i18n/i18n.test.tsx:generic-api-key:93
+3ba0a76b14bd17a8e5515d625f918d2c95e67ccf:web/src/i18n/i18n.test.tsx:generic-api-key:101
+9e9646fedb71cafe02ad8444e3d10cdb4f1118e4:api/tests/AIGuard.IntegrationTests/Auth/AuthApiTests.cs:generic-api-key:263
+f543b51dd904ef1c89447e071604cb6557b93bf2:api/tests/AIGuard.UnitTests/IdentityPasswordHasherTests.cs:generic-api-key:12
+1e8a3975d0cbc669216e398503bb7952424a2208:.github/workflows/ci.yml:generic-api-key:37

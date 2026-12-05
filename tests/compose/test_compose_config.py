@@ -137,3 +137,13 @@ def test_compose_variables_are_defined_in_env_example() -> None:
     # Varsayılanı compose içinde verilen ve .env.example'a konması gerekmeyenler.
     optional = {"ASPNETCORE_ENVIRONMENT"}
     assert used - defined - optional == set()
+
+
+def host_ips(service: dict) -> set[str]:
+    return {str(p.get("host_ip", "")) for p in service.get("ports", [])}
+
+
+def test_postgres_and_api_are_published_only_on_this_computer(config: dict) -> None:
+    # Y6 (OWASP A05): aynı ağdaki biri veritabanına ya da nginx'i atlayarak API'ye doğrudan bağlanamasın.
+    assert host_ips(config["services"]["postgres"]) == {"127.0.0.1"}
+    assert host_ips(config["services"]["api"]) == {"127.0.0.1"}

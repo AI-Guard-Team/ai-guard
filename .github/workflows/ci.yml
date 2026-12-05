@@ -7,6 +7,10 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+# Y6 (OWASP A08): iş akışının GitHub belirteci yalnızca okuyabilsin; kontroller repoya yazmıyor.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

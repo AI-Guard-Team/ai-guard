@@ -60,6 +60,9 @@ builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
 // Compose'da web (nginx) API'nin önünde; gerçek istemci IP'si yalnızca ondan kabul ediliyor (E1b, K-16).
 var behindProxy = builder.Services.AddTrustedProxies(builder.Configuration);
 
+// Y6 (OWASP A04/A07): girişsiz kimlik doğrulama uçlarına IP başına hız sınırı.
+builder.Services.AddAuthRateLimiting(builder.Configuration);
+
 // Y2: 30 sn sinyal gelmeyen oturumlara AGENT_SIGNAL_LOST, biten oturumların anahtarlarını silme.
 builder.Services.AddHostedService<AIGuard.Api.Agents.AgentSignalWatchdog>();
 
@@ -74,6 +77,8 @@ builder.Services.AddHostedService<AIGuard.Api.DataProtection.DataRetentionWorker
 
 // E4: tabloda olmayan durum geçişi 409 (ProblemDetails).
 builder.Services.AddExceptionHandler<AIGuard.Api.Sessions.SessionTransitionExceptionHandler>();
+// Y6: gövde sınırını aşan istek 500 değil 413 (Kestrel'in BadHttpRequestException'ı).
+builder.Services.AddExceptionHandler<AIGuard.Api.BadRequestExceptionHandler>();
 
 var app = builder.Build();
 
@@ -83,11 +88,23 @@ app.UseMiddleware<AIGuard.Api.Localization.UiLanguageMiddleware>();
 // Yakalanmayan istisnalar ProblemDetails olarak; durum geçişi hatası 409 (E4).
 app.UseExceptionHandler();
 
+// Y6 (OWASP A05): API yanıtları nginx atlansa da tür tahmini yapılmadan ve yalnızca bu siteden okunsun.
+// nginx aynı başlıkları kendisi ekliyor ve API'ninkileri gizliyor (web/docker/nginx.conf).
+app.Use((context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+    return next(context);
+});
+
 if (behindProxy)
 {
     // Diğer her şeyden önce: SessionIpGuard RemoteIpAddress'i okurken gerçek istemci IP'sini görsün.
     app.UseForwardedHeaders();
 }
+
+// Gerçek istemci IP'si belli olduktan sonra (UseForwardedHeaders); yalnızca [EnableRateLimiting] olan uçlar sınırlanıyor.
+app.UseRateLimiter();
 
 // Kimlik doğrulamadan önce: Swagger sayfası girişsiz açılıyor, uçlar "Authorize" ile deneniyor.
 app.UseApiDocumentation();

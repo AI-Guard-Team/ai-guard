@@ -1758,13 +1758,30 @@ Ekip kararı (5 Aralık 2026): final haftası nedeniyle Deney 2 etiketlemesi kay
 | Doğru kare: açılışta video paketlerinden kare zamanları ve anahtar kareler çıkarılır; atlamada önceki anahtar kareye gidilip hedef kareye kadar çözülür. Zaman → kare "zamanı ≤ t olan son kare". Oynatmada saat sesin örnek sayacı; enerji şeridi 20 ms'lik RMS, dBFS | H.264 yalnızca anahtar karede çözülmeye başlar; kayıt değişken kare hızlı olduğu için fps × t kayar (K-56). dB ölçeğinde fısıltı da görünür |
 | Kaydetme `compare_labels.read_labels` ile doğrulanır (kopya kural yok): geçici dosyaya yazılır, doğrulanırsa yerine konur. Var olan etiket dosyası açılışta okunup düzenlemeye açılır; geçersizse araç açılmaz. `--out` verilmezse videonun klasörü; repo içi reddedilir (`record_session.validate_output_dir`). Taslağın zamanını etikete aktaran bir komut yok | Tek doğrulama kuralı; yarıda kesilen kayıt yarım dosya bırakmaz. Ayar oturumunda dört dosya aynı adı taşıdığı için ayrı klasör gerekiyor |
 
+## K-60 · Güvenlik testleri ve OWASP Top 10 düzeltmeleri (Y6)
+
+Y6'da OWASP Top 10 (2021) kategorileri kodda tek tek incelendi; bağımlılıklar (NuGet, npm, PyPI), git geçmişi (gitleaks) ve çalışan sistem (OWASP ZAP, web pasif ve API aktif tarama) tarandı. Bulgu ve düzeltmelerin tamamı `docs/y6-guvenlik-testleri.md`'de.
+
+| Karar | Gerekçe |
+|---|---|
+| Girişsiz kimlik doğrulama uçlarına IP başına hız sınırı: giriş, yenileme, davet, sıfırlama ve şifre değiştirme dakikada 30; "şifremi unuttum" dakikada 5 (`RateLimiting` ayarı, `RateLimitingSetup`). Aşılınca 429, `Retry-After` ve günlükte uyarı | Hesap kilidi tek hesaba karşı denemeyi durduruyor ama aynı şifreyi çok hesapta denemeyi (password spraying) ve bir adayın hesabını bilerek kilitletmeyi durdurmuyor (A04, A07). Sınav salonunda adaylar aynı dış IP'den gelebileceği için sınır geniş ve ayarlanabilir; IP güvenilen vekilden (K-16) |
+| Ajanın sinyal ve eşleşme uçları sınırlanmıyor | Sinyal HMAC'li, her aday 5 sn'de bir gönderiyor; aynı IP'deki salonda sınır meşru sinyalleri düşürürdü. Eşleşme kodu 256 bit, tahmin edilemiyor (K-19) |
+| SMTP ayarlı değilken davet ve sıfırlama bağlantısı yalnızca Development'ta günlüğe yazılıyor; başka ortamda yalnızca "gönderilemedi" uyarısı | Bağlantıdaki belirteç bir kimlik bilgisi; günlüğü okuyan başkasının şifresini belirleyebilirdi (A09, A02) |
+| Kestrel'in istek hataları (`BadHttpRequestException`, ör. gövde sınırı) kendi durum koduyla dönüyor (413), 500 değil | ZAP aktif taraması uzun gövdede 500 gördü ("Buffer Overflow" uyarısı). Taşma yok; sınır doğru reddediyordu ama yanıt sunucu hatası görünüyor ve günlüğü hatayla dolduruyordu (A05) |
+| API yanıtlarında `X-Content-Type-Options: nosniff` ve `Cross-Origin-Resource-Policy: same-origin`; nginx'te de CORP. COEP eklenmedi | nginx atlansa da tür tahmini ve başka sitenin yanıtı okuması olmasın (A05). COEP yalnızca `SharedArrayBuffer` gibi özellikler için gerekiyor; ajana giden istek ve kamera akışını bozma riski var |
+| Docker Compose'da PostgreSQL ve API portları varsayılan olarak yalnızca `127.0.0.1`'e; API için `API_BIND` ile açılabiliyor | Aynı ağdaki biri veritabanına ya da nginx'i atlayarak API'ye doğrudan bağlanamasın; dışarıya tek giriş güvenlik başlıklı nginx (A05). Sanal makine denemesi için açılabilir (Y5, Y7b) |
+| CI iş akışının belirteci salt okunur (`permissions: contents: read`) | Kontroller repoya yazmıyor; ele geçirilen bir adım belirteçle repoya yazamasın (A08) |
+| Açıklı bağımlılıklar güncellendi: vision `fastapi` 0.165.2 (Starlette 1.10), test projelerinde `System.Net.Http` 4.3.4 ve `System.Text.RegularExpressions` 4.3.1, `SignalR.Client`/`Mvc.Testing` 8.0.34, npm geliştirme araçları; web imajı Node 24 ve nginx 1.30 | A06. Node 20'nin desteği Nisan 2026'da bitti; CI zaten Node 24 kullanıyordu |
+
+Deneme ve rapor: `docs/y6-guvenlik-testleri.md`.
+
 ## Açık konular
 
 | # | Konu | İlgili | Öneri |
 |---|---|---|---|
 | S-1 | A4'teki not ucu için ayrı tablo mu, `ReviewerDecision.Note` mu? | Ayşe, Şeyma | **Çözüldü (A4):** ayrı `reviewer_notes` tablosu, oturuma birden fazla not; karar notu `ReviewerDecision.Note`'ta (K-31) |
 | S-2 | Şifre özetleme yöntemi | Esma | **Karar (E2):** ASP.NET Core Identity PasswordHasher (PBKDF2) kalıyor; değişirse yalnızca `IdentityPasswordHasher` etkilenir |
-| S-3 | HMAC anahtarının şifreli saklanması (K-08) | Yağmur | Y2'de bu alanın kullanılması |
+| S-3 | HMAC anahtarının şifreli saklanması (K-08) | Yağmur | **Çözüldü (Y2, K-21; Y6'da doğrulandı):** anahtar veritabanına hiç yazılmıyor; yalnızca SHA-256 özeti (`SessionKeyHash`) tutuluyor, anahtar API ve ajanın belleğinde. Şifreli saklanacak bir alan kalmadı |
 | S-4 | Docker ortamında göçlerin uygulanması (K-07) | Yağmur | **Çözüldü (E1b):** compose'daki tek seferlik `migrate` servisi EF göç paketini (`efbundle`) çalıştırıyor; `api` bunun başarıyla bitmesini bekliyor |
 | S-5 | A6, E5b'ye bağlı ama tarihleri çakışıyor | Ayşe, Esma | **Betikler hazır (A6, K-55):** ölçüm E5b'den ve deneme turu düzeltmelerinden (K-54) sonra, Yağmur'un bilgisayarında Docker Compose ile; ekibin çektiği 10 video gerekiyor (D3 gönüllü videoları değil, K-55) |
 | S-6 | Cevaptaki sorunun oturumun sınavına ait olması veritabanında zorlanmıyor | Esma (E4) | **Çözüldü (E4):** serviste kontrol ve test (K-24) |
@@ -1778,7 +1795,7 @@ Ekip kararı (5 Aralık 2026): final haftası nedeniyle Deney 2 etiketlemesi kay
 | S-14 | `POST /api/agent/pair` eşleşme kimliği dönüyor ama ajana henüz bir anahtar vermiyor | Yağmur (Y2) | **Çözüldü (Y2):** anahtar eşleşmede üretilip yanıtta veriliyor; veritabanında özeti (K-21) |
 | S-15 | Davet e-postası sahte gönderici ile loga yazılıyor; davet yeniden gönderme ucu yok | Esma | **Çözüldü (UI1):** `SMTP_HOST` tanımlıysa SMTP ile gönderim; `POST /api/users/{id}/invite` (K-49) |
 | S-16 | `AgentPairing.EncryptedSessionKey` artık kullanılmıyor (K-21: veritabanında yalnızca özet) | Ayşe, Yağmur | **Çözüldü (A5, K-50):** göç `A5_AjanAnahtariSutunuKaldirildi` ile kaldırıldı. GAB nesne modeli yalnızca anahtar özeti tutuyor |
-| S-17 | Ajan oturum anahtarları tek API sürecinin belleğinde; API yeniden başlarsa ya da birden fazla örnekle çalışırsa doğrulanamıyor | Yağmur, Esma | Proje tek örnekle çalışıyor; gerekirse paylaşılan önbellek (ör. Redis) ya da ajanın yeniden eşleşmesi |
+| S-17 | Ajan oturum anahtarları tek API sürecinin belleğinde; API yeniden başlarsa ya da birden fazla örnekle çalışırsa doğrulanamıyor | Yağmur, Esma | Proje tek örnekle çalışıyor; gerekirse paylaşılan önbellek (ör. Redis) ya da ajanın yeniden eşleşmesi. Y6'da yeniden değerlendirildi: tek örnek için kabul edilen risk; API yeniden başlarsa ajan sinyalleri reddedilir ve `AGENT_SIGNAL_LOST` yazılır, yeniden eşleşme gerekir |
 | S-18 | `vpn-ip-blocks.json` yalnızca örnek bloklar içeriyor; gerçek VPN/veri merkezi listesinin kaynağı belirlenmedi (FR-23, İstenen) | Yağmur, Ayşe | **Karar (A5, K-50):** kaynak bulut sağlayıcılarının resmî listeleri (AWS, Google Cloud, Azure); liste denemeden önce doldurulup kaynak ve tarih dosyaya yazılacak. Ev/mobil IP'li VPN'i yakalamaz, asıl katman ajan |
 | S-16 | Rıza/eşleştirme/doğrulama adımında kalıp son başlangıç zamanını kaçıran oturum açık kalıyor (süre başlamadığı için otomatik teslim yok) | Esma, Ayşe (A4) | **Karar (A4):** listede ve raporda `NotStarted` olarak gösteriliyor, karar verilemiyor (K-31). Zamanlanmış görevle iptal istenirse durum makinesine geçiş gerekiyor (S-23) |
 | S-19 | Yüz doğrulamada `passed` kararını kim veriyor: vision mı, API mi? `Verification.Passed` yorumu "sonuç sunucuda eşiklere göre belirleniyor" diyor | Ayşe (A3), Dilan (D2) | **Çözüldü (A3):** kararı vision veriyor (`config.yaml`), API skorları, sonucu ve `reason`'ı kaydediyor; API'de eşik yok (K-27) |
