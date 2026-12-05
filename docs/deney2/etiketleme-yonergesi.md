@@ -2,6 +2,41 @@
 
 Kart E7 ("D3 kartındaki senaryo tanımlarına göre etiketleme") ve D7 (analiz) için. Senaryolar ve çizelgeler:
 [README.md](README.md). Etiketler D7'de **yer gerçeği** olarak kullanılır: sistemin olayları bu etiketlerle karşılaştırılır.
+Kararlar: MIMARI-KARARLAR K-56, K-57, K-59.
+
+## Kim etiketler (K-59)
+
+- **Birinci etiketleyen, oturumu kaydeden kişidir (kayıtçı).** Dört kayıtçının (Dilan, Ayşe, Esma, Şeyma) her biri
+  kendi kaydettiği ~25 oturumu etiketler ve `<session_id>_etiket_1.csv` yazar. Etiket videodan çıkarılır;
+  `_zaman.csv` (taslak) yalnızca olayın yerini bulmak içindir, zamanları kopyalanmaz.
+- **Önce ayar oturumu.** Etiketlemeye başlamadan önce dört kayıtçı, ayar için kaydedilen ilk senaryolu ve ilk temiz
+  oturumu (varsayılan `P01_senaryolu_A` ve `P01_temiz`) birbirinden bağımsız, her biri kendi ayar klasörüne
+  etiketler (`ayar\K1` … `ayar\K4`; hangi kodun kim olduğu `ayar\kodlar.txt`'de):
+
+  ```powershell
+  .venv\Scripts\python -m deney2.label_session E:\deney2\P01_senaryolu_A.mkv --rater 1 --out E:\deney2\ayar\K2
+  ```
+
+  Dosyalar ikişer ikişer karşılaştırılır (her oturum için altı çift):
+
+  ```powershell
+  .venv\Scripts\python -m deney2.compare_labels E:\deney2\ayar\K1\P01_senaryolu_A_etiket_1.csv E:\deney2\ayar\K2\P01_senaryolu_A_etiket_1.csv
+  ```
+
+  Farklı yorumlanan her yer birlikte izlenir; karar bu belgenin sonuna "Ayar oturumundan notlar" başlığıyla yazılır.
+  Ayar dosyaları uyum ölçüsüne girmez ve ayar oturumları ikinci etiketleme seçimine alınmaz. Ayar oturumlarının
+  kayıtçısı kendi ayar dosyasını güncellenen yönergeye göre gözden geçirip `_etiket_1.csv` olarak kullanır.
+- **İkinci etiketleme çaprazdır** ("İkinci etiketleme" bölümü).
+- **Teslim:** etiketler ve notlar videolarla aynı şifreli kasada Dilan'a teslim edilir (kayıt protokolü 6. bölüm);
+  D7 analizi Dilan'da.
+- **Etiketleyenler notu:** etiketleyenin adı dosya adına yazılmaz. Kim hangi oturumu etiketledi, kasadaki
+  `etiketleyenler.csv`'de tutulur:
+
+  ```csv
+  session_id,kayitci,etiketleyen_1,etiketleyen_2
+  P27_senaryolu_A,Esma,Esma,Dilan
+  P28_temiz,Esma,Esma,
+  ```
 
 ## Temel kurallar
 
@@ -17,10 +52,41 @@ Kart E7 ("D3 kartındaki senaryo tanımlarına göre etiketleme") ve D7 (analiz)
 
 ## Araç
 
+Etiketleme aracı `vision/deney2/label_session.py` (Windows ve macOS; kayıt aracıyla aynı `vision/.venv`, ek kurulum
+yok):
+
+```powershell
+cd vision
+.venv\Scripts\python -m deney2.label_session E:\deney2\P07_senaryolu_A.mkv --rater 1
+```
+
+- `--rater 1` birinci etiketleyen (`_etiket_1.csv`), `--rater 2` ikinci etiketleyen (`_etiket_2.csv`). Dosya
+  videonun klasörüne yazılır; başka bir klasör için `--out` (ayar oturumu). Repo içine yazmaz.
+- Videoyu kare kare gösterir, sesi çalar; altında ses enerji şeridi (imlecin iki yanında toplam 10 sn, dB ölçeğinde;
+  fısıltı da görünür) ve bütün oturumun şeridi vardır. İmleç ikisinde de aynı anda ilerler.
+- **Senaryolu oturum:** `_zaman.csv`'deki olayları sırayla gezdirir. Her olayın ~3 sn öncesine atlar; ekranda olay
+  türünü, gönüllüye gösterilen yönergeyi ve bu belgedeki başlangıç/bitiş tanımını yazar. Başlangıç ve bitişi videoda
+  bulup **S** ve **E** ile işaretleyin; taslağın zamanı kullanılmaz.
+- Olay videoda hiç yoksa (gönüllü yapmadı) **X** ile geçin; araç bunu notlar dosyasına yazar.
+- **Temiz oturum:** taslak yoktur. Videoyu baştan sona izleyin; gördüğünüz olayın türünü 1–6 ile seçip S ve E ile
+  ekleyin.
+- Kısayollar ekranda yazar: Boşluk oynat/durdur, ← → 0,1 sn, Shift+← → 1 sn, S başlangıç, E bitiş, N sonraki olay,
+  P önceki olay, X olay olmadı, 1–6 tür, Del seçili etiketi sil, Esc seçimi kaldır, Ctrl+S kaydet. Listede bir etiket
+  seçiliyken S ve E onun başlangıcını ve bitişini imlecin olduğu yere taşır.
+- Etiket dosyası varsa araç açılışta onu okur; kaldığınız olaydan devam edersiniz. Kaydederken bu belgedeki CSV
+  kurallarını denetler (karşılaştırma aracıyla aynı denetim); uymayan dosya kaydedilmez.
+- Ses çalınamazsa araç sessiz açılır, enerji şeridi yine görünür; bu durumda ses olaylarını aşağıdaki oynatıcılarla
+  dinleyin.
+
+Yedek oynatıcılar (araç açılmazsa):
+
 - **mpv** (ücretsiz, Windows ve macOS) zamanı milisaniyeyle gösterir:
   `mpv --osd-fractions --osd-level=3 P07_senaryolu_A.mkv`. `.` bir kare ileri, `,` bir kare geri, boşluk dur/oynat.
 - VLC de olur; zamanı yalnızca saniye olarak gösterdiği için başlangıç ve bitişte kare kare (`E`) ilerleyip yarım saniyeye
   yuvarlayın.
+
+Her durumda:
+
 - Ses olaylarında kulaklıkla dinleyin; fısıltının başı ve sonu hoparlörde kaçabilir.
 - Dosyalar yalnızca şifreli kapta açılır; kopyalanmaz, ekran görüntüsü alınmaz.
 
@@ -57,8 +123,9 @@ P07_senaryolu_A,SPEECH,63.2,69.8
 - Olayı olmayan oturumun dosyasında yalnızca başlık satırı bulunur (dosya yine yazılır: "etiketlendi, olay yok").
 - **Excel'i Türkçe bölge ayarıyla kullanmayın:** dosyayı noktalı virgül ve virgüllü ondalıkla kaydeder. Metin
   düzenleyici ya da LibreOffice (ayırıcı virgül, ondalık nokta) kullanın.
-- Etiketleme notları (yüz posteri, yanlış yapılan yönerge, belirsiz anlar) ayrı bir notlar dosyasına, aynı şifreli
-  kapta; CSV'ye sütun eklenmez.
+- Etiketleme notları (yüz posteri, yanlış yapılan yönerge, belirsiz anlar) etiketleyen başına ayrı bir notlar
+  dosyasına, aynı şifreli kapta: `<session_id>_etiket_1_notlar.txt`, `_etiket_2_notlar.txt`. Araç "olay olmadı"
+  satırlarını buraya yazar; elle de not eklenebilir. CSV'ye sütun eklenmez.
 
 ## Taslakla karşılaştırma
 
@@ -71,12 +138,28 @@ etiketlerde karşılığı olmalı; gönüllünün tepkisi yönergeden ~1 sn son
 
 ## İkinci etiketleme (E7)
 
-Etiketlerin kişiye bağlı olmadığını göstermek için oturumların **%30'u** iki kişi tarafından etiketlenir ve iki
-etiket karşılaştırılır (kart E7). Birinci etiketleyen Dilan'dır (D7, bütün oturumlar); ikinci etiketlemeye girecek
-oturumları o seçer, ikinci etiketleyen Esma'dır. Kappa D7'nin H2 sonuçlarıyla birlikte raporlanır.
+Etiketlerin kişiye bağlı olmadığını göstermek için oturumların **%30'u** ikinci bir kişi tarafından etiketlenir ve
+iki etiket karşılaştırılır (kart E7, K-59). Birinci etiketleyen kayıtçıdır ("Kim etiketler"). Kappa D7'nin H2
+sonuçlarıyla birlikte raporlanır.
+
+- **Seçim:** bütün kayıtlar toplanınca Dilan, ayar oturumları dışındaki oturumlardan senaryolu ve temiz oturumları
+  ayrı ayrı seçer; her grupta ⌈0,30 × n⌉ oturum, sabit tohum 491:
+
+  ```python
+  import math, random
+  def sec(ids):  # bir gruptaki session_id'ler (senaryolu ya da temiz), ayar oturumları hariç
+      return sorted(random.Random(491).sample(sorted(ids), math.ceil(0.30 * len(ids))))
+  ```
+
+  Seçilen oturumlar `etiketleyenler.csv`'nin `etiketleyen_2` sütununa yazılır.
+- **Kim:** ikinci etiketleyen o oturumu kaydeden kişi olamaz. Esma, başkalarının kaydettiği seçilmiş oturumları;
+  Dilan, Esma'nın kaydettiklerini etiketler.
+- **Dosyaların verilmesi:** Dilan seçilen oturumların yalnızca `.mkv` ve `_zaman.csv`'sini ayrı bir VeraCrypt kabıyla
+  ikinci etiketleyene elden verir; `_etiket_1.csv` ve notlar verilmez. İkinci etiketleyen `--rater 2` ile etiketler,
+  `_etiket_2.csv` ve `_etiket_2_notlar.txt`'yi aynı kapla geri verir, sonra kendi kopyalarını siler.
 
 1. **Dosya adları:** birinci etiketleyen `<session_id>_etiket_1.csv`, ikinci etiketleyen `<session_id>_etiket_2.csv`
-   yazar. Dosya adında etiketleyenin adı olmaz; kimin 1, kimin 2 olduğu notlar dosyasında.
+   yazar. Dosya adında etiketleyenin adı olmaz; kimin 1, kimin 2 olduğu `etiketleyenler.csv`'de.
 2. **Bağımsızlık:** İkinci etiketleyen birincinin dosyasını ve notlarını **açmadan** etiketler; ikisi o oturum hakkında
    konuşmaz. Taslak (`_zaman.csv`) ikisine de açıktır ve kontrol yukarıdaki gibi yapılır.
 3. **Karşılaştırma:** İkisi de bitirince karşılaştırma aracı çalıştırılır:

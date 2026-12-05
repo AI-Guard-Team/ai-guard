@@ -1,7 +1,8 @@
 # Deney 2: sınav sırası kamera ve ses olaylarının doğruluğu
 
 Kart: **D3** (gönüllü kayıtları; bu klasör kayıt aracı ve belgeler). Kayıtları kullanan kartlar: **E7** (etiketleme),
-**D7** (analiz). Kararlar: [MIMARI-KARARLAR K-56](../MIMARI-KARARLAR.md). Olay kuralları:
+**D7** (analiz). Kararlar: [MIMARI-KARARLAR](../MIMARI-KARARLAR.md) K-56 (kayıt), K-57 (ikinci etiketleme), K-59
+(paylaşılan etiketleme ve etiketleme aracı). Olay kuralları:
 [contracts.md](../contracts.md) 5. ve 6. bölüm, K-45, K-52.
 
 **H2:** "Yüz yok", "birden fazla yüz", "telefon görünür" ve "konuşma" (normal ses düzeyi) olaylarında duyarlılık
@@ -14,10 +15,11 @@ sayısı saatte 2'nin altındadır. Fısıltı ayrıca raporlanır. (Kaynak: Pro
 |---|---|
 | [aydinlatma-ve-riza-v1.md](aydinlatma-ve-riza-v1.md) | Gönüllü. Kayıt aracı bu metni ekranda gösterir; sürümü ve onay zamanı kaydedilir |
 | [kayit-protokolu.md](kayit-protokolu.md) | Operatör (kaydı yapan ekip üyesi): hazırlıktan dosyaların şifreli diske taşınmasına |
-| [etiketleme-yonergesi.md](etiketleme-yonergesi.md) | Etiketleyen (E7, D7): olay başlangıç ve bitişleri, CSV biçimi |
+| [etiketleme-yonergesi.md](etiketleme-yonergesi.md) | Etiketleyen (kayıtçı ve ikinci etiketleyen; E7, D7): kim etiketler, olay başlangıç ve bitişleri, araç, CSV biçimi |
 
 Kod: `vision/deney2/` (`record_session.py` kayıt, `check_recording.py` kayıt kontrolü, `scenario.py` ve
-`senaryo_A.csv` / `senaryo_B.csv` çizelgeler, `compare_labels.py` iki etiketleyenin karşılaştırması). Testler `vision/tests/test_deney2_*.py`, CI'daki vision işinde çalışır.
+`senaryo_A.csv` / `senaryo_B.csv` çizelgeler, `label_session.py` etiketleme aracı, `compare_labels.py` iki
+etiketleyenin karşılaştırması). Testler `vision/tests/test_deney2_*.py`, CI'daki vision işinde çalışır.
 
 ## Tasarım
 
@@ -39,6 +41,10 @@ Kod: `vision/deney2/` (`record_session.py` kayıt, `check_recording.py` kayıt k
   ekrandaki sınav içerikli bir cümleyi okur (kesintisiz ve gönüllüler arasında tutarlı konuşma).
 - **Temiz oturum:** olay yok. Ekranda sınav çözer gibi zihinden cevaplanacak sorular. Temiz oturumlar saatlik yanlış
   alarm için; onlar da etiketlenir (gönüllü kendiliğinden konuşursa bu gerçek olaydır).
+- **Etiketleme (K-59):** her oturumu kaydeden kişi (kayıtçı) etiketler. Önce dört kayıtçı aynı iki ayar oturumunu
+  etiketleyip karşılaştırır; ayar oturumları dışındaki oturumların %30'u çapraz olarak ikinci kez etiketlenir
+  (ikinci etiketleyen kayıtçı olamaz). Etiketler videolarla aynı şifreli kasada Dilan'a teslim edilir. Ayrıntı:
+  [etiketleme yönergesi](etiketleme-yonergesi.md).
 
 ### Çizelgeler (saniye; yönerge metinleri CSV'lerde)
 
@@ -82,8 +88,10 @@ Gönüllü kimliği **P01–P99**; dosya adlarında ad yok. Oturum kimliği (`se
 | `P07_senaryolu_A.mkv` | 640×480 30 fps H.264 video + aygıtın verdiği PCM ses (tek dosya) |
 | `P07_senaryolu_A_zaman.csv` | Aracın yazdığı çizelge: `session_id,event_type,start_sec,end_sec`; yönergelerin gerçek gösterim zamanları (taslak) |
 | `P07_senaryolu_A_meta.json` | Rıza metni sürümü, sha256'sı ve onay zamanı (ad yok), aygıtlar, kare ve ses istatistikleri |
-| `P07_senaryolu_A_etiket_1.csv`, `_etiket_2.csv` | İki kişinin etiketlediği oturumlarda her etiketleyenin bağımsız dosyası (E7) |
+| `P07_senaryolu_A_etiket_1.csv`, `_etiket_2.csv` | Birinci etiketleyenin (kayıtçı) ve ikinci etiketleyenin bağımsız dosyası (E7, K-59) |
+| `P07_senaryolu_A_etiket_1_notlar.txt`, `_etiket_2_notlar.txt` | Etiketleyen başına notlar: araçtaki "olay olmadı" satırları ve elle notlar |
 | `P07_senaryolu_A_etiket.csv` | Etiketleyenin videodan çıkardığı yer gerçeği (aynı sütunlar); iki kişi etiketlediyse uzlaşmadan sonraki dosya. D7 bunu kullanır |
+| `etiketleyenler.csv` (kasada tek dosya) | `session_id,kayitci,etiketleyen_1,etiketleyen_2`: kim hangi oturumu etiketledi (adlar dosya adlarına girmez) |
 
 Zaman sıfırı videonun başı (oynatıcıdaki 00:00). Bütün dosyalar şifreli diskte (VeraCrypt) durur, ekip dışına çıkmaz,
 repoya girmez (`.gitignore`: `P[0-9][0-9]_*`, `*.mkv`, `*.hc`). Araç repo içine yazmayı reddeder.
