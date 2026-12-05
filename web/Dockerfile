@@ -2,7 +2,8 @@
 # Bağlam (context) web/ klasörüdür; docker-compose.yml bunu ayarlıyor.
 
 # ---------- Derleme ----------
-FROM node:20-alpine AS build
+# Y6 (OWASP A06): Node 20'nin desteği Nisan 2026'da bitti; CI'daki sürümle aynı (24).
+FROM node:24-alpine AS build
 WORKDIR /app
 
 COPY . .
@@ -16,7 +17,8 @@ RUN if [ -f package.json ]; then \
     fi
 
 # ---------- Sunum ----------
-FROM nginx:1.27-alpine
+# Y6: nginx'in güncel kararlı dalı (çift ara sürüm = kararlı).
+FROM nginx:1.30-alpine
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

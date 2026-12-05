@@ -22,9 +22,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlı değil}
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB tanımlı değil}
     ports:
-      # Bilgisayardaki pgAdmin/psql ile bağlanabilmek için dışarı açılıyor.
+      # Bilgisayardaki pgAdmin/psql ile bağlanabilmek için açılıyor; yalnızca bu bilgisayardan (Y6, OWASP A05):
+      # aynı ağdaki biri veritabanına doğrudan bağlanamasın.
       # Yerelde ayrıca PostgreSQL kuruluysa 5432 çakışır; .env'de POSTGRES_PORT=5433 yap.
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # Kalıcı volume: "docker compose down" veriyi silmez, yalnızca "down -v" siler.
       - pgdata:/var/lib/postgresql/data
@@ -142,7 +143,10 @@ services:
       # Şifreli kanıt kareleri (A3). Volume olmasa container yeniden oluşturulunca kareler kaybolur.
       - evidence:/app/data/evidence
     ports:
-      - "8080:8080"
+      # Y6 (OWASP A05): varsayılan olarak yalnızca bu bilgisayardan; dışarıdan istek nginx'ten (web, 5173) gelsin,
+      # güvenlik başlıkları ve gerçek istemci IP'si orada. Sanal makine denemesinde konuk ajanı API'ye ana
+      # bilgisayarın ağ adresinden gidecekse .env'de API_BIND=0.0.0.0 (Y5, Y7b).
+      - "${API_BIND:-127.0.0.1}:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
