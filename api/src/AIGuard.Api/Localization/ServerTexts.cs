@@ -19,6 +19,7 @@ public static partial class ServerTexts
         ["Giriş başarısız."] = "Sign-in failed.",
         ["Hesap geçici olarak kilitlendi."] = "Account temporarily locked.",
         ["Çok fazla deneme yapıldı."] = "Too many attempts.",
+        ["İstek gövdesi çok büyük."] = "The request body is too large.",
         ["Bir dakika bekleyip yeniden deneyin."] = "Wait a minute and try again.",
         ["Oturum süresi doldu."] = "Session expired.",
         ["Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın."] = "Your session has expired. Please sign in again.",

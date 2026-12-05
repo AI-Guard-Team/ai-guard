@@ -77,6 +77,8 @@ builder.Services.AddHostedService<AIGuard.Api.DataProtection.DataRetentionWorker
 
 // E4: tabloda olmayan durum geçişi 409 (ProblemDetails).
 builder.Services.AddExceptionHandler<AIGuard.Api.Sessions.SessionTransitionExceptionHandler>();
+// Y6: gövde sınırını aşan istek 500 değil 413 (Kestrel'in BadHttpRequestException'ı).
+builder.Services.AddExceptionHandler<AIGuard.Api.BadRequestExceptionHandler>();
 
 var app = builder.Build();
 
@@ -85,6 +87,15 @@ app.UseMiddleware<AIGuard.Api.Localization.UiLanguageMiddleware>();
 
 // Yakalanmayan istisnalar ProblemDetails olarak; durum geçişi hatası 409 (E4).
 app.UseExceptionHandler();
+
+// Y6 (OWASP A05): API yanıtları nginx atlansa da tür tahmini yapılmadan ve yalnızca bu siteden okunsun.
+// nginx aynı başlıkları kendisi ekliyor ve API'ninkileri gizliyor (web/docker/nginx.conf).
+app.Use((context, next) =>
+{
+    context.Response.Headers.XContentTypeOptions = "nosniff";
+    context.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
+    return next(context);
+});
 
 if (behindProxy)
 {
