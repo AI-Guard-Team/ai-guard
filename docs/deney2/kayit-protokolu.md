@@ -1,7 +1,9 @@
 # Deney 2 kayıt protokolü (operatör için)
 
-Kart D3. Bu belge kaydı yapan ekip üyesi (operatör) içindir. Tasarım ve çizelgeler: [README.md](README.md). Aracın
-ayrıntıları: `vision/deney2/record_session.py` (`--help`). Kararlar: MIMARI-KARARLAR K-56.
+Kart D3. Bu belge kaydı yapan ekip üyesi (operatör, kayıtçı) içindir. Tasarım ve çizelgeler: [README.md](README.md).
+Aracın ayrıntıları: `vision/deney2/record_session.py` (`--help`). Kararlar: MIMARI-KARARLAR K-56, K-59.
+
+Kaydettiğin oturumları etiketleyen de sensin (K-59): [etiketleme yönergesi](etiketleme-yonergesi.md), 6. bölüm.
 
 **Danışman kararları (1 Aralık 2026 toplantısı):** en az 50 gönüllü; her gönüllüyle 7 dk senaryolu + 5 dk temiz
 oturum. Gönüllü kayıtları **yalnızca Deney 2 içindir**; başka bir deneyde ya da amaçla kullanılmaz. Deney 3'te (A6)
@@ -29,22 +31,24 @@ dosyalar ~5 dk.
    ile. Sütunlar: P kodu, ad soyad, iletişim, kayıt tarihi, senaryo (A/B), rıza sürümü, oturumlar tamam mı, geri çekme.
    Bu liste kayıtlarla aynı yerde durmaz, kimseyle paylaşılmaz; proje sonunda sorumluya (veri sorumlusu adına
    Dilan Özmen, Deney 2 sorumlusu) teslim edilir.
-4. **Kimlik aralığın.** Kimlikler çakışmasın diye her operatörün aralığı ayrı:
+4. **Kimlik aralığın.** Kayıtları dört kayıtçı yapar; kimlikler çakışmasın diye her kayıtçının aralığı ayrı:
 
-   | Operatör | Aralık |
+   | Kayıtçı | Aralık |
    |---|---|
-   | Operatör 1 | P01–P15 |
-   | Operatör 2 | P16–P30 |
-   | Operatör 3 | P31–P45 |
-   | Operatör 4 | P46–P60 |
-   | Operatör 5 | P61–P75 |
-   | Operatör 6 | P76–P90 |
-   | Yedek | P91–P99 |
+   | Dilan | P01–P13 |
+   | Ayşe | P14–P26 |
+   | Esma | P27–P38 |
+   | Şeyma | P39–P50 |
+   | Yedek (bir kayıtçının aralığı biterse; kullanılan kod gruba yazılır) | P51–P89 |
+   | Deney 3 ekip videoları (gönüllü değil, A6) | P90–P99 |
+
+   Yağmur kayıt yapmaz; gönüllü bulmaya ve `MULTIPLE_FACES` yönergesinde ikinci kişi olarak yardım eder.
 
    Kimlikleri sırayla kullan; bir kimlik yarıda kalsa ya da gönüllü vazgeçse de **yeniden kullanılmaz**. Senaryo
    kimlikten gelir: **tek → A, çift → B** (araç başkasını kabul etmez); sırayla kullanınca A ve B kendiliğinden
    dönüşümlü olur.
-5. **Ekip üyelerinin rızası.** `MULTIPLE_FACES` için ikinci kişi **operatördür**; operatörün yüzü de kayda girer. Her ekip
+5. **Ekip üyelerinin rızası.** `MULTIPLE_FACES` için ikinci kişi **operatör** ya da yardım eden ekip üyesidir (Yağmur);
+   onun yüzü de kayda girer. Her ekip
    üyesi [aydınlatma metnini](aydinlatma-ve-riza-v1.md) okur ve rızasını **bir kez yazılı** (e-postayla sorumluya) verir.
    Ekip üyesi olmayan biri ikinci kişi olamaz.
 
@@ -69,8 +73,9 @@ dosyalar ~5 dk.
 
 ## 2. Ortam
 
-- **Oda:** sessiz, kapı kapalı; televizyon, müzik, konuşan biri yok. Kayıt boyunca odada gönüllü ve operatörden
-  başka kimse olmaz (başkasının yüzü ve sesi kayda girmesin; temiz oturumda yanlış alarm olur).
+- **Oda:** sessiz, kapı kapalı; televizyon, müzik, konuşan biri yok. Kayıt boyunca odada gönüllü, operatör ve varsa
+  yardım eden ekip üyesinden başka kimse olmaz (başkasının yüzü ve sesi kayda girmesin; temiz oturumda yanlış alarm
+  olur).
 - **Arka plan:** sade. Duvarda insan yüzlü poster, fotoğraf ya da ekran olmasın (sistem onları yüz sayabilir).
 - **Işık:** önden ya da yandan; pencere ya da lamba gönüllünün **arkasında olmasın**. Işık azsa web kamerası kare hızını
   düşürür (check_recording "Kare hızı" uyarısı).
@@ -115,8 +120,8 @@ operatör yaşından emin değilse kaydı yapmaz.
 4. Gönüllüye **katılımcı kodunu** ver (küçük bir kâğıda yaz ya da kendisi not etsin): geri çekme talebinde bu kodla
    yazabilir. Kodu mesajla gönderme.
 5. Bilgi ekranında **"Başla"**'ya tıklanınca kamera açılır ve süre başlar. İlk olay 30. saniyede.
-6. `MULTIPLE_FACES` yönergesinde ("İkinci kişi kadraja girsin") operatör gönüllünün yanına ya da arkasına geçer, yüzü
-   kameraya görünür, "Bitti" yazısında kadrajdan çıkar.
+6. `MULTIPLE_FACES` yönergesinde ("İkinci kişi kadraja girsin") operatör ya da yardım eden ekip üyesi gönüllünün yanına
+   ya da arkasına geçer, yüzü kameraya görünür, "Bitti" yazısında kadrajdan çıkar.
 7. Kayıt 420. saniyede kendiliğinden biter. Durdurmak gerekirse (gönüllü isterse) **Esc'ye iki kez** bas; meta dosyasında
    `completed: false` olur. Gönüllü yarıda bırakıp verilerinin silinmesini isterse 7. bölüm.
 
@@ -140,10 +145,14 @@ operatör yaşından emin değilse kaydı yapmaz.
    Gerçek oturumlarda alkış olmadığı için "Alkış senkronu" yalnızca bilgi satırıdır; diğerleri "TAMAM" olmalı.
 2. Dosyalar zaten şifreli kaptaki klasöre yazıldı. Başka bir yere (masaüstü, USB bellek, bulut) **kopyalama**.
 3. Kimlik listesine oturumların tamam olduğunu yaz.
-4. Gün sonunda VeraCrypt kaplarını ayır (dismount).
-5. **Toplama:** proje sorumlusunun belirlediği günde dosyalar, VeraCrypt ile şifrelenmiş harici bir diskle elden
-   sorumluya teslim edilir; teslimden sonra operatörün kabındaki kopyalar silinir. Ağ ya da bulut üzerinden aktarım yok.
-6. Bir oturum tekrarlanacaksa (kontrol geçmedi, araç durdu): araç dosyaların üzerine yazmaz. Hatalı dosyaları aynı
+4. **Etiketleme (K-59):** kaydettiğin oturumları [etiketleme yönergesine](etiketleme-yonergesi.md) göre `--rater 1` ile
+   etiketle; ilk oturumlardan önce ayar oturumu yapılır. Etiket ve notlar kayıtlarla aynı klasörde
+   (`_etiket_1.csv`, `_etiket_1_notlar.txt`).
+5. Gün sonunda VeraCrypt kaplarını ayır (dismount).
+6. **Toplama:** proje sorumlusunun belirlediği günde dosyalar (kayıtlar, `_etiket_1.csv` ve notlar dahil), VeraCrypt
+   ile şifrelenmiş harici bir diskle elden Dilan'a (Deney 2 ve D7 sorumlusu) teslim edilir; teslimden sonra
+   operatörün kabındaki kopyalar silinir. Ağ ya da bulut üzerinden aktarım yok.
+7. Bir oturum tekrarlanacaksa (kontrol geçmedi, araç durdu): araç dosyaların üzerine yazmaz. Hatalı dosyaları aynı
    kaptaki `hatali\` klasörüne taşı, oturumu aynı kodla yeniden kaydet, hatalı dosyaları sonra sil.
 
 ## 7. Geri çekme talebi
@@ -152,8 +161,9 @@ Gönüllü rızasını istediği zaman geri çekebilir ([aydınlatma metni](aydi
 202303011031@dogus.edu.tr adresine gelir.
 
 1. Sorumlu kişi talebi aldığı gün P kodunu kimlik listesinden bulur ve kaydı yapan operatöre haber verir.
-2. O koda ait **bütün dosyalar** her yerden silinir: `.mkv`, `_zaman.csv`, `_meta.json`, `_etiket.csv`; toplama
-   diskindeki kopyalar dahil. Analizlerde kullanılan ara dosyalarda o kodun satırları da silinir.
+2. O koda ait **bütün dosyalar** her yerden silinir: `.mkv`, `_zaman.csv`, `_meta.json`, `_etiket*.csv`,
+   `_etiket_*_notlar.txt`; toplama diskindeki ve ikinci etiketleme kabındaki kopyalar dahil. Analizlerde kullanılan
+   ara dosyalarda ve `etiketleyenler.csv`'de o kodun satırları da silinir.
 3. Kimlik listesinde ad ve iletişim silinir; satırda yalnızca "P07 – geri çekildi – <tarih> – silindi" kalır (kod
    yeniden kullanılmasın ve silmenin yapıldığı izlenebilsin).
 4. Gönüllüye silindiği bildirilir (en geç 30 gün içinde, KVKK m. 13).
@@ -167,7 +177,7 @@ Gönüllü rızasını istediği zaman geri çekebilir ([aydınlatma metni](aydi
 | "Could not set video options" | Kamera 640×480 30 fps vermiyor; başka bir kamera dene (harici USB kamera), ekibe yaz |
 | "Çıktı klasörü repo içinde" | Klasör `ai-guard` reposunun içinde; VeraCrypt kabındaki klasörü ver |
 | "Çıktı klasörü yok" | Kap bağlı değil ya da klasör açılmamış |
-| "Bu oturumun dosyaları zaten var" | 6.6'daki gibi eskileri `hatali\`'ye taşı |
+| "Bu oturumun dosyaları zaten var" | 6.7'deki gibi eskileri `hatali\`'ye taşı |
 | "senaryo A olmalı" | Kimlik tek ise A, çift ise B; kimliği yanlış yazmış olabilirsin |
 | Kare hızı < 28 fps | Işığı artır (önden); kamera otomatik pozlamada kare hızını düşürüyor |
 | Düşen kare > %1 | Bilgisayarı prize tak, ağır uygulamaları kapat, yeniden dene |

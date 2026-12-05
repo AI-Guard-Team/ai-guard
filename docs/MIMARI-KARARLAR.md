@@ -1719,6 +1719,8 @@ Kart E7: Deney 2 kayıtlarının ikinci etiketlemesi. Kod: `vision/deney2/compar
 
 Kapsam (kart E7): Dilan'ın seçtiği oturumların %30'u; birinci etiketleyen Dilan, ikinci Esma.
 
+**K-59 ile güncellendi:** birinci etiketleyen kayıtçı, ikinci etiketleme çapraz; ayrıntı K-59.
+
 ## K-58 · Deney 1 canlılık değerlendirmesi: CelebA-Spoof (D6)
 
 Kart D6, H1 (Öneri Formu 1.1). Kod: `vision/deney1/` (`score_images.py`, `report.py`, `metrics.py`, `celeba_spoof.py`), testler `vision/tests/test_deney1_*.py`. Ayrıntılar ve indirme planı: `docs/deney1/README.md`. Ek paketler `vision/requirements-deney.txt` (scipy, statsmodels); servise ve imaja girmiyor.
@@ -1740,6 +1742,21 @@ Kart D6, H1 (Öneri Formu 1.1). Kod: `vision/deney1/` (`score_images.py`, `repor
 **Sonraki PR (ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle):** ekip saldırı kayıtları. Koşullar: basılı fotoğraf, telefon ekranında fotoğraf, dizüstü ekranında video; normal ve düşük ışık. Karar video düzeyinde: K-29 kuralı videodan örneklenen karelere uygulanır. Deneme sayıları kayıttan önce sabitlenir. Deney 1 için ayrı rıza metni hazırlanır; K-56'daki altyapı kullanılır, ayrı onay ve ayrı seansla. Kod: `record_attack.py`, `score_videos.py`.
 
 **Sınırlılık:** Silent-Face orijinalde başka bir yüz bulucunun kutusuyla eğitildi, servis ise MediaPipe kutusunu kullanıyor (K-28). Ölçülen, sistemin gerçek davranışı; kutu farkının etkisi ayrıca ölçülmüyor.
+
+## K-59 · Deney 2 paylaşılan etiketleme ve etiketleme aracı (D7, E7)
+
+Ekip kararı (5 Aralık 2026): final haftası nedeniyle Deney 2 etiketlemesi kayıtçılar arasında paylaşılıyor. K-57'nin kapsam satırının yerine geçer; K-57'nin diğer kararları (dosya adları, bağımsızlık, eşleştirme, ölçüler, uzlaşma) geçerli. Yönerge: `docs/deney2/etiketleme-yonergesi.md`. Araç: `vision/deney2/label_session.py`, testler `vision/tests/test_deney2_label.py`.
+
+| Karar | Gerekçe |
+|---|---|
+| Birinci etiketleyen oturumu kaydeden kişi (kayıtçı): dört kayıtçı (Dilan, Ayşe, Esma, Şeyma; kimlik aralıkları kayıt protokolünde), kişi başı ~25 oturum, `_etiket_1.csv`. Etiket videodan çıkarılır; `_zaman.csv` yalnızca olayı bulmak için, zamanları kopyalanmaz | 100 oturumu final haftasında tek kişi etiketleyemez. Kayıtçı oturumda bulunduğu için yanlış yapılan yönergeleri biliyor; yer gerçeği yine videodan (K-56) |
+| Başlamadan önce ayar oturumu: dört kayıtçı, ayar için kaydedilen ilk senaryolu ve ilk temiz oturumu (varsayılan `P01_senaryolu_A` ve `P01_temiz`) bağımsız etiketler (`ayar\K1`…`ayar\K4`); her çift `compare_labels` ile karşılaştırılır, farklı yorumlanan yerler konuşulup yönergeye yazılır. Ayar dosyaları uyum ölçüsüne girmez; ayar oturumları ikinci etiketleme seçimine alınmaz | Dört kişinin tanımı farklı okuması sistematik hataya dönüşür; ayar bunu ölçümden önce yakalar. Konuşulan oturum artık bağımsız etiketlenemez |
+| İkinci etiketleme: ayar oturumları dışındaki oturumların %30'u; senaryolu ve temiz ayrı ayrı ⌈0,30 × n⌉, sabit tohumla rastgele (`random.Random(491).sample`, sıralı `session_id` listesinden). İkinci etiketleyen o oturumu kaydeden kişi olamaz: Esma'nın kaydettikleri Dilan'a, diğerleri Esma'ya | Orantılı seçim uyumu oturum türüne göre yanlı yapmaz; sabit tohumla seçim yeniden üretilebilir |
+| Etiketler ve notlar videolarla aynı şifreli kasada Dilan'a elden teslim edilir; D7 analizi ve uzlaşmanın takibi Dilan'da. İkinci etiketlemeye giden oturumların yalnızca `.mkv` ve `_zaman.csv`'si ayrı bir şifreli kapla verilir, `_etiket_1.csv` ve notlar verilmez | Tek kopya, tek analiz yeri; bağımsızlık (K-57) |
+| Kim hangi oturumu etiketledi dosya adına girmez; kasada `etiketleyenler.csv` (`session_id,kayitci,etiketleyen_1,etiketleyen_2`), ayar kodları `ayar\kodlar.txt`. Notlar etiketleyen başına ayrı: `<session_id>_etiket_1_notlar.txt`, `_etiket_2_notlar.txt` | K-57: dosya adında kişi adı yok; raporda etiketleyen dağılımı yine yazılabilir. Ortak notlar dosyası ikinci etiketleyene birincinin notlarını gösterirdi |
+| Etiketleme aracı PyAV (görüntü ve ses çözme), numpy ve tkinter ile; ses `sounddevice` ile çalınıyor. `sounddevice` mediapipe'ın bağımlılığı olarak `requirements.txt` ile zaten kuruluyor; Windows ve macOS wheel'leri PortAudio'yu içeriyor, ayrı paket dosyası gerekmedi. Ses çalınamazsa araç sessiz açılır, enerji şeridi yine gösterilir | Ek kurulum yok. Kayıt aracı ikinci saat kaymasın diye sounddevice kullanmıyor (K-56); burada saat oynatmanın kendisi, kayma sorunu yok |
+| Doğru kare: açılışta video paketlerinden kare zamanları ve anahtar kareler çıkarılır; atlamada önceki anahtar kareye gidilip hedef kareye kadar çözülür. Zaman → kare "zamanı ≤ t olan son kare". Oynatmada saat sesin örnek sayacı; enerji şeridi 20 ms'lik RMS, dBFS | H.264 yalnızca anahtar karede çözülmeye başlar; kayıt değişken kare hızlı olduğu için fps × t kayar (K-56). dB ölçeğinde fısıltı da görünür |
+| Kaydetme `compare_labels.read_labels` ile doğrulanır (kopya kural yok): geçici dosyaya yazılır, doğrulanırsa yerine konur. Var olan etiket dosyası açılışta okunup düzenlemeye açılır; geçersizse araç açılmaz. `--out` verilmezse videonun klasörü; repo içi reddedilir (`record_session.validate_output_dir`). Taslağın zamanını etikete aktaran bir komut yok | Tek doğrulama kuralı; yarıda kesilen kayıt yarım dosya bırakmaz. Ayar oturumunda dört dosya aynı adı taşıdığı için ayrı klasör gerekiyor |
 
 ## Açık konular
 
