@@ -18,6 +18,8 @@ public static partial class ServerTexts
         ["E-posta veya şifre hatalı."] = "Incorrect email or password.",
         ["Giriş başarısız."] = "Sign-in failed.",
         ["Hesap geçici olarak kilitlendi."] = "Account temporarily locked.",
+        ["Çok fazla deneme yapıldı."] = "Too many attempts.",
+        ["Bir dakika bekleyip yeniden deneyin."] = "Wait a minute and try again.",
         ["Oturum süresi doldu."] = "Session expired.",
         ["Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın."] = "Your session has expired. Please sign in again.",
         ["Geçersiz davet."] = "Invalid invitation.",

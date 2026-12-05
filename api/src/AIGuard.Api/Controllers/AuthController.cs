@@ -2,6 +2,7 @@ using AIGuard.Api.Auth;
 using AIGuard.Application.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AIGuard.Api.Controllers;
 
@@ -15,6 +16,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     private const string InvalidCredentials = "E-posta veya şifre hatalı.";
 
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitingSetup.Auth)] // Y6: IP başına hız sınırı
     [AllowAnonymous]
     [RequestSizeLimit(2048)]
     [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
@@ -37,6 +39,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     }
 
     [HttpPost("refresh")]
+    [EnableRateLimiting(RateLimitingSetup.Auth)] // Y6: IP başına hız sınırı
     [AllowAnonymous] // erişim belirtecinin süresi dolmuşken çağrılıyor; kanıt yenileme belirtecinin kendisi
     [RequestSizeLimit(1024)]
     [ProducesResponseType<TokenResponse>(StatusCodes.Status200OK)]
@@ -62,6 +65,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     }
 
     [HttpPost("set-password")]
+    [EnableRateLimiting(RateLimitingSetup.Auth)] // Y6: IP başına hız sınırı
     [AllowAnonymous] // kanıt davet bağlantısındaki tek kullanımlık belirteç
     [RequestSizeLimit(2048)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -84,6 +88,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     /// (e-postanın kayıtlı olup olmadığı sızmasın). Sıfırlama bağlantısı e-postayla gidiyor.
     /// </summary>
     [HttpPost("forgot-password")]
+    [EnableRateLimiting(RateLimitingSetup.AuthEmail)] // Y6: IP başına hız sınırı
     [AllowAnonymous] // kullanıcı şifresini bilmiyor; kanıt e-postaya giden bağlantı
     [RequestSizeLimit(1024)]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
@@ -94,6 +99,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     }
 
     [HttpPost("reset-password")]
+    [EnableRateLimiting(RateLimitingSetup.Auth)] // Y6: IP başına hız sınırı
     [AllowAnonymous] // kanıt sıfırlama bağlantısındaki tek kullanımlık belirteç
     [RequestSizeLimit(2048)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -113,6 +119,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
 
     /// <summary>Kartta yok; önyüzdeki profil sayfasının "şifre değiştir" formu için (GAB 3.4.5, K-20).</summary>
     [HttpPost("change-password")]
+    [EnableRateLimiting(RateLimitingSetup.Auth)] // Y6: IP başına hız sınırı
     [Authorize]
     [RequestSizeLimit(2048)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

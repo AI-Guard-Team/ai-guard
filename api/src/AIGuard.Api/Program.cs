@@ -60,6 +60,9 @@ builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
 // Compose'da web (nginx) API'nin önünde; gerçek istemci IP'si yalnızca ondan kabul ediliyor (E1b, K-16).
 var behindProxy = builder.Services.AddTrustedProxies(builder.Configuration);
 
+// Y6 (OWASP A04/A07): girişsiz kimlik doğrulama uçlarına IP başına hız sınırı.
+builder.Services.AddAuthRateLimiting(builder.Configuration);
+
 // Y2: 30 sn sinyal gelmeyen oturumlara AGENT_SIGNAL_LOST, biten oturumların anahtarlarını silme.
 builder.Services.AddHostedService<AIGuard.Api.Agents.AgentSignalWatchdog>();
 
@@ -88,6 +91,9 @@ if (behindProxy)
     // Diğer her şeyden önce: SessionIpGuard RemoteIpAddress'i okurken gerçek istemci IP'sini görsün.
     app.UseForwardedHeaders();
 }
+
+// Gerçek istemci IP'si belli olduktan sonra (UseForwardedHeaders); yalnızca [EnableRateLimiting] olan uçlar sınırlanıyor.
+app.UseRateLimiter();
 
 // Kimlik doğrulamadan önce: Swagger sayfası girişsiz açılıyor, uçlar "Authorize" ile deneniyor.
 app.UseApiDocumentation();
