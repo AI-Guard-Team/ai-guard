@@ -134,6 +134,9 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       Web__BaseUrl: ${Web__BaseUrl:-http://localhost:5173}
+      # Y6 (K-60): kimlik doğrulama uçlarının IP başına sınırı. Deney 3'te Locust tek bilgisayardan giriş yaptığı için
+      # .env'de yükseltiliyor (tests/load/README.md).
+      RateLimiting__AuthPerMinute: ${RateLimiting__AuthPerMinute:-30}
     volumes:
       # Varsayılan yapılandırma dosyaları (GAB 3.3.7). İmajda zaten var; buradan bağlanınca pilot oturumda
       # ağırlıklar (S-10) imajı yeniden derlemeden değiştirilebiliyor: düzenle + "docker compose restart api".

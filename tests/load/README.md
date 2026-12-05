@@ -33,7 +33,13 @@
 Seed__LoadTestCandidates=50
 VISION_WORKERS=4
 VISION_ORT_THREADS=1
+API_BIND=0.0.0.0
+RateLimiting__AuthPerMinute=1000
 ```
+
+Son iki satır Y6'dan (K-60): API'nin 8080 portu varsayılan olarak yalnızca sunucunun kendisine açık; Locust ayrı
+bilgisayardan geldiği için ağa açılıyor. Sanal adaylar tek IP'den giriş yaptığı için kimlik doğrulama uçlarının
+IP başına sınırı (dakikada 30) deney süresince yükseltiliyor. Deneyden sonra iki satırı silin.
 
 `docker compose up -d --build`. API açılışta `deney01…deney50@aiguard.local` hesaplarını açar (yalnızca
 Development); günlükte "Deney 3 için 50 sanal aday açıldı" görünür. Şifreleri `.env`'deki `Seed__DefaultPassword`.

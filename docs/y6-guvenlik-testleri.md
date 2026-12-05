@@ -121,7 +121,8 @@ Bütün testler yeni sürümlerle geçti: vision 516, web 215, api birim 513 ve 
 - TLS ters vekilde, HSTS açık; `Web__BaseUrl` https.
 - `API_BIND` boş (127.0.0.1); veritabanı portu dışarıya açılmıyor.
 - Ajan paketi kurumun https sunucu adresiyle üretiliyor (`publish-windows.ps1 -ApiBaseUrl https://...`).
-- Sınav salonu tek dış IP'den çıkıyorsa `RateLimiting:AuthPerMinute` aday sayısına göre artırılmalı.
+- Sınav salonu tek dış IP'den çıkıyorsa `.env`'de `RateLimiting__AuthPerMinute` aday sayısına göre artırılmalı.
+- Deney 3 (A6) yük testi için `API_BIND=0.0.0.0` ve `RateLimiting__AuthPerMinute=1000` (`tests/load/README.md`); deneyden sonra geri alınmalı.
 
 ## Tekrar çalıştırma
 
