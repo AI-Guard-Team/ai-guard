@@ -9,7 +9,7 @@
 | `locustfile.py` | Tek koşu: sanal adaylar sınava girer, kare ve ses gönderir | Locust bilgisayarı |
 | `kosu.py` | 60 koşuyu karışık sırada çalıştırır, kaldığı yerden sürer | Locust bilgisayarı |
 | `kaynak_izle.py` | İşlemci ve bellek ölçümü | Sunucu |
-| `analiz.py` | Gecikme, işlenemeyen kare, işlemci/bellek, Kruskal–Wallis, grafikler | Herhangi biri (veritabanına okuma erişimi) |
+| `analiz.py` | Gecikme, işlenemeyen kare, işlemci/bellek, Kruskal–Wallis, grafikler | Sunucudaki kişi (veritabanı portu yalnızca sunucunun kendisine açık, Y6) |
 
 ## Gerekenler
 
@@ -101,10 +101,11 @@ klasörünü silip `--sadece 07_a50_k2_t01` verin. Ölçüm sırasında iki bilg
 
 ## 5. Analiz
 
-`sonuclar/` klasörünü ve sunucudaki `kaynak.csv`'yi aynı yere toplayın.
+Analiz sunucuda çalışır: PostgreSQL portu yalnızca sunucunun kendisine açık (Y6, K-60). Locust bilgisayarındaki
+`sonuclar/` klasörünü sunucuya kopyalayın ve sunucudaki `kaynak.csv`'yi aynı yere koyun.
 
 ```powershell
-$env:DENEY3_DB = "Host=SUNUCU;Port=5432;Database=aiguard;Username=...;Password=..."
+$env:DENEY3_DB = "Host=localhost;Port=5432;Database=aiguard;Username=...;Password=..."
 .venv\Scripts\python analiz.py --sonuclar sonuclar --kaynak sonuclar\kaynak.csv --saat-farki-ms 12
 ```
 
