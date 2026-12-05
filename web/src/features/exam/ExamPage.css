@@ -481,6 +481,8 @@
 .exam-veiled .exam-state {
   align-self: center;
   margin: var(--space-8);
+  /* Bulanık kâğıttaki filter, Safari'de kartı altında bırakıyor; izin düğmesi tıklanamıyordu. */
+  z-index: 1;
 }
 
 /* ---------- Durum kartları (süre doldu, teslim, kesinti) ---------- */
