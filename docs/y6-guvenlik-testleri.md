@@ -108,6 +108,7 @@ Bütün testler yeni sürümlerle geçti: vision 516, web 215, api birim 513 ve 
 - **HTTPS:** Compose'daki nginx HTTP sunuyor; TLS kurumun ters vekilinde sonlandırılmalı ve orada HSTS açılmalı. Ajan https dışındaki sunucu adresini zaten reddediyor (yalnızca localhost'a izin var).
 - **Kurulum paketinin kod imzası yok:** Windows'ta SmartScreen, Mac'te Gatekeeper uyarısı çıkıyor (Y7a, Y7b). Gerçek kurulumda kod imzalama sertifikası gerekir.
 - **Ajan anahtarları tek API sürecinin belleğinde (S-17):** API yeniden başlarsa sinyaller reddedilir, `AGENT_SIGNAL_LOST` yazılır ve ajan yeniden eşleşir. Tek örnekle çalışan proje için kabul.
+- **Aynı ağdan giren adaylar aynı kovayı paylaşıyor:** Hız sınırı IP başına. Gerçek bir sınavda aynı kampüs ağından (aynı NAT IP'si) giren adaylar dakikada 30 girişlik tek kovayı kullanır; kalabalık bir sınıfta dar gelebilir. `.env`'de `RateLimiting__AuthPerMinute` aday sayısına göre artırılmalı. `change-password` girişli bir uç olsa da aynı IP kovasını kullanıyor.
 - **Hesabı bilerek kilitletme tamamen önlenmiyor:** Hız sınırı denemeyi yavaşlatıyor; aynı hesaba dakikada 5 deneme hâlâ mümkün ve kilit 15 dk. Sınav sırasında kilitlenen aday yönetici tarafından açılabilir (şifre sıfırlama kilidi kaldırıyor).
 - **Şifre kuralı en az 8 karakter;** sızmış şifre listesi denetimi ve çok faktörlü doğrulama yok. Kartta yok.
 - **GitHub Actions sürüm etiketiyle (`@v4`) bağlanıyor, commit özetiyle değil.** Resmî `actions/*` eylemleri; yetki salt okunur.
