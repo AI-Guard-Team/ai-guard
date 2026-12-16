@@ -173,7 +173,8 @@ Analiz çıktıları alındıktan sonra:
   bilgisayara açık, giriş sınırı dakikada 30.
 - `%USERPROFILE%\.wslconfig`'i silip `wsl --shutdown`.
 - Güvenlik duvarı kurallarını kaldırın: `Remove-NetFirewallRule -DisplayName "AI-Guard Deney 3*"` (yönetici).
-- Uyku ayarını eski hâline getirin (ör. `powercfg /change standby-timeout-ac 5`).
+- Güç ayarlarını eski hâline getirin: `powercfg /change standby-timeout-ac 5`, `powercfg /change monitor-timeout-ac 5`,
+  `powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 1` ve `powercfg /setactive SCHEME_CURRENT`.
 
 ## Testler
 

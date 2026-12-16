@@ -187,7 +187,11 @@ function Set-Uyku {
     Write-Baslik 'Güç ve uyku'
     & powercfg /change standby-timeout-ac 0
     & powercfg /change hibernate-timeout-ac 0
-    Write-Tamam 'Prizdeyken uyku kapalı'
+    # Ekran kapanınca bazı dizüstüler (Modern Standby) ağ bağlantısını kısabiliyor; kapak kapanınca uyumasın.
+    & powercfg /change monitor-timeout-ac 0
+    & powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+    & powercfg /setactive SCHEME_CURRENT
+    Write-Tamam 'Prizdeyken uyku ve ekran kapanması kapalı, kapak kapanınca hiçbir şey yapmaz (yine de kapağı açık bırakın)'
     $pil = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
     if ($pil -and $pil.BatteryStatus -ne 2) { Write-Uyari 'Bilgisayar prizde değil gibi görünüyor; prize takın.' }
     elseif ($pil) { Write-Tamam 'Prizde' }
@@ -270,6 +274,9 @@ switch ($Adim) {
     'temizle' {
         if (Test-Path $Depo) { Remove-Item $Depo -Recurse -Force }
         & powercfg /change standby-timeout-ac 30
-        Write-Tamam 'Kayıtlı şifre ve sunucu adresi silindi, uyku 30 dk''ya alındı.'
+        & powercfg /change monitor-timeout-ac 10
+        & powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 1
+        & powercfg /setactive SCHEME_CURRENT
+        Write-Tamam 'Kayıtlı şifre ve sunucu adresi silindi; uyku 30 dk, ekran 10 dk, kapak kapanınca uyku.'
     }
 }
