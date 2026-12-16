@@ -3,7 +3,8 @@
 10, 25 ve 50 eşzamanlı sanal adayda, saniyede 1 ve 2 karede olay işleme gecikmesi. Her koşul 10 tekrar, her tekrar
 5 dakika (toplam 60 koşu, yaklaşık 8 saat). Kararlar ve tanımlar: `docs/MIMARI-KARARLAR.md` K-55.
 
-**Ölçüm günü adım adım: [`OLCUM-GUNU.md`](OLCUM-GUNU.md)** (iki bilgisayar aynı ağa bağlandıktan sonra, betiklerle).
+**Ölçüm günü adım adım: [`OLCUM-GUNU.md`](OLCUM-GUNU.md).** Aşağıdaki adımların hepsi `DENEY3-*.cmd` dosyalarına çift
+tıklanarak yapılıyor; bu belge betiklerin ne yaptığını anlatıyor.
 
 | Dosya | Ne yapar | Nerede çalışır |
 |---|---|---|
@@ -11,8 +12,8 @@
 | `locustfile.py` | Tek koşu: sanal adaylar sınava girer, kare ve ses gönderir | Locust bilgisayarı |
 | `kosu.py` | 60 koşuyu karışık sırada çalıştırır, kaldığı yerden sürer | Locust bilgisayarı |
 | `kaynak_izle.py` | İşlemci ve bellek ölçümü | Sunucu |
-| `sunucu-hazirlik.ps1` | Sunucu denetimi, ölçüm sırasında `kaynak_izle.py`, analiz (adımlar `OLCUM-GUNU.md`'de) | Sunucu |
-| `locust-hazirlik.ps1` | Locust kurulumu ve denetimi, saat farkı, `hazirla.py`, deneme koşusu, `kosu.py` | Locust bilgisayarı |
+| `sunucu-hazirlik.ps1` (`DENEY3-SUNUCU.cmd`, `DENEY3-ANALIZ.cmd`) | Docker'ı açar, ağı Özel yapar, denetler, `kaynak_izle.py`; analiz | Sunucu |
+| `locust-hazirlik.ps1` (`DENEY3-KURULUM.cmd`, `DENEY3-OLCUM.cmd`) | Kurulum, sunucuyu ağda bulma, saat farkı, `hazirla.py`, deneme, `kosu.py` | Locust bilgisayarı |
 | `analiz.py` | Gecikme, işlenemeyen kare, işlemci/bellek, Kruskal–Wallis, grafikler | Sunucudaki kişi (veritabanı portu yalnızca sunucunun kendisine açık, Y6) |
 
 ## Gerekenler

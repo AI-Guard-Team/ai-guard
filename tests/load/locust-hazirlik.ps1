@@ -3,30 +3,32 @@
 Deney 3 (A6): Locust bilgisayarında (Ayşenur) kurulum, denetim ve koşular. Ayrıntı: OLCUM-GUNU.md.
 
 .DESCRIPTION
-Adımlar sırayla çalıştırılır; her biri yeniden çalıştırılabilir:
-  kontrol  Python, sanal ortam, paketler, videolar, sunucuya erişim, saat farkı, uyku ayarı (şifre istemez)
-  adaylar  50 sanal adayın biyometrik rızası ve kayıt fotoğrafı (bir kez)
-  deneme   10 adaylık kısa deneme koşusu ve sonucunun denetimi
-  olcum    60 koşu (8-9 saat); önce ve sonra saat farkı ölçülür
-  saat     Yalnızca saat farkı ölçümü (sonuclar\saat_farki.csv'ye eklenir)
+Normalde çift tıklanan iki dosyayla çalışır:
+  DENEY3-KURULUM.cmd  (-Adim kurulum) Bir kez: paketler, videolar, 50 sanal aday, deneme koşusu. Hotspot'ta da olur.
+  DENEY3-OLCUM.cmd    (-Adim hepsi)   Ölçüm günü: denetim, eksik kurulum adımları, 60 koşu. Ev ağında.
 
-Şifre (sunucudaki Seed__DefaultPassword) her seferinde gizli olarak sorulur; dosyaya ya da geçmişe yazılmaz.
-
-.EXAMPLE
-powershell -ExecutionPolicy Bypass -File .\locust-hazirlik.ps1 -Sunucu 192.168.1.23 -Adim kontrol
+Diğer adımlar (elle): kontrol, adaylar, deneme, olcum, saat, temizle.
+Sunucu verilmezse yerel ağda 8080'de AI-Guard API'si aranır; bulunan adres hatırlanır.
+Şifre (sunucudaki Seed__DefaultPassword) ilk seferde sorulur, sunucuda doğrulanır ve bu Windows hesabına bağlı
+şifreli bir dosyada (%LOCALAPPDATA%\AIGuard-Deney3, DPAPI) tutulur; deneyden sonra "-Adim temizle" siler.
 #>
 param(
-    [Parameter(Mandatory = $true)][string]$Sunucu,
+    [string]$Sunucu = '',
     [string]$Videolar = 'E:\deney3',
-    [ValidateSet('kontrol', 'adaylar', 'deneme', 'olcum', 'saat')][string]$Adim = 'kontrol'
+    [ValidateSet('hepsi', 'kurulum', 'kontrol', 'adaylar', 'deneme', 'olcum', 'saat', 'temizle')][string]$Adim = 'hepsi'
 )
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$Api = "http://${Sunucu}:8080"
 $Python = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 $Sonuclar = Join-Path $PSScriptRoot 'sonuclar'
+$DenemeIsareti = Join-Path $PSScriptRoot 'sonuclar-deneme\BASARILI.txt'
+$Depo = Join-Path $env:LOCALAPPDATA 'AIGuard-Deney3'
+$SunucuDosyasi = Join-Path $Depo 'sunucu.txt'
+$SifreDosyasi = Join-Path $Depo 'sifre.dat'
+$Yonetici = 'admin@aiguard.local'
 $VideoUzantilari = @('.mp4', '.mkv', '.webm', '.avi', '.mov')
+$script:Api = ''
 
 function Write-Tamam([string]$m) { Write-Host "  [TAMAM] $m" -ForegroundColor Green }
 function Write-Uyari([string]$m) { Write-Host "  [UYARI] $m" -ForegroundColor Yellow }
@@ -38,7 +40,7 @@ function Test-Python {
     # Windows PowerShell 5.1'de yerel komutun stderr'i 'Stop' ile hataya dönüşüyor; burada kendimiz denetliyoruz.
     $ErrorActionPreference = 'Continue'
     $surum = & py -3.11 --version 2>$null
-    if ($LASTEXITCODE -ne 0) { Stop-Hata 'Python 3.11 yok. python.org/downloads adresinden 3.11 kurun ("py launcher" seçili kalsın).' }
+    if ($LASTEXITCODE -ne 0) { Stop-Hata 'Python 3.11 yok. python.org/downloads adresinden 3.11 kurun ("py launcher" seçili kalsın), sonra yeniden çalıştırın.' }
     Write-Tamam $surum
     if (-not (Test-Path $Python)) {
         & py -3.11 -m venv .venv
@@ -51,7 +53,7 @@ function Test-Python {
 
 function Test-Videolar {
     Write-Baslik "Videolar ($Videolar)"
-    if (-not (Test-Path $Videolar)) { Stop-Hata "$Videolar yok. VeraCrypt kasasını E: olarak bağlayın ya da -Videolar ile doğru klasörü verin." }
+    if (-not (Test-Path $Videolar)) { Stop-Hata "$Videolar yok. VeraCrypt kasasını E: olarak bağlayın, sonra yeniden çalıştırın." }
     $dosyalar = @(Get-ChildItem $Videolar -File | Where-Object { $VideoUzantilari -contains $_.Extension.ToLower() })
     if ($dosyalar.Count -eq 0) { Stop-Hata 'Klasörde video yok.' }
     $dosyalar | ForEach-Object { Write-Host ("    {0}  ({1:N0} MB)" -f $_.Name, ($_.Length / 1MB)) }
@@ -59,21 +61,102 @@ function Test-Videolar {
     else { Write-Tamam '10 video' }
 }
 
-function Test-Sunucu {
-    Write-Baslik "Sunucuya erişim ($Api)"
+function Get-YerelIp {
+    $yapi = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1
+    if (-not $yapi) { return $null }
+    return @($yapi.IPv4Address)[0].IPAddress
+}
+
+function Test-AIGuard([string]$ip) {
     try {
-        $yanit = Invoke-WebRequest "$Api/health" -UseBasicParsing -TimeoutSec 5
-        Write-Tamam "/health $($yanit.StatusCode)"
-    } catch {
-        Stop-Hata ("Sunucuya ulaşılamadı: $($_.Exception.Message)`n" +
-            "          Yağmur'un bilgisayarında: aynı ağda mı, ağ profili Özel mi, Docker açık mı (sunucu-hazirlik.ps1 kontrol)?")
+        $yanit = Invoke-WebRequest "http://${ip}:8080/health" -UseBasicParsing -TimeoutSec 3
+        return ($yanit.StatusCode -eq 200 -and "$($yanit.Content)".Trim() -eq 'Healthy')
+    } catch { return $false }
+}
+
+function Find-Sunucu {
+    Write-Baslik 'Sunucu (Yağmur''un bilgisayarı)'
+    if ($Sunucu) {
+        if (-not (Test-AIGuard $Sunucu)) { Stop-Hata "http://${Sunucu}:8080 yanıt vermiyor." }
+        $bulunan = $Sunucu
+    } else {
+        $bulunan = $null
+        if (Test-Path $SunucuDosyasi) {
+            $onceki = (Get-Content $SunucuDosyasi -Raw).Trim()
+            if ($onceki -and (Test-AIGuard $onceki)) { $bulunan = $onceki }
+        }
+        if (-not $bulunan) {
+            $yerel = Get-YerelIp
+            if (-not $yerel) { Stop-Hata 'Bu bilgisayar bir ağa bağlı değil.' }
+            $on = $yerel.Substring(0, $yerel.LastIndexOf('.') + 1)
+            Write-Host "    ${on}0/24 ağında 8080 portu taranıyor..."
+            $denemeler = @()
+            foreach ($i in 1..254) {
+                $ip = "$on$i"
+                if ($ip -eq $yerel) { continue }
+                $istemci = New-Object System.Net.Sockets.TcpClient
+                $denemeler += [pscustomobject]@{ Ip = $ip; Istemci = $istemci; Is = $istemci.ConnectAsync($ip, 8080) }
+            }
+            Start-Sleep -Milliseconds 1500
+            $acik = @($denemeler | Where-Object { $_.Is.Status -eq 'RanToCompletion' } | ForEach-Object { $_.Ip })
+            $denemeler | ForEach-Object { $_.Istemci.Dispose() }
+            foreach ($ip in $acik) { if (Test-AIGuard $ip) { $bulunan = $ip; break } }
+            if (-not $bulunan) {
+                Stop-Hata ("Ağda AI-Guard sunucusu bulunamadı. Yağmur'un bilgisayarı aynı ağda mı ve DENEY3-SUNUCU.cmd 'Sunucu hazır' dedi mi?`n" +
+                    "          IP'yi biliyorsanız: locust-hazirlik.ps1 -Sunucu <IP> -Adim $Adim")
+            }
+        }
     }
+    New-Item -ItemType Directory -Force $Depo | Out-Null
+    Set-Content $SunucuDosyasi $bulunan
+    $script:Api = "http://${bulunan}:8080"
+    $script:SunucuIp = $bulunan
+    Write-Tamam "Sunucu: $script:Api"
+}
+
+function Test-Giris([string]$sifre) {
+    $govde = [Text.Encoding]::UTF8.GetBytes((@{ email = $Yonetici; password = $sifre } | ConvertTo-Json))
+    try {
+        Invoke-RestMethod -Method Post -Uri "$script:Api/api/auth/login" -ContentType 'application/json; charset=utf-8' -Body $govde -TimeoutSec 10 | Out-Null
+        return $true
+    } catch { return $false }
+}
+
+function ConvertTo-DuzMetin([Security.SecureString]$gizli) {
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($gizli)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+function Set-Sifre {
+    Write-Baslik 'Sanal adayların şifresi'
+    if (Test-Path $SifreDosyasi) {
+        try {
+            $sifre = ConvertTo-DuzMetin ((Get-Content $SifreDosyasi -Raw).Trim() | ConvertTo-SecureString)
+            if (Test-Giris $sifre) { $env:DENEY3_SIFRE = $sifre; Write-Tamam 'Kayıtlı şifre geçerli'; return }
+        } catch { }
+        Remove-Item $SifreDosyasi -Force
+        Write-Uyari 'Kayıtlı şifre geçersiz; yeniden sorulacak.'
+    }
+    foreach ($deneme in 1..3) {
+        $gizli = Read-Host 'Şifre (Yağmur''un söylediği Seed__DefaultPassword; yazarken görünmez)' -AsSecureString
+        $sifre = ConvertTo-DuzMetin $gizli
+        if ($sifre -and (Test-Giris $sifre)) {
+            New-Item -ItemType Directory -Force $Depo | Out-Null
+            ConvertFrom-SecureString $gizli | Set-Content $SifreDosyasi
+            $env:DENEY3_SIFRE = $sifre
+            Write-Tamam 'Şifre doğru; bu bilgisayarda şifreli olarak saklandı, bir daha sorulmayacak.'
+            return
+        }
+        Write-Uyari 'Şifre yanlış.'
+    }
+    Stop-Hata 'Şifre üç kez yanlış girildi.'
 }
 
 function Get-SaatFarki {
     # w32tm çıktısı: "21:14:12, +00.0123456s" -> sunucu saati eksi bu bilgisayarın saati.
     $ErrorActionPreference = 'Continue'
-    $cikti = & w32tm /stripchart /computer:$Sunucu /samples:10 /dataonly 2>&1
+    $cikti = & w32tm /stripchart /computer:$script:SunucuIp /samples:10 /dataonly 2>&1
     $degerler = @()
     foreach ($satir in $cikti) {
         if ("$satir" -match ',\s*([+-]\d+\.\d+)s') {
@@ -81,7 +164,7 @@ function Get-SaatFarki {
         }
     }
     if ($degerler.Count -lt 5) {
-        Stop-Hata ("Saat farkı ölçülemedi (sunucu NTP sorusuna yanıt vermedi). Yağmur: sunucu-hazirlik.ps1 kontrol.`n" + ($cikti -join "`n"))
+        Stop-Hata ("Saat farkı ölçülemedi (sunucu NTP sorusuna yanıt vermedi). Yağmur'un DENEY3-SUNUCU.cmd ekranında 'Saat sunucusu' TAMAM mı?`n" + ($cikti -join "`n"))
     }
     return ($degerler | Measure-Object -Average).Average
 }
@@ -91,86 +174,102 @@ function Save-SaatFarki([string]$etiket) {
     $ms = Get-SaatFarki
     Write-Host ("    Sunucu saati - bu bilgisayar: {0:N1} ms" -f $ms)
     if ([math]::Abs($ms) -gt 200) {
-        Write-Uyari 'Fark 200 ms''den büyük. İki bilgisayarda da Ayarlar > Saat ve dil > "Şimdi eşitle", sonra yeniden ölçün.'
+        Write-Uyari 'Fark 200 ms''den büyük. İki bilgisayarda da Ayarlar > Saat ve dil > "Şimdi eşitle", sonra yeniden çalıştırın.'
     } else { Write-Tamam 'Fark kabul edilebilir' }
     New-Item -ItemType Directory -Force $Sonuclar | Out-Null
     $dosya = Join-Path $Sonuclar 'saat_farki.csv'
     if (-not (Test-Path $dosya)) { 'zaman,etiket,fark_ms' | Out-File $dosya -Encoding utf8 }
     $satir = '{0},{1},{2}' -f (Get-Date -Format s), $etiket, $ms.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
     Add-Content $dosya $satir -Encoding utf8
-    Write-Tamam "sonuclar\saat_farki.csv'ye yazıldı"
 }
 
 function Set-Uyku {
     Write-Baslik 'Güç ve uyku'
     & powercfg /change standby-timeout-ac 0
     & powercfg /change hibernate-timeout-ac 0
-    Write-Tamam 'Prizdeyken uyku kapatıldı (eski hâline: powercfg /change standby-timeout-ac 30)'
+    Write-Tamam 'Prizdeyken uyku kapalı'
     $pil = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
-    if ($pil -and $pil.BatteryStatus -ne 2) { Write-Uyari 'Bilgisayar prizde değil gibi görünüyor; ölçüm boyunca prize takın.' }
+    if ($pil -and $pil.BatteryStatus -ne 2) { Write-Uyari 'Bilgisayar prizde değil gibi görünüyor; prize takın.' }
     elseif ($pil) { Write-Tamam 'Prizde' }
 }
 
-function Set-Sifre {
-    if ($env:DENEY3_SIFRE) { return }
-    $gizli = Read-Host 'Sanal adayların şifresi (Yağmur''un verdiği Seed__DefaultPassword)' -AsSecureString
-    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($gizli)
-    try { $env:DENEY3_SIFRE = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
-    if (-not $env:DENEY3_SIFRE) { Stop-Hata 'Şifre boş.' }
+function Invoke-Kontrol {
+    Test-Python
+    Test-Videolar
+    Find-Sunucu
+    Save-SaatFarki 'kontrol'
+    Set-Uyku
 }
 
-function Test-Hazir {
-    if (-not (Test-Path $Python)) { Stop-Hata 'Önce "-Adim kontrol" çalıştırın.' }
+function Invoke-Adaylar {
+    Write-Baslik '50 sanal adayın rızası ve kayıt fotoğrafı (hazır olanlar atlanır)'
+    & $Python hazirla.py adaylar --api $script:Api --videolar $Videolar --adaylar 50
+    if ($LASTEXITCODE -ne 0) { Stop-Hata 'Sanal adaylar hazırlanamadı (mesaj yukarıda). "tek ve net yüz bulunamadı" ise o videonun ilk 10 sn''si yüz göstermiyor; Yağmur''a haber verin.' }
+    Write-Tamam '50 aday hazır'
+}
+
+function Invoke-Deneme {
+    $klasor = Join-Path $PSScriptRoot ('sonuclar-deneme\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    Write-Baslik 'Deneme koşusu: 10 aday, saniyede 1 kare, 60 sn ölçüm (en fazla 7 dk)'
+    $sinav = (& $Python hazirla.py sinav --api $script:Api --adaylar 10 --ad 'Deney 3 deneme' | Select-Object -Last 1)
+    if ($LASTEXITCODE -ne 0 -or -not $sinav) { Stop-Hata 'Deneme sınavı oluşturulamadı.' }
+    $sinav = $sinav.Trim()
+    & $Python -m locust -f locustfile.py --headless --only-summary -u 10 -r 10 --run-time 7m --host $script:Api `
+        --sinav-id $sinav --kare-hizi 1 --videolar $Videolar --olcum-sn 60 --cikti $klasor
+    if (-not (Test-Path (Join-Path $klasor 'olcum.json'))) { Stop-Hata "Deneme sonuç yazmadı ($klasor). Yağmur'a haber verin." }
+    $adaylar = @(Import-Csv (Join-Path $klasor 'adaylar.csv'))
+    $hatali = @($adaylar | Where-Object { $_.hata })
+    $olcum = Get-Content (Join-Path $klasor 'olcum.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    Write-Baslik 'Deneme sonucu'
+    Write-Host "    Hazır aday: $($olcum.hazir) / 10; kurulum hatası: $($hatali.Count)"
+    $hatali | ForEach-Object { Write-Host "    $($_.eposta): $($_.hata)" -ForegroundColor Red }
+    if ($hatali.Count -gt 0 -or $olcum.hazir -ne 10) { Stop-Hata "Deneme başarısız; ayrıntı $klasor. Ölçüme geçilmez, Yağmur'a haber verin." }
+    $gonderilen = ($adaylar | Measure-Object -Property gonderilen_kare -Sum).Sum
+    "$(Get-Date -Format s) $klasor $gonderilen kare" | Set-Content $DenemeIsareti
+    Write-Tamam "Deneme başarılı ($gonderilen kare gönderildi)"
+}
+
+function Test-Hotspot {
+    if ((Get-YerelIp) -like '172.20.10.*') {
+        Stop-Hata 'Telefon hotspot''undasınız; ölçüm hotspot''ta yapılmaz (gecikmeye ağ eklenir). Ev ağına bağlanıp yeniden çalıştırın.'
+    }
+}
+
+function Invoke-Olcum {
+    Test-Hotspot
+    Save-SaatFarki 'olcum-oncesi'
+    Write-Baslik '60 koşu başlıyor (8-9 saat). Pencereyi kapatmayın, bilgisayarda başka iş yapmayın.'
+    & $Python kosu.py --api $script:Api --videolar $Videolar --sonuclar $Sonuclar
+    $kod = $LASTEXITCODE
+    Save-SaatFarki 'olcum-sonrasi'
+    $biten = @(Get-ChildItem $Sonuclar -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'kosu.json') }).Count
+    Write-Host "    Tamamlanan koşu: $biten / 60"
+    if ($kod -ne 0 -or $biten -lt 60) { Stop-Hata 'Koşular yarıda kaldı. DENEY3-OLCUM.cmd''ye yeniden çift tıklayın; bitenler atlanır.' }
+    $zip = Join-Path ([Environment]::GetFolderPath('Desktop')) 'deney3-sonuclar.zip'
+    Compress-Archive -Path (Join-Path $Sonuclar '*') -DestinationPath $zip -Force
+    Write-Tamam "ÖLÇÜM BİTTİ. Masaüstündeki deney3-sonuclar.zip dosyasını Yağmur'a verin."
 }
 
 switch ($Adim) {
-    'kontrol' {
-        Test-Python
-        Test-Videolar
-        Test-Sunucu
-        Save-SaatFarki 'kontrol'
-        Set-Uyku
-        Write-Host ''
-        Write-Host 'Kontrol bitti. Sıradaki: -Adim adaylar' -ForegroundColor Cyan
+    'kurulum' {
+        Invoke-Kontrol; Set-Sifre; Invoke-Adaylar; Invoke-Deneme
+        Write-Host ''; Write-Host 'KURULUM BİTTİ. Ölçüm günü yalnızca DENEY3-OLCUM.cmd çalıştırılacak.' -ForegroundColor Green
     }
-    'adaylar' {
-        Test-Hazir; Test-Sunucu; Set-Sifre
-        Write-Baslik '50 sanal adayın rızası ve kayıt fotoğrafı'
-        & $Python hazirla.py adaylar --api $Api --videolar $Videolar --adaylar 50
-        if ($LASTEXITCODE -ne 0) { Stop-Hata 'hazirla.py adaylar başarısız (mesaj yukarıda). "tek ve net yüz bulunamadı" ise o videonun ilk 10 sn''si yüz göstermiyor.' }
-        Write-Tamam 'Adaylar hazır. Sıradaki: -Adim deneme'
+    'hepsi' {
+        Test-Hotspot
+        Invoke-Kontrol; Set-Sifre; Invoke-Adaylar
+        if (Test-Path $DenemeIsareti) { Write-Baslik 'Deneme koşusu'; Write-Tamam "Daha önce başarılı: $((Get-Content $DenemeIsareti -Raw).Trim())" }
+        else { Invoke-Deneme }
+        Invoke-Olcum
     }
-    'deneme' {
-        Test-Hazir; Test-Sunucu; Set-Sifre
-        $klasor = Join-Path $PSScriptRoot ('sonuclar-deneme\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-        Write-Baslik 'Deneme koşusu: 10 aday, saniyede 1 kare, 60 sn ölçüm (en fazla 7 dk)'
-        $sinav = (& $Python hazirla.py sinav --api $Api --adaylar 10 --ad 'Deney 3 deneme' | Select-Object -Last 1).Trim()
-        if ($LASTEXITCODE -ne 0 -or -not $sinav) { Stop-Hata 'Deneme sınavı oluşturulamadı.' }
-        Write-Host "    Sınav: $sinav"
-        & $Python -m locust -f locustfile.py --headless -u 10 -r 10 --run-time 7m --host $Api `
-            --sinav-id $sinav --kare-hizi 1 --videolar $Videolar --olcum-sn 60 --cikti $klasor
-        $adaylar = @(Import-Csv (Join-Path $klasor 'adaylar.csv'))
-        $hatali = @($adaylar | Where-Object { $_.hata })
-        $olcum = Get-Content (Join-Path $klasor 'olcum.json') -Raw -Encoding utf8 | ConvertFrom-Json
-        Write-Baslik 'Deneme sonucu'
-        Write-Host "    Hazır aday: $($olcum.hazir) / 10; kurulum hatası: $($hatali.Count)"
-        $hatali | ForEach-Object { Write-Host "    $($_.eposta): $($_.hata)" -ForegroundColor Red }
-        if ($hatali.Count -gt 0 -or $olcum.hazir -ne 10) { Stop-Hata "Deneme başarısız; ayrıntı $klasor. Ölçüme geçmeyin, Yağmur'a haber verin." }
-        $gonderilen = ($adaylar | Measure-Object -Property gonderilen_kare -Sum).Sum
-        Write-Tamam "Deneme başarılı ($gonderilen kare gönderildi). Sıradaki: -Adim olcum"
+    'kontrol' { Invoke-Kontrol }
+    'adaylar' { Find-Sunucu; Set-Sifre; Invoke-Adaylar }
+    'deneme' { Find-Sunucu; Set-Sifre; Invoke-Deneme }
+    'olcum' { Test-Hotspot; Find-Sunucu; Set-Sifre; Invoke-Olcum }
+    'saat' { Find-Sunucu; Save-SaatFarki 'elle' }
+    'temizle' {
+        if (Test-Path $Depo) { Remove-Item $Depo -Recurse -Force }
+        & powercfg /change standby-timeout-ac 30
+        Write-Tamam 'Kayıtlı şifre ve sunucu adresi silindi, uyku 30 dk''ya alındı.'
     }
-    'olcum' {
-        Test-Hazir; Test-Sunucu; Set-Sifre
-        Save-SaatFarki 'olcum-oncesi'
-        Write-Baslik '60 koşu başlıyor (8-9 saat). Bu pencereyi kapatmayın, bilgisayarda başka iş yapmayın.'
-        & $Python kosu.py --api $Api --videolar $Videolar --sonuclar $Sonuclar
-        $kod = $LASTEXITCODE
-        Save-SaatFarki 'olcum-sonrasi'
-        $biten = @(Get-ChildItem $Sonuclar -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'kosu.json') }).Count
-        Write-Host "    Tamamlanan koşu: $biten / 60"
-        if ($kod -ne 0 -or $biten -lt 60) { Stop-Hata 'Koşular yarıda kaldı. Aynı komutu yeniden çalıştırın; bitenler atlanır.' }
-        Write-Tamam 'Ölçüm bitti. tests\load\sonuclar klasörünü zipleyip Yağmur''a verin.'
-    }
-    'saat' { Save-SaatFarki 'elle' }
 }
