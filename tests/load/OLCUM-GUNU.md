@@ -23,7 +23,7 @@ uyku kapalı. Yağmur'un bilgisayarında Docker açık olmalı (`DENEY3-SUNUCU.c
 
 1. Python 3.11 kurulu değilse python.org'dan kurun ("py launcher" seçili kalsın).
 2. Depoyu güncelleyin: `git fetch`, `git checkout feature/A6-deney3-olcum`, `git pull`.
-3. VeraCrypt kasasını **E:** olarak bağlayın (videolar `E:\deney3`).
+3. VeraCrypt kasasını bağlayın; harf önemli değil (E:, K: ...). Betik bütün sürücülerde `\deney3` klasörünü arar.
 4. `tests\load\DENEY3-KURULUM.cmd`'ye çift tıklayın. Yaptıkları:
    - Python ortamı ve paketler (ilk seferde birkaç dakika), 10 videonun denetimi.
    - Sunucuyu ağda kendisi bulur, saat farkını ölçer, prizdeyken uykuyu kapatır.
@@ -38,8 +38,11 @@ Sık hatalar:
 | Mesaj | Ne yapılır |
 |---|---|
 | Python 3.11 yok | python.org'dan 3.11 kurun, dosyaya yeniden çift tıklayın |
-| `E:\deney3` yok | VeraCrypt kasasını E: harfiyle bağlayın |
+| `\deney3` klasörü bulunamadı | VeraCrypt kasasını bağlayın (harf önemli değil) |
 | Ağda AI-Guard sunucusu bulunamadı | Aynı ağda mısınız? Yağmur `DENEY3-SUNUCU.cmd` çalıştırsın, "SUNUCU HAZIR" yazsın |
+| Saat farkı ölçülemedi | Yağmur'un ağı Ortak (Public): `DENEY3-SUNUCU.cmd`'yi yeniden çalıştırıp yönetici izninde Evet desin |
+| Sunucuya ulaşılamadı, şifre denenemedi | Ağ değişti ya da sunucu kapalı; şifre yanlış sayılmaz. Sunucu hazır olunca yeniden çalıştırın |
+| Hesap 15 dk kilitli | Şifre 5 kez yanlış girilmiş; 15 dk bekleyin |
 | tek ve net yüz bulunamadı | O videonun ilk 10 sn'sinde yüz net değil; video değiştirilmeli (Yağmur'a haber) |
 | Deneme başarısız | Ölçüme geçilmez; ekranı ve `sonuclar-deneme` klasörünü Yağmur'a gösterin |
 
@@ -53,7 +56,7 @@ Sık hatalar:
 2. **Yağmur:** `tests\load\DENEY3-SUNUCU.cmd`'ye çift tıklayın. Docker'ı açar, servisleri başlatır, ağı Özel yapar
    (yönetici izni penceresinde **Evet**), her şeyi denetler. Yeşil **"SUNUCU HAZIR"** çıkınca işlemci/bellek ölçümünü
    başlatır. **Bu pencere ölçüm bitene kadar açık kalır.**
-3. **Ayşenur:** VeraCrypt kasasını E: olarak bağlayın, `tests\load\DENEY3-OLCUM.cmd`'ye çift tıklayın. Sunucuyu
+3. **Ayşenur:** VeraCrypt kasasını bağlayın, `tests\load\DENEY3-OLCUM.cmd`'ye çift tıklayın. Sunucuyu
    bulur, denetler, saat farkını ölçer ve 60 koşuyu başlatır. **Pencereyi kapatmayın.**
 4. Bitince Ayşenur'un ekranında **"ÖLÇÜM BİTTİ"** yazar ve Masaüstünde `deney3-sonuclar.zip` oluşur. Yağmur kendi
    penceresinde **Ctrl+C**'ye basar.
@@ -74,7 +77,8 @@ silinmez).
 2. Yağmur zipi **Masaüstüne** koyar ve `tests\load\DENEY3-ANALIZ.cmd`'ye çift tıklar. Zip açılır, analiz çalışır,
    çıktı klasörü (`tests\load\sonuclar\analiz`: `ozet.md`, CSV tabloları, grafikler) açılır.
 3. Tablolar ve grafikler A6 PR'ına eklenir. Ardından geri alma: sunucuda README 6. adım (`.env` yedeği, `.wslconfig`,
-   güvenlik duvarı, uyku); Ayşenur'da `locust-hazirlik.ps1 -Adim temizle` (kayıtlı şifreyi siler, uykuyu 30 dk yapar).
+   güvenlik duvarı, uyku); Ayşenur'da `locust-hazirlik.ps1 -Adim temizle` (kayıtlı şifreyi siler; güç ayarlarını
+   betik değiştirmeden önce yedeklendiyse geri yükler, yedek yoksa elle geri alınır).
 
 ## Elle çalıştırma
 

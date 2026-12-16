@@ -133,9 +133,16 @@ function Invoke-Kontrol {
 
     Write-Baslik 'Saat sunucusu'
     if ((Get-Service w32time).Status -ne 'Running') { Write-Hata 'Windows Saat hizmeti çalışmıyor (yönetici: Start-Service w32time).' }
-    $cikti = w32tm /stripchart /computer:127.0.0.1 /samples:2 /dataonly 2>&1
-    if (($cikti -join ' ') -match '[+-]\d+\.\d+s') { Write-Tamam 'NTP sorusuna yanıt veriyor' }
+    $hedef = if ($script:Ip) { $script:Ip } else { '127.0.0.1' }
+    $cikti = w32tm /stripchart /computer:$hedef /samples:2 /dataonly 2>&1
+    if (($cikti -join ' ') -match '[+-]\d+\.\d+s') { Write-Tamam "NTP sorusuna yanıt veriyor ($hedef)" }
     else { Write-Hata "NTP yanıtı yok: $($cikti -join ' ')" }
+    # Bilgisayarın kendi adresine sorusu güvenlik duvarından geçmiyor; dışarıdan erişimi belirleyen ağ profili.
+    # 8080 Docker'ın kendi kuralıyla Ortak ağda da açık olabiliyor, UDP 123 ise yalnızca Özel ağda.
+    $baglanti = Get-AgBaglantisi
+    if ($baglanti -and "$((Get-NetConnectionProfile -InterfaceAlias $baglanti.InterfaceAlias).NetworkCategory)" -ne 'Private') {
+        Write-Hata 'Ağ Özel olmadığı için saat sorusu dışarıdan engelli: Ayşenur saat farkını ölçemez (API''ye ulaşsa bile). -Adim ozel'
+    }
 
     Write-Baslik 'Güç'
     $uyku = powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE | Select-String 'Current AC Power Setting Index: (0x[0-9a-f]+)'

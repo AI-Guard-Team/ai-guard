@@ -14,7 +14,8 @@ Sunucu verilmezse yerel ağda 8080'de AI-Guard API'si aranır; bulunan adres hat
 #>
 param(
     [string]$Sunucu = '',
-    [string]$Videolar = 'E:\deney3',
+    # Verilmezse bütün sürücülerde \deney3 klasörü aranır (VeraCrypt kasası E: dışında bir harfte olabilir).
+    [string]$Videolar = '',
     [ValidateSet('hepsi', 'kurulum', 'kontrol', 'adaylar', 'deneme', 'olcum', 'saat', 'temizle')][string]$Adim = 'hepsi'
 )
 
@@ -51,9 +52,22 @@ function Test-Python {
     Write-Tamam 'Paketler kurulu (.venv)'
 }
 
+function Find-VideoKlasoru {
+    # -Videolar verildiyse o; yoksa sürücülerin kökündeki ilk "deney3" klasörü (içinde video olan).
+    if ($Videolar) { return $Videolar }
+    foreach ($surucu in Get-PSDrive -PSProvider FileSystem) {
+        $aday = Join-Path $surucu.Root 'deney3'
+        if (-not (Test-Path $aday -ErrorAction SilentlyContinue)) { continue }
+        $var = @(Get-ChildItem $aday -File -ErrorAction SilentlyContinue | Where-Object { $VideoUzantilari -contains $_.Extension.ToLower() })
+        if ($var.Count -gt 0) { return $aday }
+    }
+    return ''
+}
+
 function Test-Videolar {
+    if (-not $Videolar) { Stop-Hata 'Hiçbir sürücüde \deney3 klasörü bulunamadı. VeraCrypt kasasını bağlayın (harf önemli değil), sonra yeniden çalıştırın.' }
     Write-Baslik "Videolar ($Videolar)"
-    if (-not (Test-Path $Videolar)) { Stop-Hata "$Videolar yok. VeraCrypt kasasını E: olarak bağlayın, sonra yeniden çalıştırın." }
+    if (-not (Test-Path $Videolar)) { Stop-Hata "$Videolar yok. VeraCrypt kasasını bağlayın, sonra yeniden çalıştırın." }
     $dosyalar = @(Get-ChildItem $Videolar -File | Where-Object { $VideoUzantilari -contains $_.Extension.ToLower() })
     if ($dosyalar.Count -eq 0) { Stop-Hata 'Klasörde video yok.' }
     $dosyalar | ForEach-Object { Write-Host ("    {0}  ({1:N0} MB)" -f $_.Name, ($_.Length / 1MB)) }
@@ -122,12 +136,40 @@ function Find-Sunucu {
     Write-Tamam "Sunucu: $script:Api"
 }
 
+function Confirm-Sunucu {
+    # Ağ değiştiyse (ör. hotspot'tan ev ağına) kayıtlı adres artık geçersiz; yeniden bulunur.
+    if ($script:SunucuIp -and (Test-AIGuard $script:SunucuIp)) { return }
+    if ($Sunucu) { Stop-Hata "http://${Sunucu}:8080 yanıt vermiyor." }
+    Write-Uyari 'Sunucuya eski adresten ulaşılamıyor (ağ değişmiş olabilir); yeniden aranıyor.'
+    $yeni = Search-Sunucu
+    if (-not $yeni) { Stop-Hata "Ağda AI-Guard sunucusu bulunamadı. Yağmur'un bilgisayarı aynı ağda mı, DENEY3-SUNUCU.cmd 'SUNUCU HAZIR' dedi mi?" }
+    Set-SunucuAdresi $yeni
+    Write-Tamam "Sunucu: $script:Api"
+}
+
 function Test-Giris([string]$sifre) {
+    # Sonuç: dogru (200), yanlis (401/400), kilitli (429: 5 hatalı denemede 15 dk kilit ya da hız sınırı),
+    # ulasilamadi (ağ hatası, zaman aşımı, 5xx). Ağ hatası "şifre yanlış" sayılmaz.
     $govde = [Text.Encoding]::UTF8.GetBytes((@{ email = $Yonetici; password = $sifre } | ConvertTo-Json))
     try {
         Invoke-RestMethod -Method Post -Uri "$script:Api/api/auth/login" -ContentType 'application/json; charset=utf-8' -Body $govde -TimeoutSec 10 | Out-Null
-        return $true
-    } catch { return $false }
+        return 'dogru'
+    } catch {
+        $kod = $null
+        if ($_.Exception.Response) { $kod = [int]$_.Exception.Response.StatusCode }
+        if ($kod -eq 401 -or $kod -eq 400) { return 'yanlis' }
+        if ($kod -eq 429) { return 'kilitli' }
+        return 'ulasilamadi'
+    }
+}
+
+function Test-GirisSunucuyla([string]$sifre) {
+    # Sunucuya ulaşılamazsa adresi yenileyip bir kez daha dener.
+    $sonuc = Test-Giris $sifre
+    if ($sonuc -eq 'ulasilamadi') { Confirm-Sunucu; $sonuc = Test-Giris $sifre }
+    if ($sonuc -eq 'ulasilamadi') { Stop-Hata "Sunucuya ulaşılamadı ($script:Api). Şifre denenemedi; Yağmur'un bilgisayarını kontrol edin." }
+    if ($sonuc -eq 'kilitli') { Stop-Hata 'Yönetici hesabı çok fazla hatalı deneme yüzünden 15 dk kilitli. 15 dk bekleyip yeniden çalıştırın.' }
+    return $sonuc
 }
 
 function ConvertTo-DuzMetin([Security.SecureString]$gizli) {
@@ -138,18 +180,20 @@ function ConvertTo-DuzMetin([Security.SecureString]$gizli) {
 
 function Set-Sifre {
     Write-Baslik 'Sanal adayların şifresi'
+    Confirm-Sunucu
     if (Test-Path $SifreDosyasi) {
-        try {
-            $sifre = ConvertTo-DuzMetin ((Get-Content $SifreDosyasi -Raw).Trim() | ConvertTo-SecureString)
-            if (Test-Giris $sifre) { $env:DENEY3_SIFRE = $sifre; Write-Tamam 'Kayıtlı şifre geçerli'; return }
-        } catch { }
+        $sifre = $null
+        try { $sifre = ConvertTo-DuzMetin ((Get-Content $SifreDosyasi -Raw).Trim() | ConvertTo-SecureString) } catch { }
+        if ($sifre -and (Test-GirisSunucuyla $sifre) -eq 'dogru') { $env:DENEY3_SIFRE = $sifre; Write-Tamam 'Kayıtlı şifre geçerli'; return }
         Remove-Item $SifreDosyasi -Force
-        Write-Uyari 'Kayıtlı şifre geçersiz; yeniden sorulacak.'
+        Write-Uyari 'Kayıtlı şifre sunucuda reddedildi; yeniden sorulacak.'
     }
+    # 3 deneme: API 5 hatalı denemede hesabı 15 dk kilitliyor.
     foreach ($deneme in 1..3) {
         $gizli = Read-Host 'Şifre (Yağmur''un söylediği Seed__DefaultPassword; yazarken görünmez)' -AsSecureString
         $sifre = ConvertTo-DuzMetin $gizli
-        if ($sifre -and (Test-Giris $sifre)) {
+        if (-not $sifre) { Write-Uyari 'Şifre boş.'; continue }
+        if ((Test-GirisSunucuyla $sifre) -eq 'dogru') {
             New-Item -ItemType Directory -Force $Depo | Out-Null
             ConvertFrom-SecureString $gizli | Set-Content $SifreDosyasi
             $env:DENEY3_SIFRE = $sifre
@@ -172,7 +216,8 @@ function Get-SaatFarki {
         }
     }
     if ($degerler.Count -lt 5) {
-        Stop-Hata ("Saat farkı ölçülemedi (sunucu NTP sorusuna yanıt vermedi). Yağmur'un DENEY3-SUNUCU.cmd ekranında 'Saat sunucusu' TAMAM mı?`n" + ($cikti -join "`n"))
+        Stop-Hata ("Saat farkı ölçülemedi (sunucu NTP sorusuna yanıt vermedi). Çoğunlukla Yağmur'un bilgisayarında ağ profili Ortak (Public):`n" +
+            "          Yağmur DENEY3-SUNUCU.cmd'yi yeniden çalıştırsın ve yönetici izninde Evet desin (ağı Özel yapar).`n" + ($cikti -join "`n"))
     }
     return ($degerler | Measure-Object -Average).Average
 }
@@ -191,15 +236,38 @@ function Save-SaatFarki([string]$etiket) {
     Add-Content $dosya $satir -Encoding utf8
 }
 
+# Prizdeyken (AC) değiştirilen güç ayarları: alt grup, ayar, deney değeri. Wi-Fi: Kablosuz Bağdaştırıcı > Güç Tasarrufu.
+$GucAyarlari = @(
+    @{ Ad = 'uyku'; Alt = 'SUB_SLEEP'; Ayar = 'STANDBYIDLE'; Deger = 0 },
+    @{ Ad = 'hazirda_bekletme'; Alt = 'SUB_SLEEP'; Ayar = 'HIBERNATEIDLE'; Deger = 0 },
+    @{ Ad = 'ekran'; Alt = 'SUB_VIDEO'; Ayar = 'VIDEOIDLE'; Deger = 0 },
+    @{ Ad = 'kapak'; Alt = 'SUB_BUTTONS'; Ayar = 'LIDACTION'; Deger = 0 },
+    @{ Ad = 'wifi_tasarruf'; Alt = '19cbb8fa-5279-450e-9fac-8a3d5fedd0c1'; Ayar = '12bbebe6-58d6-4636-95bb-3217ef867c1a'; Deger = 0 }
+)
+$GucYedegi = Join-Path $Depo 'guc-yedek.json'
+
+function Get-GucDegeri([string]$alt, [string]$ayar) {
+    $ErrorActionPreference = 'Continue'
+    $satir = & powercfg /q SCHEME_CURRENT $alt $ayar 2>$null | Select-String 'Current AC Power Setting Index: (0x[0-9a-fA-F]+)'
+    if ($satir) { return [Convert]::ToInt32($satir.Matches[0].Groups[1].Value, 16) }
+    return $null
+}
+
 function Set-Uyku {
     Write-Baslik 'Güç ve uyku'
-    & powercfg /change standby-timeout-ac 0
-    & powercfg /change hibernate-timeout-ac 0
+    $ErrorActionPreference = 'Continue'
+    # Eski değerler yalnızca deney ayarı henüz yapılmamışken saklanır; "-Adim temizle" bunları geri yükler.
+    if (-not (Test-Path $GucYedegi) -and (Get-GucDegeri 'SUB_SLEEP' 'STANDBYIDLE') -ne 0) {
+        $yedek = @{}
+        foreach ($g in $GucAyarlari) { $yedek[$g.Ad] = Get-GucDegeri $g.Alt $g.Ayar }
+        New-Item -ItemType Directory -Force $Depo | Out-Null
+        $yedek | ConvertTo-Json | Set-Content $GucYedegi -Encoding utf8
+        Write-Tamam "Eski güç ayarları saklandı ($GucYedegi)"
+    }
     # Ekran kapanınca bazı dizüstüler (Modern Standby) ağ bağlantısını kısabiliyor; kapak kapanınca uyumasın.
-    & powercfg /change monitor-timeout-ac 0
-    & powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+    foreach ($g in $GucAyarlari) { & powercfg /setacvalueindex SCHEME_CURRENT $g.Alt $g.Ayar $g.Deger 2>$null }
     & powercfg /setactive SCHEME_CURRENT
-    Write-Tamam 'Prizdeyken uyku ve ekran kapanması kapalı, kapak kapanınca hiçbir şey yapmaz (yine de kapağı açık bırakın)'
+    Write-Tamam 'Prizdeyken uyku, hazırda bekletme ve ekran kapanması kapalı; kapak kapanınca bir şey olmaz; Wi-Fi güç tasarrufu kapalı'
     $pil = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue
     if ($pil -and $pil.BatteryStatus -ne 2) { Write-Uyari 'Bilgisayar prizde değil gibi görünüyor; prize takın.' }
     elseif ($pil) { Write-Tamam 'Prizde' }
@@ -214,6 +282,7 @@ function Invoke-Kontrol {
 }
 
 function Invoke-Adaylar {
+    Confirm-Sunucu
     Write-Baslik '50 sanal adayın rızası ve kayıt fotoğrafı (hazır olanlar atlanır)'
     & $Python hazirla.py adaylar --api $script:Api --videolar $Videolar --adaylar 50
     if ($LASTEXITCODE -ne 0) { Stop-Hata 'Sanal adaylar hazırlanamadı (mesaj yukarıda). "tek ve net yüz bulunamadı" ise o videonun ilk 10 sn''si yüz göstermiyor; Yağmur''a haber verin.' }
@@ -221,6 +290,7 @@ function Invoke-Adaylar {
 }
 
 function Invoke-Deneme {
+    Confirm-Sunucu
     $klasor = Join-Path $PSScriptRoot ('sonuclar-deneme\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
     Write-Baslik 'Deneme koşusu: 10 aday, saniyede 1 kare, 60 sn ölçüm (en fazla 7 dk)'
     $sinav = (& $Python hazirla.py sinav --api $script:Api --adaylar 10 --ad 'Deney 3 deneme' | Select-Object -Last 1)
@@ -287,6 +357,7 @@ function Wait-Sunucu {
 
 function Invoke-Olcum {
     Test-Hotspot
+    Confirm-Sunucu
     Test-KosuSaglam
     Save-SaatFarki 'olcum-oncesi'
     Write-Baslik '60 koşu başlıyor (8-9 saat). Pencereyi kapatmayın, bilgisayarda başka iş yapmayın.'
@@ -311,6 +382,8 @@ function Invoke-Olcum {
     Write-Tamam "ÖLÇÜM BİTTİ. Masaüstündeki deney3-sonuclar.zip dosyasını Yağmur'a verin."
 }
 
+if ($Adim -notin @('temizle', 'saat')) { $Videolar = Find-VideoKlasoru }
+
 switch ($Adim) {
     'kurulum' {
         Invoke-Kontrol; Set-Sifre; Invoke-Adaylar; Invoke-Deneme
@@ -329,11 +402,19 @@ switch ($Adim) {
     'olcum' { Test-Hotspot; Find-Sunucu; Set-Sifre; Invoke-Olcum }
     'saat' { Find-Sunucu; Save-SaatFarki 'elle' }
     'temizle' {
+        $ErrorActionPreference = 'Continue'
+        if (Test-Path $GucYedegi) {
+            $yedek = Get-Content $GucYedegi -Raw -Encoding utf8 | ConvertFrom-Json
+            foreach ($g in $GucAyarlari) {
+                $eski = $yedek.($g.Ad)
+                if ($null -ne $eski) { & powercfg /setacvalueindex SCHEME_CURRENT $g.Alt $g.Ayar $eski 2>$null }
+            }
+            & powercfg /setactive SCHEME_CURRENT
+            Write-Tamam 'Güç ayarları deneyden önceki değerlerine döndü.'
+        } else {
+            Write-Uyari 'Eski güç ayarlarının yedeği yok (ayarlar betikten önce değiştirilmiş); Ayarlar > Sistem > Güç''ten elle geri alın.'
+        }
         if (Test-Path $Depo) { Remove-Item $Depo -Recurse -Force }
-        & powercfg /change standby-timeout-ac 30
-        & powercfg /change monitor-timeout-ac 10
-        & powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 1
-        & powercfg /setactive SCHEME_CURRENT
-        Write-Tamam 'Kayıtlı şifre ve sunucu adresi silindi; uyku 30 dk, ekran 10 dk, kapak kapanınca uyku.'
+        Write-Tamam 'Kayıtlı şifre ve sunucu adresi silindi.'
     }
 }
