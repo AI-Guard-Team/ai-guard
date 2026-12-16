@@ -74,6 +74,33 @@ function Test-AIGuard([string]$ip) {
     } catch { return $false }
 }
 
+function Search-Sunucu {
+    # Yerel /24 ağında 8080'i açık ve /health'i "Healthy" dönen makine; yoksa $null (betiği kapatmaz).
+    $yerel = Get-YerelIp
+    if (-not $yerel) { return $null }
+    $on = $yerel.Substring(0, $yerel.LastIndexOf('.') + 1)
+    Write-Host "    ${on}0/24 ağında 8080 portu taranıyor..."
+    $denemeler = @()
+    foreach ($i in 1..254) {
+        $ip = "$on$i"
+        if ($ip -eq $yerel) { continue }
+        $istemci = New-Object System.Net.Sockets.TcpClient
+        $denemeler += [pscustomobject]@{ Ip = $ip; Istemci = $istemci; Is = $istemci.ConnectAsync($ip, 8080) }
+    }
+    Start-Sleep -Milliseconds 1500
+    $acik = @($denemeler | Where-Object { $_.Is.Status -eq 'RanToCompletion' } | ForEach-Object { $_.Ip })
+    $denemeler | ForEach-Object { $_.Istemci.Dispose() }
+    foreach ($ip in $acik) { if (Test-AIGuard $ip) { return $ip } }
+    return $null
+}
+
+function Set-SunucuAdresi([string]$ip) {
+    New-Item -ItemType Directory -Force $Depo | Out-Null
+    Set-Content $SunucuDosyasi $ip
+    $script:Api = "http://${ip}:8080"
+    $script:SunucuIp = $ip
+}
+
 function Find-Sunucu {
     Write-Baslik 'Sunucu (Yağmur''un bilgisayarı)'
     if ($Sunucu) {
@@ -85,32 +112,13 @@ function Find-Sunucu {
             $onceki = (Get-Content $SunucuDosyasi -Raw).Trim()
             if ($onceki -and (Test-AIGuard $onceki)) { $bulunan = $onceki }
         }
+        if (-not $bulunan) { $bulunan = Search-Sunucu }
         if (-not $bulunan) {
-            $yerel = Get-YerelIp
-            if (-not $yerel) { Stop-Hata 'Bu bilgisayar bir ağa bağlı değil.' }
-            $on = $yerel.Substring(0, $yerel.LastIndexOf('.') + 1)
-            Write-Host "    ${on}0/24 ağında 8080 portu taranıyor..."
-            $denemeler = @()
-            foreach ($i in 1..254) {
-                $ip = "$on$i"
-                if ($ip -eq $yerel) { continue }
-                $istemci = New-Object System.Net.Sockets.TcpClient
-                $denemeler += [pscustomobject]@{ Ip = $ip; Istemci = $istemci; Is = $istemci.ConnectAsync($ip, 8080) }
-            }
-            Start-Sleep -Milliseconds 1500
-            $acik = @($denemeler | Where-Object { $_.Is.Status -eq 'RanToCompletion' } | ForEach-Object { $_.Ip })
-            $denemeler | ForEach-Object { $_.Istemci.Dispose() }
-            foreach ($ip in $acik) { if (Test-AIGuard $ip) { $bulunan = $ip; break } }
-            if (-not $bulunan) {
-                Stop-Hata ("Ağda AI-Guard sunucusu bulunamadı. Yağmur'un bilgisayarı aynı ağda mı ve DENEY3-SUNUCU.cmd 'Sunucu hazır' dedi mi?`n" +
-                    "          IP'yi biliyorsanız: locust-hazirlik.ps1 -Sunucu <IP> -Adim $Adim")
-            }
+            Stop-Hata ("Ağda AI-Guard sunucusu bulunamadı. Yağmur'un bilgisayarı aynı ağda mı ve DENEY3-SUNUCU.cmd 'SUNUCU HAZIR' dedi mi?`n" +
+                "          IP'yi biliyorsanız: locust-hazirlik.ps1 -Sunucu <IP> -Adim $Adim")
         }
     }
-    New-Item -ItemType Directory -Force $Depo | Out-Null
-    Set-Content $SunucuDosyasi $bulunan
-    $script:Api = "http://${bulunan}:8080"
-    $script:SunucuIp = $bulunan
+    Set-SunucuAdresi $bulunan
     Write-Tamam "Sunucu: $script:Api"
 }
 
@@ -239,16 +247,65 @@ function Test-Hotspot {
     }
 }
 
+function Get-BitenKosular {
+    return @(Get-ChildItem $Sonuclar -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'kosu.json') })
+}
+
+function Move-HataliKosu([IO.DirectoryInfo]$klasor, [string]$neden) {
+    # Silinmiyor, ayrı klasöre alınıyor: kosu.py onu yapılmamış sayıp yeniden çalıştırır, analiz görmez.
+    $hedef = Join-Path (Join-Path $PSScriptRoot 'sonuclar-hatali') ($klasor.Name + '_' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    New-Item -ItemType Directory -Force (Split-Path $hedef) | Out-Null
+    Move-Item $klasor.FullName $hedef
+    Write-Uyari "$($klasor.Name) yeniden yapılacak ($neden); eski hâli $hedef"
+}
+
+function Test-KosuSaglam {
+    # Locust'un çıkış kodu kullanılmıyor: yükte beklenen 429/409 yanıtları da onu 1 yapıyor.
+    foreach ($k in Get-BitenKosular) {
+        $olcumDosyasi = Join-Path $k.FullName 'olcum.json'
+        if (-not (Test-Path $olcumDosyasi)) { Move-HataliKosu $k 'olcum.json yok, Locust yarıda kapanmış'; continue }
+        $kosu = Get-Content (Join-Path $k.FullName 'kosu.json') -Raw -Encoding utf8 | ConvertFrom-Json
+        $olcum = Get-Content $olcumDosyasi -Raw -Encoding utf8 | ConvertFrom-Json
+        if ($olcum.hazir -lt $kosu.aday) { Move-HataliKosu $k "hazır aday $($olcum.hazir) / $($kosu.aday)" }
+    }
+}
+
+function Wait-Sunucu {
+    # Gece modem ya da sunucu kısa süre giderse sabahı beklemeden kendiliğinden devam etsin.
+    $bitis = (Get-Date).AddMinutes(30)
+    while ((Get-Date) -lt $bitis) {
+        if (Test-AIGuard $script:SunucuIp) { return $true }
+        if (-not $Sunucu) {
+            $yeni = Search-Sunucu
+            if ($yeni) { Set-SunucuAdresi $yeni; Write-Tamam "Sunucu yeni adreste: $script:Api"; return $true }
+        }
+        Write-Host "    $(Get-Date -Format HH:mm) sunucu yok, 1 dk sonra yeniden denenecek..."
+        Start-Sleep 60
+    }
+    return $false
+}
+
 function Invoke-Olcum {
     Test-Hotspot
+    Test-KosuSaglam
     Save-SaatFarki 'olcum-oncesi'
     Write-Baslik '60 koşu başlıyor (8-9 saat). Pencereyi kapatmayın, bilgisayarda başka iş yapmayın.'
-    & $Python kosu.py --api $script:Api --videolar $Videolar --sonuclar $Sonuclar
-    $kod = $LASTEXITCODE
+    foreach ($tur in 1..10) {
+        & $Python kosu.py --api $script:Api --videolar $Videolar --sonuclar $Sonuclar
+        $kod = $LASTEXITCODE
+        if ($kod -eq 0) { break }
+        # kosu.py durdu (çoğunlukla sunucuya ulaşılamadı): son biten koşu kesintiden etkilenmiş olabilir.
+        Write-Uyari "$(Get-Date -Format HH:mm) koşular durdu (çıkış kodu $kod)."
+        $son = Get-BitenKosular | Sort-Object { (Get-Item (Join-Path $_.FullName 'kosu.json')).LastWriteTime } | Select-Object -Last 1
+        if ($son) { Move-HataliKosu $son 'kesinti sırasında bitmiş olabilir' }
+        if (-not (Wait-Sunucu)) { break }
+        Test-KosuSaglam
+        Write-Host "    $(Get-Date -Format HH:mm) sunucu geri geldi, kaldığı yerden sürüyor (deneme $($tur + 1))."
+    }
     Save-SaatFarki 'olcum-sonrasi'
-    $biten = @(Get-ChildItem $Sonuclar -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'kosu.json') }).Count
+    $biten = (Get-BitenKosular).Count
     Write-Host "    Tamamlanan koşu: $biten / 60"
-    if ($kod -ne 0 -or $biten -lt 60) { Stop-Hata 'Koşular yarıda kaldı. DENEY3-OLCUM.cmd''ye yeniden çift tıklayın; bitenler atlanır.' }
+    if ($biten -lt 60) { Stop-Hata 'Koşular tamamlanamadı (sunucu 30 dk boyunca gelmedi). Yağmur DENEY3-SUNUCU.cmd, sonra DENEY3-OLCUM.cmd''ye yeniden çift tıklayın; bitenler atlanır.' }
     $zip = Join-Path ([Environment]::GetFolderPath('Desktop')) 'deney3-sonuclar.zip'
     Compress-Archive -Path (Join-Path $Sonuclar '*') -DestinationPath $zip -Force
     Write-Tamam "ÖLÇÜM BİTTİ. Masaüstündeki deney3-sonuclar.zip dosyasını Yağmur'a verin."

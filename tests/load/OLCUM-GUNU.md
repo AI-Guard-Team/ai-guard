@@ -58,8 +58,14 @@ Sık hatalar:
 4. Bitince Ayşenur'un ekranında **"ÖLÇÜM BİTTİ"** yazar ve Masaüstünde `deney3-sonuclar.zip` oluşur. Yağmur kendi
    penceresinde **Ctrl+C**'ye basar.
 
-**Yarıda kalırsa** (elektrik, ağ, kapanma): aynı sırayla 2. ve 3. adımı tekrarlayın. Biten koşular atlanır, ölçüm
-kaldığı yerden sürer; ertesi güne kalması sorun değil (saklama görevi kapalı).
+**Gece kısa bir kesinti olursa** (modem yeniden başladı, ağ birkaç dakika gitti): `DENEY3-OLCUM.cmd` kendisi toparlar.
+Kesintide biten koşuyu `sonuclar-hatali\` klasörüne alır (o koşu yeniden yapılır), sunucuyu 30 dk boyunca dakikada bir
+arar (IP değiştiyse yeniden bulur) ve kaldığı yerden sürer. Eksik adayla biten ya da yarıda kapanan koşular da her
+başlangıçta aynı şekilde yeniden yapılır.
+
+**Uzun kesinti olursa** (bilgisayar kapandı, sunucu 30 dk gelmedi): pencerede kırmızı hata kalır. Sabah aynı sırayla
+2. ve 3. adımı tekrarlayın; biten koşular atlanır, ertesi güne kalması sorun değil (saklama görevi kapalı, olaylar
+silinmez).
 
 ## C. Sonra: analiz (Yağmur)
 
