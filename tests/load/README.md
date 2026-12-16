@@ -24,10 +24,16 @@
   verdiği adlar (`P07_senaryolu_A.mkv` gibi) değiştirilmeden kalabilir. Videolar repoya kopyalanmaz; betik yalnızca
   okuyup kareleri bellekte tutuyor.
 - İki bilgisayarın saati NTP'ye bağlı (Windows: Ayarlar → Saat → "Şimdi eşitle").
+- **Ağ:** iki bilgisayar aynı ev ya da okul modeminde; mümkünse sunucu kabloyla. Telefon hotspot'u kullanılmaz: 50
+  adayda saniyede 2 kare onlarca Mbit/sn tutuyor ve hotspot gecikmeyi ölçüme katar. Windows'ta ağ profili **Özel**
+  olmalı (Ayarlar → Ağ ve İnternet → Wi-Fi/Ethernet → ağın özellikleri → Özel ağ); güvenlik duvarı kuralları yalnızca
+  Özel profilde açık.
+- **Güç:** iki bilgisayar da prizde ve uykusu kapalı (koşular yaklaşık 8,5 saat). Windows Update yeniden başlatmasını
+  deney süresince erteleyin.
 
 ## 1. Sunucu (bir kez)
 
-`.env` dosyasında:
+`.env` dosyasında (önce yedek alın: `copy .env .env.deney3-yedek`):
 
 ```
 Seed__LoadTestCandidates=50
@@ -35,17 +41,50 @@ VISION_WORKERS=4
 VISION_ORT_THREADS=1
 API_BIND=0.0.0.0
 RateLimiting__AuthPerMinute=1000
+Retention__Enabled=false
 ```
 
-Son iki satır Y6'dan (K-60): API'nin 8080 portu varsayılan olarak yalnızca sunucunun kendisine açık; Locust ayrı
-bilgisayardan geldiği için ağa açılıyor. Sanal adaylar tek IP'den giriş yaptığı için kimlik doğrulama uçlarının
-IP başına sınırı (dakikada 30) deney süresince yükseltiliyor. Deneyden sonra iki satırı silin.
+`API_BIND` ve `RateLimiting__AuthPerMinute` Y6'dan (K-60): API'nin 8080 portu varsayılan olarak yalnızca sunucunun
+kendisine açık; Locust ayrı bilgisayardan geldiği için ağa açılıyor. Sanal adaylar tek IP'den giriş yaptığı için
+kimlik doğrulama uçlarının IP başına sınırı (dakikada 30) deney süresince yükseltiliyor.
+
+`Retention__Enabled=false`: deneyin sınavları 1 gün saklanıyor (K-55) ve saklama görevi API açıldıktan 1 dk sonra,
+ardından günde bir çalışıyor. Koşular güne yayılırsa ya da analiz ertesi gün yapılırsa ilk koşuların olayları
+silinir; görev ölçüm ve analiz bitene kadar kapalı kalır.
+
+**Docker'ın kaynakları (kart: 8 çekirdek, 16 GB):** sunucuda daha fazla çekirdek varsa Docker Desktop (WSL 2)
+`%USERPROFILE%\.wslconfig` ile sınırlanır, sonra `wsl --shutdown` ve Docker Desktop yeniden açılır:
+
+```
+[wsl2]
+processors=8
+memory=12GB
+```
+
+`docker info --format "{{.NCPU}} {{.MemTotal}}"` 8 çekirdek göstermeli. 16 GB'lık bilgisayarda Windows'a da bellek
+kalması için Docker'a 12 GB veriliyor; raporda ölçüm ortamı bu değerlerle yazılır.
 
 `docker compose up -d --build`. API açılışta `deney01…deney50@aiguard.local` hesaplarını açar (yalnızca
 Development); günlükte "Deney 3 için 50 sanal aday açıldı" görünür. Şifreleri `.env`'deki `Seed__DefaultPassword`.
 
-Locust bilgisayarının API'ye ulaşabilmesi için sunucunun güvenlik duvarında 8080 açık olmalı. Vision dışarıya
-açılmaz (E1b); sanal adaylar yalnızca API'yle konuşur.
+**Güvenlik duvarı ve saat sunucusu (yönetici PowerShell, bir kez):** Locust bilgisayarı API'ye 8080'den ulaşır ve
+saat farkını sunucuya NTP sorusuyla ölçer (3. adım); Windows varsayılan olarak NTP sorusuna yanıt vermiyor.
+
+```powershell
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\TimeProviders\NtpServer -Name Enabled -Value 1
+Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Config -Name AnnounceFlags -Value 5
+Set-Service w32time -StartupType Automatic; Start-Service w32time
+w32tm /config /manualpeerlist:"time.windows.com,0x9" /syncfromflags:manual /reliable:yes /update
+Restart-Service w32time; w32tm /resync /force
+New-NetFirewallRule -DisplayName "AI-Guard Deney 3 API (TCP 8080)" -Direction Inbound -Action Allow -Protocol TCP `
+  -LocalPort 8080 -Profile Private -RemoteAddress LocalSubnet
+New-NetFirewallRule -DisplayName "AI-Guard Deney 3 NTP (UDP 123)" -Direction Inbound -Action Allow -Protocol UDP `
+  -LocalPort 123 -Profile Private -RemoteAddress LocalSubnet
+```
+
+Denetim: sunucuda `w32tm /stripchart /computer:127.0.0.1 /samples:3 /dataonly` yanıt vermeli; Locust bilgisayarında
+`curl.exe http://SUNUCU:8080/health` 200 dönmeli. `SUNUCU` sunucunun o ağdaki IPv4 adresi (`ipconfig`). Vision
+dışarıya açılmaz (E1b); sanal adaylar yalnızca API'yle konuşur.
 
 ## 2. Locust bilgisayarı (bir kez)
 
@@ -105,7 +144,7 @@ Analiz sunucuda çalışır: PostgreSQL portu yalnızca sunucunun kendisine aç�
 `sonuclar/` klasörünü sunucuya kopyalayın ve sunucudaki `kaynak.csv`'yi aynı yere koyun.
 
 ```powershell
-$env:DENEY3_DB = "Host=localhost;Port=5432;Database=aiguard;Username=...;Password=..."
+$env:DENEY3_DB = "Host=127.0.0.1;Port=5432;Database=aiguard;Username=...;Password=..."
 .venv\Scripts\python analiz.py --sonuclar sonuclar --kaynak sonuclar\kaynak.csv --saat-farki-ms 12
 ```
 
@@ -119,6 +158,17 @@ $env:DENEY3_DB = "Host=localhost;Port=5432;Database=aiguard;Username=...;Passwor
 - `ozet.md` ve grafikler (`*.png`): rapora (A7) aktarılacak tablolar.
 
 `eslesen_olay`, `olculebilir_olay`'dan belirgin azsa saat farkı yanlış verilmiştir.
+
+## 6. Deneyden sonra (sunucu)
+
+Analiz çıktıları alındıktan sonra:
+
+- `.env`'i yedekten geri yükleyin (`copy .env.deney3-yedek .env`) ve `docker compose up -d`. Saklama görevi yeniden
+  açılır ve 1 dk içinde deneyin olaylarını ve kanıt karelerini siler (saklama 1 gün, K-55); API yine yalnızca bu
+  bilgisayara açık, giriş sınırı dakikada 30.
+- `%USERPROFILE%\.wslconfig`'i silip `wsl --shutdown`.
+- Güvenlik duvarı kurallarını kaldırın: `Remove-NetFirewallRule -DisplayName "AI-Guard Deney 3*"` (yönetici).
+- Uyku ayarını eski hâline getirin (ör. `powercfg /change standby-timeout-ac 5`).
 
 ## Testler
 
