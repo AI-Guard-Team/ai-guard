@@ -162,8 +162,10 @@ Gönüllü rızasını istediği zaman geri çekebilir ([aydınlatma metni](aydi
 
 1. Sorumlu kişi talebi aldığı gün P kodunu kimlik listesinden bulur ve kaydı yapan operatöre haber verir.
 2. O koda ait **bütün dosyalar** her yerden silinir: `.mkv`, `_zaman.csv`, `_meta.json`, `_etiket*.csv`,
-   `_etiket_*_notlar.txt`; toplama diskindeki ve ikinci etiketleme kabındaki kopyalar dahil. Analizlerde kullanılan
-   ara dosyalarda ve `etiketleyenler.csv`'de o kodun satırları da silinir.
+   `_etiket_*_notlar.txt`, D7 analizinin `_olcum.jsonl` ve `_sistem.csv`'si; toplama diskindeki ve ikinci etiketleme
+   kabındaki kopyalar dahil. `etiketleyenler.csv`'de ve analizin oturum raporlarında (`deney2_analiz.md`,
+   `deney2_analiz_oturumlar.csv`) o kodun satırları da silinir; analiz yeniden çalıştırılırsa bu iki dosya baştan
+   yazılır.
 3. Kimlik listesinde ad ve iletişim silinir; satırda yalnızca "P07 – geri çekildi – <tarih> – silindi" kalır (kod
    yeniden kullanılmasın ve silmenin yapıldığı izlenebilsin).
 4. Gönüllüye silindiği bildirilir (en geç 30 gün içinde, KVKK m. 13).

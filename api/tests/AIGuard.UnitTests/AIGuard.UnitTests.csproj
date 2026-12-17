@@ -29,6 +29,7 @@
     <ProjectReference Include="..\..\src\AIGuard.Infrastructure\AIGuard.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\AIGuard.Application\AIGuard.Application.csproj" />
     <ProjectReference Include="..\..\src\AIGuard.Api\AIGuard.Api.csproj" />
+    <ProjectReference Include="..\..\tools\AIGuard.Deney2Replay\AIGuard.Deney2Replay.csproj" />
   </ItemGroup>
 
 </Project>

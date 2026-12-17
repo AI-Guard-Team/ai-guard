@@ -57,6 +57,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Deney 2 kayıtları | Kamera + mikrofon tek PyAV girdisi, aygıt damgalarıyla MKV (H.264 + PCM); senaryo kurallardan üretiliyor, B = A'nın tersi, tek kimlik A; ekranda rıza, repo dışına yazım; etiket session_id,event_type,start_sec,end_sec (K-56) |
 | Deney 2 ikinci etiketleme | İki kişi bağımsız `_etiket_1/_2.csv`; `compare_labels` D7 kuralıyla (±2 sn örtüşme) eşleştirir, uyum ve 1 sn'lik dilimlerde kappa verir; oturumların %30'u; uzlaşılan dosya `_etiket.csv` (K-57) |
 | Deney 1 değerlendirmesi | Servisin fonksiyonları aynı süreçte (eşdeğerlik testi), eşik `config.yaml`'dan; yakalanamayanlar ISO tarzı (birincil) ve sistem düzeyinde (ikincil); APCER_max kartın üç grubundan, ACER boş grupta tanımsız; Normal–Dark 2×2 (Yates, gerekirse Fisher); H1 iki kısımlı ve yönlü; CelebA-Spoof resmî kaynaktan, repo dışında (K-58) |
+| Deney 2 analizi | Kayıt tarayıcıdaki gibi ölçülüyor (saniyede bir JPEG kare, 1 sn'lik WebM/Opus), servisin fonksiyonları aynı süreçte; olayları API'nin gerçek C# kuralları üretiyor (`AIGuard.Deney2Replay`, veritabanısız); eşleştirme `compare_labels` ile; SPEECH bölünmesi ve fısıltı ayrı; recall/precision senaryolu, saatlik yanlış alarm temiz oturumlardan; repoya yalnızca toplu tablo (K-61) |
 
 ---
 
@@ -1785,6 +1786,33 @@ Y6'da OWASP Top 10 (2021) kategorileri kodda tek tek incelendi; bağımlılıkla
 | Açıklı bağımlılıklar güncellendi: vision `fastapi` 0.165.2 (Starlette 1.10), test projelerinde `System.Net.Http` 4.3.4 ve `System.Text.RegularExpressions` 4.3.1, `SignalR.Client`/`Mvc.Testing` 8.0.34, npm geliştirme araçları; web imajı Node 24 ve nginx 1.30 | A06. Node 20'nin desteği Nisan 2026'da bitti; CI zaten Node 24 kullanıyordu |
 
 Deneme ve rapor: `docs/y6-guvenlik-testleri.md`.
+
+## K-61 · Deney 2 analizi: kayıtların sistemden geçirilmesi ve H2 (D7)
+
+Kart D7, H2 (Öneri Formu 1.1). Kod: `vision/deney2/` (`analyze.py` komut, `measure.py` ölçüm, `replay.py` C# aracının çağrılması, `evaluate.py` eşleştirme ve metrikler, `report.py` tablolar), `api/tools/AIGuard.Deney2Replay` (olay kuralları). Testler `vision/tests/test_deney2_{evaluate,measure,analyze}.py`, `api/tests/AIGuard.UnitTests/Deney2`. Kullanım: `docs/deney2/README.md`, "Analiz (D7)". Ek paketler `requirements-deney.txt` (statsmodels, scipy); .NET 8 SDK.
+
+| Karar | Gerekçe |
+|---|---|
+| Kayıt tarayıcının gönderdiği biçimde ölçülür: k = 1, 2, … sn'de "zamanı ≤ k olan son kare" JPEG 0,8 (≤ 640 px); [k − 1, k) ses parçası ayrı bir WebM/Opus dosyası (32 kbit/sn), k anında alınmış sayılır. Her k'de önce ses, sonra kare | `mediaMonitor.ts` (saniyede 1 kare, 1 sn'lik parça) ve `mediaCapture.ts` (JPEG 0,8, Opus 32 kbit/sn) ile aynı; analiz sistemin gördüğünü görsün |
+| Ölçüm servisin kendi fonksiyonlarıyla, aynı süreçte (`frame_service.analyze`, `audio_service.analyze`); görevler `face`, `pose`, `phone`; `identity` yok. Eşdeğerlik testi: sahte modellerle betik ve uç aynı değerleri veriyor | K-58'deki yöntem. Rıza metni yüz şablonunu yasaklıyor (README D7 notu 7) |
+| Olayları API'nin gerçek C# kodu üretir: `AIGuard.Deney2Replay` `CameraMonitor` ve `CameraEpisodeCloser`'ı, önceden hesaplanmış ölçümü döndüren sahte görüntü servisi ve bellekte toplayan depolamayla çalıştırır; şifreleme anahtarı "yok" verildiği için kimlik kontrolü kapalı. Kaydın sonu teslim gibi (`sessionEnd`). Python'da kural yok | Yeniden yazılan kurallar API'den sessizce ayrılabilirdi. `CameraMonitor` yalnızca arayüzlere bağlı; veritabanı, Docker ve gerçek zamanlı oynatma gerekmiyor. Bütün API'yi Docker'da çalıştırmak hem gerçek zamanlı oynatma (~20 saat; sunucu kendi saatini kullanıyor) hem de yüz kaydı (rıza metnine aykırı) isterdi. Proje sln'de; CI derliyor, kurallar değişirse araç da onları kullanır |
+| Telefon her karede ölçülür, hangi ölçümün kullanılacağına `CameraMonitor` karar verir (son telefon ölçümünden ≥ 3 sn) | Zamanlama da API'nin kodundan gelsin |
+| Python ile C# arasında JSONL ölçüm dosyası (`<session_id>_olcum.jsonl`: başlık, satırlar, `end`); ortak sentetik örnek (`vision/tests/deney2_ornek`) iki dilin testinde de kullanılıyor | Biçim sözleşmesi iki tarafta da sınanıyor |
+| Eşleştirme `compare_labels.match_type` ve `overlaps` ile (±2 sn, bire bir); sistem çıktısı `read_labels` ile okunur, tek ölçümlük bölümün süresi 0 olabilir (`allow_zero_length`) | Kopya kural yok; E7'deki uyum ölçüsüyle aynı ölçek |
+| Bölünme: aynı etikete denk gelen ek SPEECH bölümü yanlış alarm sayılmaz. Ana sonuçlarda yalnızca SPEECH (README D7 notu 2); bütün türlere uygulanmış hâli duyarlılık tablosunda | Konuşmadaki ≥ 1 sn duraklama bölümü böler; diğer türlerde etki ayrıca görülsün |
+| Fısıltı iki aşamalı: sistemin SPEECH olayları önce SPEECH etiketleriyle, artanlar SPEECH_WHISPER etiketleriyle eşleşir, hâlâ artan yanlış alarmdır. Fısıltıyı yakalayan olay yanlış alarm değil ama H2'nin SPEECH recall'una girmez | H2 "normal ses düzeyi" diyor; fısıltıda gerçekten biri konuşuyor |
+| Recall, precision ve F1 senaryolu oturumlardan (Wilson %95); saatlik yanlış alarm temiz oturumlardan, payda videonun ölçülen süresi (Poisson kesin %95). Temiz oturumdaki etiketli gerçek olay yanlış alarm değil. H2'de GAZE_AWAY yalnızca ≥ 5 sn süren etiketlerle; karar nokta tahminine göre, aralık yanında | README D7 notu 4; yanlış alarm bir oran değil sayım. H2 "en az 5 saniye süren bakış sapması" diyor |
+| Etiket: `_etiket.csv` (uzlaşılmış), yoksa `_etiket_1.csv`; `_etiket_2.csv` olup uzlaşma yapılmamışsa ve etiket yoksa oturum atlanıp listelenir. `--root` yalnızca klasörün kendisi (ayar\\, hatali\\ girmez); aynı oturum iki kez (aynı gönüllünün A ve B kaydı dahil) hata. `--exclude` duyarlılık analizi için | K-57, K-59; ayar kopyaları ve hatalı kayıtlar sonuca karışmasın |
+| Ölçüm dosyası önce `.tmp`, bitince yerine; başlıkta eşiklerin ve model dosyalarının sha256'sı, videonun boyutu ve değişme zamanı. Uyuşan dosya yeniden ölçülmez, uyuşmayanın üzerine `--yeniden-olc` olmadan yazılmaz | 50 gönüllüde ilk çalıştırma ~1–1,5 saat; yarıda kesilen ölçüm tamamlanmış görünmesin |
+| Ara dosyalar (`_olcum.jsonl`, `_sistem.csv`, `deney2_analiz.md`, `deney2_analiz_oturumlar.csv`) videoların yanında; `--root` repo içindeyse komut çalışmaz. Repoya yalnızca P kodu içermeyen toplu tablo (`docs/deney2/sonuclar.md`); `--md` repo içinde başka yere yazmaz | Kayıttan türetilmiş, oturum kimliği içeren dosyalar şifreli diskte kalır (K-56). Geri çekmede bunlar da silinir (kayıt protokolü 7. bölüm) |
+| Eşikler değişmez: `config.yaml` ve `CameraMonitorOptions` varsayılanları | H2 sistemin mevcut ayarlarıyla ölçülüyor |
+
+**Sınırlılıklar.**
+- Tarayıcının ses işlemesi (yankı engelleme, gürültü bastırma, otomatik kazanç; `getUserMedia({ audio: true })`) taklit edilmiyor; kayıt aygıttan ham alındı. Fısıltıda gerçek tarayıcı farklı sonuç verebilir.
+- Kare çift sıkıştırılıyor (kayıtta H.264, analizde JPEG); tarayıcı canlı görüntüden tek JPEG alıyor.
+- Kare anları tam saniyelerde; tarayıcıda gönderimin evresi rastgele. Fark ±2 sn toleransın çok altında.
+- Aynı gönüllünün aynı türdeki iki tekrarı bağımsız değil; Wilson aralığı bunu hesaba katmıyor.
+- Ağ gecikmesi, sıra dışı gelen ses sonuçları ve vision hataları (MONITORING_GAP) süreç içinde oluşmuyor; bunlar Deney 3'ün (K-55) konusu.
 
 ## Açık konular
 

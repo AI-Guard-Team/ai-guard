@@ -1,0 +1,82 @@
+{"kind": "header", "version": 1, "sessionId": "P01_senaryolu_A", "durationSec": 40.0, "note": "Sentetik örnek (D7, K-61): gerçek kayıttan değil. vision/tests/test_deney2_measure.py ve api/tests/AIGuard.UnitTests/Deney2 kullanır."}
+{"kind": "audio", "t": 1.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 1.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 2.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 2.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 3.0, "status": "ok", "speech": true, "prob": 0.92, "speechSec": 0.8, "durationSec": 1.0}
+{"kind": "frame", "t": 3.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 4.0, "status": "ok", "speech": true, "prob": 0.92, "speechSec": 0.8, "durationSec": 1.0}
+{"kind": "frame", "t": 4.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 5.0, "status": "ok", "speech": true, "prob": 0.92, "speechSec": 0.8, "durationSec": 1.0}
+{"kind": "frame", "t": 5.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 6.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 6.0, "status": "ok", "faceCount": 0, "yaw": null, "pitch": null, "gazeAway": null, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 7.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 7.0, "status": "ok", "faceCount": 0, "yaw": null, "pitch": null, "gazeAway": null, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 8.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 8.0, "status": "ok", "faceCount": 0, "yaw": null, "pitch": null, "gazeAway": null, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 9.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 9.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 10.0, "status": "ok", "speech": true, "prob": 0.92, "speechSec": 0.8, "durationSec": 1.0}
+{"kind": "frame", "t": 10.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 11.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 11.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 12.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 12.0, "status": "ok", "faceCount": 0, "yaw": null, "pitch": null, "gazeAway": null, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 13.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 13.0, "status": "ok", "faceCount": 0, "yaw": null, "pitch": null, "gazeAway": null, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 14.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 14.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 15.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 15.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 16.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 16.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 17.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 17.0, "status": "ok", "faceCount": 0, "yaw": null, "pitch": null, "gazeAway": null, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 18.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 18.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 19.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 19.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 20.0, "status": "ok", "speech": true, "prob": 0.92, "speechSec": 0.8, "durationSec": 1.0}
+{"kind": "frame", "t": 20.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 21.0, "status": "ok", "speech": true, "prob": 0.92, "speechSec": 0.8, "durationSec": 1.0}
+{"kind": "frame", "t": 21.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 22.0, "status": "invalid_audio"}
+{"kind": "frame", "t": 22.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 23.0, "status": "ok", "speech": true, "prob": 0.92, "speechSec": 0.8, "durationSec": 1.0}
+{"kind": "frame", "t": 23.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 24.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 24.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 25.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 25.0, "status": "ok", "faceCount": 2, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 26.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 26.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": true, "confidence": 0.81}}
+{"kind": "audio", "t": 27.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 27.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": true, "confidence": 0.81}}
+{"kind": "audio", "t": 28.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 28.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": true, "confidence": 0.81}}
+{"kind": "audio", "t": 29.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 29.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": true, "confidence": 0.81}}
+{"kind": "audio", "t": 30.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 30.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": true, "confidence": 0.81}}
+{"kind": "audio", "t": 31.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 31.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": true, "confidence": 0.81}}
+{"kind": "audio", "t": 32.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 32.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 33.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 33.0, "status": "invalid_image"}
+{"kind": "audio", "t": 34.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 34.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 35.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 35.0, "status": "ok", "faceCount": 1, "yaw": 3.0, "pitch": 1.5, "gazeAway": false, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 36.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 36.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 37.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 37.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 38.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 38.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 39.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 39.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "audio", "t": 40.0, "status": "ok", "speech": false, "prob": 0.03, "speechSec": 0.0, "durationSec": 1.0}
+{"kind": "frame", "t": 40.0, "status": "ok", "faceCount": 1, "yaw": 42.5, "pitch": 1.5, "gazeAway": true, "phone": {"detected": false, "confidence": 0.02}}
+{"kind": "end", "lines": 80}
