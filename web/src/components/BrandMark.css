@@ -28,8 +28,8 @@
   height: 2.75rem;
 }
 
-/* Uçuş bitene kadar köşedeki mühür gizli; yerine oturunca belirir. */
-html[data-logo-flight] .brand-mark img {
+/* Uçuş bitene kadar yuva tamamen gizli (siyah daire görünmesin); yer kaplamaya devam eder. */
+html[data-logo-flight] .brand-mark {
   opacity: 0;
 }
 
