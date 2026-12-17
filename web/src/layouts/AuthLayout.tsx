@@ -87,7 +87,8 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
         <AuthOrbit />
         <motion.div
           className="auth-aside-brand"
-          initial={playIntro ? { opacity: 0, x: -24 } : false}
+          // Logo uçuşu varken marka yerinde kalsın; soldan kayma uçuş hedefini bozar.
+          initial={playIntro && !document.documentElement.hasAttribute('data-logo-flight') ? { opacity: 0, x: -24 } : false}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, ease: EASE }}
         >

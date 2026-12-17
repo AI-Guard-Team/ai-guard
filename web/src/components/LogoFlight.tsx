@@ -10,6 +10,11 @@ interface LogoFlightProps {
 /** Bu sekmede bir kez oynar. Karar modülde durur; StrictMode ikinci kurulumda da aynı kalır. */
 let flightAllowed = import.meta.env.MODE !== 'test'
 
+const APPEAR_MS = 500
+const HOLD_MS = 600
+const FLY_MS = 800
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+
 function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
@@ -27,8 +32,15 @@ function visibleDock(): HTMLElement | null {
   return null
 }
 
+function finishFlight(settle?: () => void) {
+  flightAllowed = false
+  document.documentElement.removeAttribute('data-logo-flight')
+  settle?.()
+}
+
 /**
  * Sayfa açılışı: mühür ortada belirir, sonra kenardaki marka yerine uçar.
+ * Hedef konum uçuş anında ölçülür; yuva uçuş bitene kadar tamamen gizlidir.
  * Testte ve azaltılmış harekette oynatılmaz.
  */
 export function LogoFlight({ onSettle }: LogoFlightProps) {
@@ -50,73 +62,86 @@ export function LogoFlight({ onSettle }: LogoFlightProps) {
     }
 
     let cancelled = false
-    let animation: Animation | undefined
+    let appearAnimation: Animation | undefined
+    let flyAnimation: Animation | undefined
     let veilAnimation: Animation | undefined
+    let flyTimer = 0
+
     const frame = requestAnimationFrame(() => {
-      const dock = visibleDock()
       const badge = document.querySelector<HTMLElement>('.logo-flight')
       const veil = document.querySelector<HTMLElement>('.logo-flight-veil')
       if (cancelled) return
-      if (!dock || !badge) {
-        flightAllowed = false
-        document.documentElement.removeAttribute('data-logo-flight')
+      if (!badge || !visibleDock()) {
+        finishFlight(settle.current)
         setDone(true)
-        settle.current?.()
         return
       }
 
       flightAllowed = false
-      const from = badge.getBoundingClientRect()
-      const to = dock.getBoundingClientRect()
-      const dx = to.left + to.width / 2 - (from.left + from.width / 2)
-      const dy = to.top + to.height / 2 - (from.top + from.height / 2)
-      const scale = to.width / from.width
-      // Belirme, ortada duruş, sonra kenara uçuş. Duruş uzun: mühür okunabilsin.
-      const appear = 500
-      const hold = 2000
-      const fly = 800
-      const total = appear + hold + fly
-      const held = (appear + hold) / total
-      if (veil) {
-        veilAnimation = veil.animate(
-          [
-            { opacity: 1, offset: 0 },
-            { opacity: 1, offset: held },
-            { opacity: 0, offset: 1 },
-          ],
-          { duration: total, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
-        )
-      }
-      animation = badge.animate(
+      appearAnimation = badge.animate(
         [
-          { transform: 'translate(-50%, -50%) scale(0.86)', opacity: 0, offset: 0 },
-          { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: appear / total },
-          { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: (appear + hold) / total },
-          {
-            transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${scale})`,
-            opacity: 1,
-            offset: 1,
-          },
+          { transform: 'translate(-50%, -50%) scale(0.86)', opacity: 0 },
+          { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
         ],
-        { duration: total, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+        { duration: APPEAR_MS, easing: EASE, fill: 'forwards' },
       )
-      void animation.finished
-        .then(() => {
-          if (cancelled) return
-          document.documentElement.removeAttribute('data-logo-flight')
+
+      // Uçuş hedefi, yuva yerine oturduktan sonra ölçülür; giriş kayması eski konumu kilitlemesin.
+      flyTimer = window.setTimeout(() => {
+        if (cancelled) return
+        const dock = visibleDock()
+        if (!dock) {
+          finishFlight(settle.current)
           setDone(true)
-          settle.current?.()
-        })
-        .catch(() => {
-          // Sayfa değişince animasyon iptal edilir; köşedeki mühür görünür kalır.
-          document.documentElement.removeAttribute('data-logo-flight')
-        })
+          return
+        }
+
+        const from = badge.getBoundingClientRect()
+        const to = dock.getBoundingClientRect()
+        const dx = to.left + to.width / 2 - (from.left + from.width / 2)
+        const dy = to.top + to.height / 2 - (from.top + from.height / 2)
+        const scale = to.width / from.width
+
+        if (veil) {
+          veilAnimation = veil.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: FLY_MS,
+            easing: EASE,
+            fill: 'forwards',
+          })
+        }
+
+        flyAnimation = badge.animate(
+          [
+            { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+            {
+              transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${scale})`,
+              opacity: 1,
+            },
+          ],
+          { duration: FLY_MS, easing: EASE, fill: 'forwards' },
+        )
+
+        void flyAnimation.finished
+          .then(() => {
+            if (cancelled) return
+            // Önce yuva görünsün, sonra uçan mühür kaldırılsın; boş daire ya da kayma olmasın.
+            finishFlight(settle.current)
+            requestAnimationFrame(() => {
+              if (!cancelled) setDone(true)
+            })
+          })
+          .catch(() => {
+            finishFlight()
+          })
+      }, APPEAR_MS + HOLD_MS)
     })
 
     return () => {
       cancelled = true
       cancelAnimationFrame(frame)
-      animation?.cancel()
+      window.clearTimeout(flyTimer)
+      appearAnimation?.cancel()
+      flyAnimation?.cancel()
       veilAnimation?.cancel()
     }
   }, [play])
