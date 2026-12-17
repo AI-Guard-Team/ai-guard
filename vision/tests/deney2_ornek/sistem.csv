@@ -1,0 +1,8 @@
+session_id,event_type,start_sec,end_sec
+P01_senaryolu_A,SPEECH,2.0,5.0
+P01_senaryolu_A,FACE_MISSING,6.0,8.0
+P01_senaryolu_A,GAZE_AWAY,15.0,20.0
+P01_senaryolu_A,SPEECH,19.0,23.0
+P01_senaryolu_A,MULTIPLE_FACES,25.0,25.0
+P01_senaryolu_A,PHONE,28.0,31.0
+P01_senaryolu_A,GAZE_AWAY,36.0,40.0
