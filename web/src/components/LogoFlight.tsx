@@ -39,7 +39,9 @@ export function LogoFlight({ onSettle }: LogoFlightProps) {
   })
   const [done, setDone] = useState(false)
   const settle = useRef(onSettle)
-  settle.current = onSettle
+  useEffect(() => {
+    settle.current = onSettle
+  }, [onSettle])
 
   useEffect(() => {
     if (!play) {
