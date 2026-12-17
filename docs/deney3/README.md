@@ -108,7 +108,9 @@ Düzeltme (K-55) iki adımda:
 
 Sonuçlar:
 
-- 60 koşunun hepsinde **olayların tamamı** tek bir bantta tutarlı: 10 680 / 10 680 eşleşti.
+- 60 koşunun hepsinde **olayların tamamı** tek bir bantta tutarlı: 10 680 / 10 680 eşleşti. Bu, kestirimin kendi
+  ölçütü (band zaten eşleşmeyi en çoğa çıkaran fark); bağımsız bir sağlama değil, yalnızca olayların hepsinin tek
+  bir farkla açıklanabildiğini gösteriyor. Asıl sağlama, aşağıdaki uç noktalarda `w32tm` ölçümleriyle uyum.
 - Band genişliği 14–38 ms (medyan 23); belirsizlik en çok ±19 ms, medyan ±12 ms.
 - Kestirilen fark gece boyunca düzgün bir eğri çiziyor: 136 → 56 → 100 ms. Uçları ölçülen değerlerle tutarlı
   (ilk koşu bandı 129–143, ölçülen 144,5; son koşu bandı 86–113, ölçülen 94,8).
