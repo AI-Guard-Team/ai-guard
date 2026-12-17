@@ -111,8 +111,12 @@ def session_duration(session_id: str) -> float:
     return TOTAL_SEC if m.group(2).startswith("senaryolu") else CLEAN_TOTAL_SEC
 
 
-def read_labels(path: Path, expected_session: str | None = None) -> tuple[str, list[Label]]:
-    """Etiket dosyasını okur ve yönergedeki kurallara göre doğrular; ilk hatada LabelError."""
+def read_labels(path: Path, expected_session: str | None = None,
+                allow_zero_length: bool = False) -> tuple[str, list[Label]]:
+    """Etiket dosyasını okur ve yönergedeki kurallara göre doğrular; ilk hatada LabelError.
+
+    allow_zero_length: sistem çıktısı (D7, `_sistem.csv`) için. Tek ölçümlük bölümün süresi 0'dır (K-45), yani
+    başlangıç = bitiş olabilir. Etiketlerde her zaman başlangıç < bitiş."""
     try:
         text = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as e:
@@ -147,8 +151,9 @@ def read_labels(path: Path, expected_session: str | None = None) -> tuple[str, l
             start, end = float(start_txt), float(end_txt)
         except ValueError as e:
             raise LabelError(f"{where}: zaman sayı değil ({start_txt!r}, {end_txt!r}); ondalık ayırıcı nokta olmalı") from e
-        if not 0 <= start < end:
-            raise LabelError(f"{where}: başlangıç {start}, bitiş {end}; 0 ≤ başlangıç < bitiş olmalı")
+        if not (0 <= start <= end if allow_zero_length else 0 <= start < end):
+            rule = "0 ≤ başlangıç ≤ bitiş" if allow_zero_length else "0 ≤ başlangıç < bitiş"
+            raise LabelError(f"{where}: başlangıç {start}, bitiş {end}; {rule} olmalı")
         if duration is not None and end > duration + LABEL_PRECISION_SEC:
             raise LabelError(f"{where}: bitiş {end} sn, oturum {duration} sn")
         if labels and start < labels[-1].start_sec:
