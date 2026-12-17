@@ -6,6 +6,7 @@ import { logout } from '../api/auth'
 import { ROLE_LABEL, ROLE_MENU, type Role } from '../auth/roles'
 import { useAuth } from '../auth/useAuth'
 import { BrandMark } from '../components/BrandMark'
+import { LogoFlight } from '../components/LogoFlight'
 import { IconTile } from '../components/IconTile'
 import { RouteErrorBoundary } from '../components/RouteErrorBoundary'
 import { RouteFallback } from '../components/RouteFallback'
@@ -98,7 +99,11 @@ export function AppShell() {
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => stored(COLLAPSE_KEY) === '1')
-  const [onboardingOpen, setOnboardingOpen] = useState(() => (user ? shouldShowOnboarding(user.role) : false))
+  // Tanıtım, logo yerine oturduktan sonra açılır; açılış animasyonunun üstünü örtmesin.
+  const [onboardingOpen, setOnboardingOpen] = useState(false)
+  const settleLogo = useCallback(() => {
+    if (user && shouldShowOnboarding(user.role)) setOnboardingOpen(true)
+  }, [user])
   // Testlerde arka planda istek atılmaz (sayfa testlerinin fetch sayımını bozmasın); zilin kendi testi var.
   const notifications = useNotifications(import.meta.env.MODE === 'test' ? undefined : user?.id)
 
@@ -152,6 +157,7 @@ export function AppShell() {
 
   return (
     <div className="app-shell" data-menu-open={menuOpen || undefined} data-collapsed={collapsed || undefined}>
+      <LogoFlight onSettle={settleLogo} />
       <header className="app-topbar">
         <button
           type="button"
@@ -164,12 +170,12 @@ export function AppShell() {
           {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           {notifications.unread > 0 && !menuOpen ? <span className="app-menu-dot" aria-hidden="true" /> : null}
         </button>
-        <BrandMark tone="light" />
+        <BrandMark anchor tone="light" />
       </header>
 
       <aside id="app-sidebar" className="app-sidebar">
         <div className="app-sidebar-brand">
-          <BrandMark subtitle={m.portal[user.role]} />
+          <BrandMark anchor subtitle={m.portal[user.role]} />
         </div>
 
         <nav className="app-nav" aria-label={m.mainMenu}>

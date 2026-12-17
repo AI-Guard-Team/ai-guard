@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
+import { BrandMark } from './BrandMark'
 import { Button } from './Button'
 import { Input } from './Input'
 import { Modal } from './Modal'
@@ -11,6 +12,14 @@ import { ToastProvider } from './ToastProvider'
 import { useToast } from './useToast'
 
 describe('ortak bileşenler', () => {
+  it('Marka adını ve mühür görselini gösterir', () => {
+    render(<BrandMark subtitle="Yönetim paneli" />)
+
+    expect(screen.getByText('AI-Guard')).toBeInTheDocument()
+    expect(screen.getByText('Yönetim paneli')).toBeInTheDocument()
+    expect(document.querySelector('.brand-mark img')).toHaveAttribute('src', expect.stringContaining('logo'))
+  })
+
   it('Button tıklamayı iletir ve varyant sınıfını taşır', async () => {
     const user = userEvent.setup()
     let clicked = false
