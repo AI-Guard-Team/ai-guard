@@ -4,16 +4,33 @@
   gap: var(--space-3);
 }
 
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 12px;
-  background: var(--gradient-brand);
-  color: var(--palette-navy-deep);
-  box-shadow: 0 6px 16px -6px rgb(167 139 250 / 60%);
+/* Mührün tuvali kare; daire ortada. Ölçek, daireyi rozetin kenarına getirir. */
+.logo-badge {
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #0b0f19;
   flex-shrink: 0;
+}
+
+.logo-badge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 48%;
+  transform: scale(1.79);
+  transform-origin: center;
+}
+
+.brand-mark {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* Uçuş bitene kadar köşedeki mühür gizli; yerine oturunca belirir. */
+html[data-logo-flight] .brand-mark img {
+  opacity: 0;
 }
 
 .brand-text {

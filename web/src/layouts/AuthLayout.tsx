@@ -3,6 +3,7 @@ import { motion } from 'motion/react'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { BrandMark } from '../components/BrandMark'
+import { LogoFlight } from '../components/LogoFlight'
 import { LanguageToggle } from '../components/LanguageToggle'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { defineMessages, useMessages } from '../i18n/messages'
@@ -81,6 +82,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
 
   return (
     <div className="auth-layout">
+      <LogoFlight />
       <aside className="auth-aside" ref={aside} onPointerMove={followPointer}>
         <AuthOrbit />
         <motion.div
@@ -89,7 +91,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.6, ease: EASE }}
         >
-          <BrandMark subtitle={m.subtitle} />
+          <BrandMark anchor subtitle={m.subtitle} />
         </motion.div>
         <div className="auth-aside-body">
           <motion.h2
@@ -136,7 +138,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
           <ThemeToggle tone="light" />
         </div>
         <div className="auth-mobile-brand">
-          <BrandMark tone="light" subtitle={m.subtitle} />
+          <BrandMark anchor tone="light" subtitle={m.subtitle} />
         </div>
         {/* Kart sağdan gelir; her giriş ekranında (giriş, şifremi unuttum, sıfırlama) yeniden. Anahtar adres:
             dil değişince kart yeniden kurulmaz, yazılan bilgiler kaybolmaz. */}
