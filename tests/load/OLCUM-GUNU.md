@@ -25,7 +25,7 @@ uyku kapalı. Yağmur'un bilgisayarında Docker açık olmalı (`DENEY3-SUNUCU.c
 2. Depoyu güncelleyin: `git fetch`, `git checkout feature/A6-deney3-olcum`, `git pull`.
 3. VeraCrypt kasasını bağlayın; harf önemli değil (E:, K: ...). Betik bütün sürücülerde `\deney3` klasörünü arar.
 4. `tests\load\DENEY3-KURULUM.cmd`'ye çift tıklayın. Yaptıkları:
-   - Python ortamı ve paketler (ilk seferde birkaç dakika), 10 videonun denetimi.
+   - Python ortamı ve paketler (ilk seferde birkaç dakika), videoların denetimi (plan 10; azsa sarı uyarı verip sürer. Deney 3 7 videoyla yapıldı, K-55).
    - Sunucuyu ağda kendisi bulur, saat farkını ölçer, prizdeyken uykuyu kapatır.
    - Şifreyi bir kez sorar (Yağmur sözlü söyler; yazarken görünmez). Sunucuda doğrulanır ve bu bilgisayarda yalnızca
      Ayşenur'un Windows hesabının açabileceği şekilde şifreli saklanır; bir daha sorulmaz.

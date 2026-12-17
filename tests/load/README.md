@@ -24,7 +24,8 @@ tıklanarak yapılıyor; bu belge betiklerin ne yaptığını anlatıyor.
   senaryolu oturum olarak çekilir, olaylar videonun içinde olur. D3 gönüllü videoları kullanılmaz: gönüllülerin rıza
   metni (`docs/deney2/aydinlatma-ve-riza-v1.md`) yalnızca olay tespitinin doğruluğunu kapsıyor ve yüz şablonu
   çıkarılmayacağını söylüyor; Deney 3'te ise kayıt fotoğrafından yüz vektörü çıkarılıyor.
-- **Video klasörü:** ekip videoları VeraCrypt kasasında ayrı bir klasöre konur (ör. `E:\deney3\`), D3 videolarıyla aynı
+- **Video klasörü:** ekip videoları VeraCrypt kasasında `\deney3\` klasörüne konur; kasanın harfi önemli değil,
+  `locust-hazirlik.ps1` bütün sürücülerde arar (aşağıdaki Python komutlarında yol elle verilir, örneklerde `E:\deney3`). D3 videolarıyla aynı
   klasöre konmaz; kodlar P90–P99, tek kod senaryo A, çift kod senaryo B (Dilan'ın kayıt rehberi). Betik klasördeki bütün videoları ada göre sıralı alır (`.mp4`, `.mkv`, `.webm`, `.avi`, `.mov`); D3 aracının
   verdiği adlar (`P07_senaryolu_A.mkv` gibi) değiştirilmeden kalabilir. Videolar repoya kopyalanmaz; betik yalnızca
   okuyup kareleri bellekte tutuyor.
