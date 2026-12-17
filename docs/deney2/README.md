@@ -2,7 +2,7 @@
 
 Kart: **D3** (gönüllü kayıtları; bu klasör kayıt aracı ve belgeler). Kayıtları kullanan kartlar: **E7** (etiketleme),
 **D7** (analiz). Kararlar: [MIMARI-KARARLAR](../MIMARI-KARARLAR.md) K-56 (kayıt), K-57 (ikinci etiketleme), K-59
-(paylaşılan etiketleme ve etiketleme aracı). Olay kuralları:
+(paylaşılan etiketleme ve etiketleme aracı), K-61 (analiz). Olay kuralları:
 [contracts.md](../contracts.md) 5. ve 6. bölüm, K-45, K-52.
 
 **H2:** "Yüz yok", "birden fazla yüz", "telefon görünür" ve "konuşma" (normal ses düzeyi) olaylarında duyarlılık
@@ -19,7 +19,9 @@ sayısı saatte 2'nin altındadır. Fısıltı ayrıca raporlanır. (Kaynak: Pro
 
 Kod: `vision/deney2/` (`record_session.py` kayıt, `check_recording.py` kayıt kontrolü, `scenario.py` ve
 `senaryo_A.csv` / `senaryo_B.csv` çizelgeler, `label_session.py` etiketleme aracı, `compare_labels.py` iki
-etiketleyenin karşılaştırması). Testler `vision/tests/test_deney2_*.py`, CI'daki vision işinde çalışır.
+etiketleyenin karşılaştırması; D7 analizi: `analyze.py`, `measure.py`, `replay.py`, `evaluate.py`, `report.py` ve
+`api/tools/AIGuard.Deney2Replay`). Testler `vision/tests/test_deney2_*.py` ve `api/tests/AIGuard.UnitTests/Deney2`,
+CI'daki vision ve api işlerinde çalışır.
 
 ## Tasarım
 
@@ -114,6 +116,45 @@ repoya girmez (`.gitignore`: `P[0-9][0-9]_*`, `*.mkv`, `*.hc`). Araç repo için
 7. Videolar sisteme yalnızca `face`, `pose`, `phone` görevleriyle gönderilir; `identity` yok (yüz tanıma şablonu
    çıkarılmaz, rıza metni). Baş dönükken `GAZE_AWAY`/`FACE_MISSING` karışması ve yüze yakın telefon ayrıca raporlanır
    (K-28, K-45).
+
+## Analiz (D7)
+
+Kayıtlar gerçek sistemden geçirilir ve sistemin olayları etiketlerle karşılaştırılır (K-61). Sonuçların toplu tablosu:
+[sonuclar.md](sonuclar.md) (analiz çalıştırılınca üretilir; P kodu içermez).
+
+**Bir kez:** .NET 8 SDK (`winget install Microsoft.DotNet.SDK.8`), `vision/.venv`'de `requirements.txt` ve
+`requirements-deney.txt`, model dosyaları (`scripts/download_models.py`).
+
+```powershell
+cd vision
+.venv\Scripts\python -m deney2.analyze --root T:\deney2
+.venv\Scripts\python -m deney2.analyze --root T:\deney2 --exclude P08_temiz --exclude-reason "gönüllü sürekli başını eğdi"
+.venv\Scripts\python -m deney2.analyze --root T:\deney2 --md ..\docs\deney2\sonuclar.md
+```
+
+1. **Oturumlar:** yalnızca `--root` klasörünün kendisindeki `<session_id>.mkv` dosyaları; `ayar\`, `hatali\` gibi alt
+   klasörlere girilmez. Aynı oturum iki kez bulunursa (ör. aynı gönüllünün hem A hem B kaydı) komut durur.
+2. **Etiket:** `<session_id>_etiket.csv`, yoksa `_etiket_1.csv`. Etiketi olmayan oturum atlanır ve "etiketsiz"
+   listelenir; `_etiket_2.csv` var ama `_etiket.csv` yoksa "uzlaşma bekleyen" listelenir. Komut durmaz.
+3. **Ölçüm:** tarayıcıdaki gibi saniyede bir kare (JPEG 0,8) ve 1 sn'lik WebM/Opus ses parçası; servisin fonksiyonları
+   (`face`, `pose`, `phone`; `identity` yok). Sonuç `<session_id>_olcum.jsonl` (yalnızca sayılar). Gönüllü başına
+   ~1–1,5 dk, 50 gönüllüde ilk çalıştırma ~1–1,5 saat; ilerleme ve kalan süre ekranda. Bitmiş ölçümler yeniden
+   yapılmaz; eşik, model ya da video değiştiyse `--yeniden-olc` gerekir.
+4. **Olaylar:** API'nin C# kuralları (`AIGuard.Deney2Replay`, veritabanı gerekmez): `<session_id>_sistem.csv`, etiketle
+   aynı biçim.
+5. **Rapor:** ekrana ve `--root`'a `deney2_analiz.md` (toplu tablo + oturum tablosu, kaçırma ve yanlış alarmların
+   zamanları) ve `deney2_analiz_oturumlar.csv`. `--md` yalnızca toplu tabloyu yazar; repo içinde yalnızca
+   `docs/deney2/sonuclar.md` kabul edilir.
+
+Sayım kuralları "D7'ye notlar"daki gibi; ayrıca:
+
+- **Fısıltı:** sistemin SPEECH olayları önce SPEECH etiketleriyle, artanlar SPEECH_WHISPER etiketleriyle eşleştirilir.
+  Fısıltıyı yakalayan SPEECH olayı yanlış alarm değildir ama H2'nin SPEECH recall'una girmez; fısıltı ayrı satırda.
+- **Bölünme:** ana sonuçlarda yalnızca SPEECH'te (not 2); bütün türlere uygulanmış hâli duyarlılık tablosunda.
+- **H2'de GAZE_AWAY** yalnızca en az 5 sn süren etiketlerle; bütün GAZE_AWAY etiketleri ayrı satırda.
+- **Güven aralıkları:** oranlarda Wilson %95; saatlik yanlış alarmda Poisson kesin %95.
+- **Tür karışması** tablosu: bir etiketle örtüşen başka türden sistem olayları (not 7: bakış/yüz kaybı, yüze yakın
+  telefon).
 
 ## Kapsam dışı
 

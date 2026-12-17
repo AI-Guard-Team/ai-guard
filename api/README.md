@@ -13,6 +13,8 @@ api/
 │   ├── AIGuard.Application/     Abstractions/, Events/ (EventService, SessionIpGuard), Risk/ (RiskCalculator)
 │   ├── AIGuard.Domain/          Entities/, Enums/, Events/EventCatalog
 │   └── AIGuard.Infrastructure/  AppDbContext, Configurations, Migrations, Interceptors, Seed, Security
+├── tools/
+│   └── AIGuard.Deney2Replay/    Deney 2 analizi (D7, K-61): ölçümleri gerçek CameraMonitor kurallarından geçirir
 └── tests/
     ├── AIGuard.UnitTests/         Veritabanı gerektirmez
     └── AIGuard.IntegrationTests/  Gerçek PostgreSQL (ConnectionStrings__Default yoksa atlanır)
