@@ -15,7 +15,7 @@ gecikmeler (`gecikmeler.csv`, 10 680 satır) repoya alınmadı; aynı komutla ye
 | Tarih | 17 Aralık 2026, 01:49 – 09:30 (60 koşu, tek gece) |
 | Sunucu | Yağmur'un bilgisayarı: i7-13700H, 16 GB, Windows 11; Docker Desktop 28.3 (WSL2), `.wslconfig` ile **8 çekirdek, 12 GB** (kartın test donanımı) |
 | Sunucu yapılandırması | Docker Compose (api, vision, postgres, web); `VISION_WORKERS=4`, `VISION_ORT_THREADS=1`; saklama görevi kapalı |
-| Yük | Ayşenur'un Windows bilgisayarı, Locust (tek süreç) |
+| Yük | Ayşenur'un bilgisayarı (sunucudan ayrı): i7-6700HQ (4 çekirdek, 8 iş parçacığı), 16 GB, Windows 10; Python 3.11, Locust 2.47 (tek süreç) |
 | Ağ | Ev modemi, Wi-Fi; iki bilgisayar aynı yerel ağda |
 | Koşullar | 10 / 25 / 50 sanal aday × 1 / 2 kare/sn × 10 tekrar = 60 koşu, sabit tohumla karışık sırada; ölçüm 5 dk |
 | Videolar | Ekibin çektiği 7 video (P92, P93, P95–P99); adaylar videoları sırayla paylaşıyor (aşağıda "Sapmalar") |
@@ -92,7 +92,10 @@ yapılandırmayla yapıldı.
 ## Saat farkı
 
 Gecikme iki bilgisayarın saatini birlikte kullanıyor (gönderim Locust'ta, `received_at` sunucuda). Ölçülen fark
-(`w32tm /stripchart`, sunucunun NTP'sine) ölçümden önce +144,5 ms, sonra +94,8 ms.
+(`w32tm /stripchart`, sunucunun NTP'sine) ölçümden önce +144,5 ms, sonra +94,8 ms. `saat_farki.csv`'de bunların
+yanında kurulum ve denetim sırasında alınan `kontrol` satırları da var; analiz yalnızca `olcum-oncesi` ve
+`olcum-sonrasi` satırlarını kullanıyor. İlk iki `kontrol` satırı (−91,0 ve −65,3 ms) bir gün önce telefon
+hotspot'unda, sunucunun ağ ayarı bitmeden alındı; ölçüm ortamını yansıtmıyor.
 
 İlk analiz iki ölçümün ortalamasını (119,7 ms) bütün koşulara uyguladı. Ölçülebilir 10 683 olaydan 1 429'u (%13)
 hiçbir kareyle eşleşmedi. Eşleşmeyenler 10 adayda %44–48, 50 adayda %2–4'tü ve hepsi bir sonraki karenin gönderiminden
@@ -144,4 +147,7 @@ Sonuçların yönü ve testlerin anlamlılığı iki yöntemde de aynı.
   boyunca tutarlı olması (ort. gecikmede ss 7 ms) ağın kayda değer bir oynama getirmediğini gösteriyor.
 - **50 aday / 2 kare/sn'de planlanan yük uygulanamadı** (%67). Bu koşulun gecikmesi saniyede ~1,35 karelik fiilî
   yükte ölçüldü.
+- **Locust bilgisayarının işlemcisi ölçülmedi.** Yükü üreten taraf darboğaz olsaydı gönderim gecikirdi. Videolar
+  Locust açılırken bir kez belleğe çözülüyor, gönderim yalnızca hazır JPEG'i ve ses parçasını yolluyor. Darboğazın
+  sunucuda olduğunu vision'ın işlemci kullanımının 4 işçinin sınırına dayanması (50 adayda ort. %317–371, en çok %429) gösteriyor.
 - K-55'teki diğer sınırlılıklar: ajan sinyali, tarayıcı olayları ve cevap gönderimi yükte yok; ses WebM/Opus.
