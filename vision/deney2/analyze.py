@@ -303,7 +303,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = validate_output_dir(args.root)
         md = check_md_path(args.md) if args.md else None
-        main_evals, sens_evals, info = analyze(root, args.exclude, args.yeniden_olc, args.limit, args.model_dir)
+        main_evals, sens_evals, info = analyze(root, args.exclude, args.yeniden_olc, args.limit, args.model_dir,
+                                               RunInfo(exclude_reason=args.exclude_reason))
     except (UsageError, AnalysisError, replay.ReplayError) as e:
         print(f"HATA: {e}", file=sys.stderr)
         return 2
