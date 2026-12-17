@@ -223,12 +223,12 @@ class Summary:
             c = self.gaze_h2 if t == "GAZE_AWAY" else self.scenario[t]
             name = f"{t} (≥ {H2_GAZE_MIN_SEC:g} sn) recall" if t == "GAZE_AWAY" else f"{t} recall"
             value = c.recall
-            rows.append(H2Row(name, f"> {target:.2f}", value, c.recall_ci, f"{c.tp}/{c.labels}",
+            rows.append(H2Row(name, f"> {target:.2f}".replace(".", ","), value, c.recall_ci, f"{c.tp}/{c.labels}",
                               None if value is None else value > target))
         rate = self.alarm_rate()
         per_hour = rate.per_hour
         rows.append(H2Row("Temiz oturumlarda yanlış alarm / saat", f"< {H2_FALSE_ALARMS_PER_HOUR:g}", per_hour,
-                          rate.ci, f"{rate.count} / {rate.hours:.2f} sa",
+                          rate.ci, f"{rate.count} / {rate.hours:.2f} sa".replace(".", ","),
                           None if per_hour is None else per_hour < H2_FALSE_ALARMS_PER_HOUR))
         return rows
 
