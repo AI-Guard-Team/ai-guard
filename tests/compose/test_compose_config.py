@@ -147,3 +147,9 @@ def test_postgres_and_api_are_published_only_on_this_computer(config: dict) -> N
     # Y6 (OWASP A05): aynı ağdaki biri veritabanına ya da nginx'i atlayarak API'ye doğrudan bağlanamasın.
     assert host_ips(config["services"]["postgres"]) == {"127.0.0.1"}
     assert host_ips(config["services"]["api"]) == {"127.0.0.1"}
+
+
+def test_retention_is_on_by_default(config: dict) -> None:
+    # A6: Retention__Enabled yalnızca Deney 3 süresince .env'de false yapılıyor; varsayılan kurulumda
+    # saklama görevi (K-32) çalışmalı.
+    assert config["services"]["api"]["environment"]["Retention__Enabled"] == "true"
