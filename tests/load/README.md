@@ -125,6 +125,10 @@ w32tm /stripchart /computer:SUNUCU /samples:10 /dataonly
 Çıkan değer sunucu saatinin Locust saatinden farkı (ör. `+00.0123456s` = +12 ms). Ortalamasını not edin; analizde
 `--saat-farki-ms` olarak verilir. Fark birkaç yüz ms'yi geçiyorsa iki bilgisayarı da yeniden eşitleyin.
 
+Windows saati eşitlemeler arasında kayıyor: Deney 3 gecesinde fark 8 saatte 145 → 55 → 100 ms oynadı, yani düşük
+yükteki gecikme (~50 ms) kadar. Bu yüzden analiz `--saat-farki-kosu` ile her koşunun farkını kendi verisinden kestirir
+(5. adım); ölçülen fark aramanın merkezi ve sağlaması olarak kalır.
+
 ## 4. Ölçüm
 
 Sunucuda, deney boyunca açık (`docker` kipinde Python dışında paket gerekmez; Docker'sız kurulumda `--kip psutil` ve
@@ -150,19 +154,25 @@ Analiz sunucuda çalışır: PostgreSQL portu yalnızca sunucunun kendisine aç�
 
 ```powershell
 $env:DENEY3_DB = "Host=127.0.0.1;Port=5432;Database=aiguard;Username=...;Password=..."
-.venv\Scripts\python analiz.py --sonuclar sonuclar --kaynak sonuclar\kaynak.csv --saat-farki-ms 12
+.venv\Scripts\python analiz.py --sonuclar sonuclar --kaynak sonuclar\kaynak.csv --saat-farki-ms 12 --saat-farki-kosu
 ```
+
+`--saat-farki-kosu`: her koşuda, ölçülen farkın ±250 ms çevresinde, olayların en çoğunun kendi karesinin gönderim–yanıt
+aralığına düştüğü fark bandı aranır ve ortası kullanılır (`saat_farkini_kestir`). Bandın üst ucunda en hızlı olayın
+gecikmesi 0, alt ucunda en yavaşınki yanıt süresi; yarı genişliği düzeltmenin belirsizliği. Bayrak verilmezse
+`--saat-farki-ms` bütün koşulara aynen uygulanır.
 
 `sonuclar/analiz/` altında:
 
-- `kosular.csv`: her koşunun gecikme ortalaması, medyanı ve p95'i, eşleşen ve ölçülebilir olay sayısı, işlenemeyen
+- `kosular.csv`: her koşunun kullanılan saat farkı ve uygun bandı (`saat_farki_ms`, `_alt_ms`, `_ust_ms`), gecikme ortalaması, medyanı ve p95'i, eşleşen ve ölçülebilir olay sayısı, işlenemeyen
   kare oranı (atlanan, reddedilen, analiz edilemeyen ayrı), kare yanıt süresi, bileşen başına işlemci ve bellek.
 - `kosullar.csv`: koşul başına tekrarların ortalaması ve standart sapması, bütün olayların birleşik p95'i.
 - `kruskal_wallis.csv`: gözlem birimi koşu; her kare hızında aday sayıları, her aday sayısında kare hızları, altı koşul.
 - `gecikmeler.csv`: eşleşen her olay.
-- `ozet.md` ve grafikler (`*.png`): rapora (A7) aktarılacak tablolar.
+- `ozet.md` ve grafikler (`*.png`; koşu başına kestirimde `saat_farki.png` da): rapora (A7) aktarılacak tablolar.
 
-`eslesen_olay`, `olculebilir_olay`'dan belirgin azsa saat farkı yanlış verilmiştir.
+`eslesen_olay`, `olculebilir_olay`'dan belirgin azsa saat farkı yanlış verilmiştir (koşu başına kestirimde de
+azsa olaylar başka bir sebeple kareyle eşleşmiyor demektir). Deney 3'ün sonuçları: `docs/deney3/README.md`.
 
 ## 6. Deneyden sonra (sunucu)
 

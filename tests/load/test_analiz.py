@@ -66,6 +66,40 @@ def test_kareye_bagli_olmayan_ve_disarida_kalan_olay_sayilmiyor() -> None:
     assert analiz.eslestir(olaylar, istekler) == []
 
 
+def _kayan_saatli_kosu(gercek_fark_ms: float) -> tuple[list[Olay], list[Istek]]:
+    """Saniyede 1 kare, yanıt 120 ms; olaylar gönderimden 20–100 ms sonra yazılıyor, sunucu saati gercek_fark_ms ileride."""
+    istekler, olaylar = [], []
+    for i in range(40):
+        gonderim = 100.0 + i
+        istekler.append(_kare("o1", gonderim, gonderim + 0.12))
+        if i % 2 == 0:
+            gecikme = 0.02 + (i % 5) * 0.02  # 20, 60, 100, 40, 80 ms ...
+            olaylar.append(Olay("o1", "PHONE", gonderim + gecikme + gercek_fark_ms / 1000, {"closedBy": "condition"}))
+    return olaylar, istekler
+
+
+def test_saat_farki_kosunun_verisinden_kestiriliyor() -> None:
+    olaylar, istekler = _kayan_saatli_kosu(70)
+
+    # Ölçülen fark 120 ms: tek düzeltmeyle en hızlı olaylar bir önceki yanıt ile sonraki gönderim arasına düşüyor.
+    assert len(analiz.eslestir(olaylar, istekler, 0.12)) < len(olaylar)
+
+    kestirim = analiz.saat_farkini_kestir(olaylar, istekler, merkez_ms=120)
+
+    # Uygun band: üst uç 70 + 20 (en hızlı olay 0 ms), alt uç 70 − 20 (en yavaşı yanıt anında); orta gerçek fark.
+    # (Uçlar 1 ms'lik ızgarada; kayan nokta yuvarlaması ucu 1 ms kaydırabilir.)
+    assert kestirim.alt_ms == pytest.approx(50, abs=1) and kestirim.ust_ms == pytest.approx(90, abs=1)
+    assert kestirim.ms == pytest.approx(70, abs=1)
+    assert kestirim.tutarli_olay == len(olaylar)
+    gecikmeler = analiz.eslestir(olaylar, istekler, kestirim.ms / 1000)
+    assert len(gecikmeler) == len(olaylar)
+    assert sorted({round(g.gecikme_ms, -1) for g in gecikmeler}) == [20, 40, 60, 80, 100]
+
+
+def test_olculebilir_olay_yoksa_saat_farki_kestirilmiyor() -> None:
+    assert analiz.saat_farkini_kestir([Olay("o1", "TAB_BLUR", 1.0, {})], [_kare("o1", 0.9, 1.1)], 0) is None
+
+
 def test_kruskal_wallis_gozlem_birimi_kosu() -> None:
     kosular = [
         {"aday": a, "kare_hizi": h, "gecikme_ort_ms": a * 2.0 + t, "gecikme_p95_ms": math.nan}
@@ -157,7 +191,36 @@ def test_analiz_bastan_sona(tmp_path: Path) -> None:
     for dosya in ("kosular.csv", "kosullar.csv", "kruskal_wallis.csv", "gecikmeler.csv", "ozet.md",
                   "gecikme_ort_ms.png"):  # fmt: skip
         assert (cikti / dosya).exists(), dosya
-    assert "| 50 | 1 |" in (cikti / "ozet.md").read_text(encoding="utf-8")
+    ozet = (cikti / "ozet.md").read_text(encoding="utf-8")
+    assert "| 50 | 1 |" in ozet
+    # Kruskal–Wallis satırları tablonun sütun sayısını bozmuyor (gruplar "|" ile ayrılmıyor).
+    kw = [s for s in ozet.splitlines() if s.startswith("| altı koşul")]
+    assert kw and all(s.count("|") == 6 for s in kw)
+
+
+def test_analiz_saat_farkini_kosu_basina_kestiriyor(tmp_path: Path) -> None:
+    sonuclar = tmp_path / "sonuclar"
+    _kosu_klasoru(sonuclar, "01_a10_k1_t01", 10, 1, 1, 80.0)
+
+    def olay_getir(oturumlar: list[str]) -> list[Olay]:
+        # Sunucu saati 60 ms ileride, olaylar gönderimden 80 ms sonra; yanıt 90 ms.
+        return [Olay(oturumlar[0], "PHONE", 100.0 + i + 0.14, {"closedBy": "condition"}) for i in (2, 4, 6)]
+
+    # Ölçülen fark 200 ms (yanlış): tek düzeltmeyle hiçbir olay eşleşmiyor.
+    sabit = analiz.analiz_et(sonuclar, olay_getir, saat_farki_ms=200, cikti=tmp_path / "sabit")
+    assert sabit["kosular"][0]["eslesen_olay"] == 0
+
+    sonuc = analiz.analiz_et(sonuclar, olay_getir, saat_farki_ms=200, saat_farki_kosu_basina=True)
+
+    kosu = sonuc["kosular"][0]
+    assert kosu["eslesen_olay"] == kosu["olculebilir_olay"] == 3
+    # Tek gecikme değeri olduğundan band geniş (50–140 ms); gerçek fark (60) bandın içinde.
+    assert kosu["saat_farki_alt_ms"] == pytest.approx(50, abs=1) and kosu["saat_farki_ust_ms"] == pytest.approx(
+        140, abs=1
+    )
+    assert kosu["saat_farki_ms"] == pytest.approx(95, abs=1)
+    assert (sonuc["cikti"] / "saat_farki.png").exists()
+    assert "koşu başına veriden kestirildi" in (sonuc["cikti"] / "ozet.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(

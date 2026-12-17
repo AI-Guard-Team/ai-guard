@@ -203,13 +203,13 @@ switch ($Adim) {
             $SaatFarkiMs = ($olcumler | ForEach-Object { [double]::Parse($_.fark_ms, [Globalization.CultureInfo]::InvariantCulture) } | Measure-Object -Average).Average
         }
         $farkMetni = ([double]$SaatFarkiMs).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
-        Write-Host "Saat farkı: $farkMetni ms"
+        Write-Host "Ölçülen saat farkı: $farkMetni ms (arama merkezi; her koşunun farkı kendi verisinden kestiriliyor)"
         $port = Get-EnvDegeri 'POSTGRES_PORT'
         if (-not $port) { $port = '5432' }
         $env:DENEY3_DB = 'Host=127.0.0.1;Port={0};Database={1};Username={2};Password={3}' -f `
             $port, (Get-EnvDegeri 'POSTGRES_DB'), (Get-EnvDegeri 'POSTGRES_USER'), (Get-EnvDegeri 'POSTGRES_PASSWORD')
         try {
-            & $Python (Join-Path $Load 'analiz.py') --sonuclar $Sonuclar --kaynak (Join-Path $Sonuclar 'kaynak.csv') "--saat-farki-ms=$farkMetni"
+            & $Python (Join-Path $Load 'analiz.py') --sonuclar $Sonuclar --kaynak (Join-Path $Sonuclar 'kaynak.csv') "--saat-farki-ms=$farkMetni" --saat-farki-kosu
         } finally { Remove-Item Env:\DENEY3_DB }
         if ($LASTEXITCODE -eq 0) { Write-Tamam "Çıktılar: $(Join-Path $Sonuclar 'analiz')"; Invoke-Item (Join-Path $Sonuclar 'analiz') }
     }
