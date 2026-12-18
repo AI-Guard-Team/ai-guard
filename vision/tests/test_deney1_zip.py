@@ -524,3 +524,95 @@ def test_cli_extract_missing_part_exit_code(tmp_path, capsys):
     assert cz.main(["extract", "--last", str(last), "--out", str(tmp_path / "out")]) == 2
     err = capsys.readouterr().err
     assert "hazır değil" in err and plan.layout.name(plan.required_parts[0]) in err
+
+# ---------- extract --available-only ----------
+
+def drop_part_under_spanning_entry(plan, last):
+    """Parça sınırına taşan bir test dosyasının son parçasını siler; (silinen parça, o girdi)."""
+    for s in plan.selected:
+        parts = list(plan.layout.parts_for(s.entry.offset, s.entry.end))
+        if not s.entry.is_dir and len(parts) > 1 and parts[-1] not in plan.cd_parts:
+            (last.parent / plan.layout.name(parts[-1])).unlink()
+            return parts, s
+    raise AssertionError("sınıra taşan test dosyası yok; test verisi değişmiş")
+
+
+SMALL = 1024  # girdiler birkaç parçaya yayılsın; tek parça silinince yalnızca bazıları etkilensin
+
+
+def test_available_only_extracts_entries_inside_available_parts(tmp_path):
+    last, plan, items = prepare(tmp_path, part_size=SMALL)
+    parts, spanning = drop_part_under_spanning_entry(plan, last)
+    assert (last.parent / plan.layout.name(parts[0])).exists()  # başladığı parça elde, yine de atlanmalı
+    out = tmp_path / "out"
+
+    with cz.SplitReader(plan.layout, last.parent, last) as reader:
+        avail = cz.select_available(plan, reader)
+        result = cz.extract(plan, reader, out, available_only=True)
+
+    removed = parts[-1]
+    expected = sorted(rel for rel in EXPECTED_FILES
+                      if removed not in plan.layout.parts_for(*next((s.entry.offset, s.entry.end)
+                                                                    for s in plan.selected if s.rel == rel)))
+    assert spanning.rel not in expected and expected
+    assert files_under(out) == expected
+    assert result.written == len(expected) and result.unavailable == len(EXPECTED_FILES) - len(expected)
+    assert spanning in avail.unavailable
+    assert avail.missing_parts == [removed]
+    assert removed not in avail.used_parts and set(avail.used_parts) >= set(plan.cd_parts)
+    by_name = {it.name: it.data for it in items}
+    for rel in expected:
+        assert (out / rel).read_bytes() == by_name[f"{ROOT}/{rel}"]
+
+
+def test_without_flag_missing_part_still_stops(tmp_path):
+    last, plan, _ = prepare(tmp_path, part_size=SMALL)
+    parts, _ = drop_part_under_spanning_entry(plan, last)
+    with pytest.raises(cz.ZipPlanError, match=f"{plan.layout.name(parts[-1])} eksik"):
+        run_extract(plan, last, tmp_path / "out")
+
+
+def test_available_only_all_parts_present_is_same_as_normal(tmp_path):
+    last, plan, _ = prepare(tmp_path)
+    with cz.SplitReader(plan.layout, last.parent, last) as reader:
+        result = cz.extract(plan, reader, tmp_path / "out", available_only=True)
+    assert result == cz.ExtractResult(written=4, skipped=0, dirs=1, unavailable=0)
+
+
+def test_available_only_still_blocks_unsafe_names(tmp_path):
+    items = dataset_items() + [Item(f"{ROOT}/Data/test/../../kacak.txt", b"x")]
+    last, plan, _ = prepare(tmp_path, items)
+    with cz.SplitReader(plan.layout, last.parent, last) as reader, pytest.raises(cz.ZipPlanError, match="engelleyen"):
+        cz.extract(plan, reader, tmp_path / "out", available_only=True)
+
+
+def test_available_only_resumes(tmp_path):
+    last, plan, _ = prepare(tmp_path, part_size=SMALL)
+    drop_part_under_spanning_entry(plan, last)
+    out = tmp_path / "out"
+    with cz.SplitReader(plan.layout, last.parent, last) as reader:
+        first = cz.extract(plan, reader, out, available_only=True)
+        again = cz.extract(plan, reader, out, available_only=True)
+    assert again.written == 0 and again.skipped == first.written and again.unavailable == first.unavailable
+
+
+def test_cli_available_only_output(tmp_path, capsys):
+    last, plan, _ = prepare(tmp_path, part_size=SMALL)
+    parts, _ = drop_part_under_spanning_entry(plan, last)
+    out = tmp_path / "out"
+    args = ["extract", "--last", str(last), "--out", str(out), "--available-only"]
+    assert cz.main(args) == 0
+    text = capsys.readouterr().out
+    n_images = sum(1 for rel in files_under(out) if rel.endswith(".png"))
+    assert f"{n_images} görüntü" in text and "atlanıyor" in text
+    assert "Kullanılan parçalar" in text
+    assert f"elde olmayan parçalar (1): {parts[-1]}" in text
+    assert ("UYARI" in text) == ("metas/intra_test/test_label.json" not in files_under(out))
+    assert "atlanan" in text
+
+
+def test_available_only_warns_when_label_file_skipped():
+    label = cz.Selected(cz.Entry("CelebA_Spoof/metas/intra_test/test_label.json", b"", 0, 8, 0, 1, 1, 0, 20, 0),
+                        "metas/intra_test/test_label.json")
+    text = cz.format_availability(cz.Availability([], [label], [74], [3]))
+    assert "UYARI" in text and "test_label.json" in text

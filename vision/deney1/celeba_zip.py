@@ -18,9 +18,11 @@ bilinmez, bu sınır ikisini de kapsar.
 
 `extract` yalnızca eldeki parçalarla, 7-Zip olmadan çıkarır (stored ve deflate). Kök klasör atılır: çıktı
 score_images'ın beklediği yapıda (<out>/Data/test/…, <out>/metas/intra_test/test_label.json). Gereken bir parça
-eksikse ya da boyutu yanlışsa hiçbir şey yazılmadan durur. Her dosyanın CRC32'si doğrulanır; dosya önce geçici adla
-yazılır, ancak doğrulanınca asıl adına taşınır. Yarıda kalırsa aynı komut yeniden çalıştırılır, tamamlanmış dosyalar
-atlanır.
+eksikse ya da boyutu yanlışsa hiçbir şey yazılmadan durur; --available-only ile durmaz, yalnızca bayt aralığı
+tamamen eldeki parçalarda kalan girdileri çıkarır (parça sınırına taşan girdi, öbür parça yoksa atlanır) ve
+çıkarılan/atlanan görüntü sayısını ve kullanılan parçaları yazar. Her dosyanın CRC32'si doğrulanır; dosya önce
+geçici adla yazılır, ancak doğrulanınca asıl adına taşınır. Yarıda kalırsa aynı komut yeniden çalıştırılır,
+tamamlanmış dosyalar atlanır.
 
 Arşiv güvenilmeyen veri. İstenen öneklerdeki adlar sıkı kurallarla denetlenir (unsafe_reason); biri güvensizse
 çıkarma başlamaz. Arşivin geri kalanındaki güvensiz adlar yalnızca uyarı olarak sayılır, onlar diske yazılmaz.
@@ -41,6 +43,8 @@ import zlib
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from deney1.celeba_spoof import LABEL_FILE
 
 # score_images'ın beklediği yapı: <root>/Data/test/… ve <root>/metas/intra_test/test_label.json (celeba_spoof.py).
 PREFIXES = ("Data/test/", "metas/intra_test/")
@@ -583,6 +587,40 @@ class ExtractResult:
     written: int
     skipped: int       # önceki çalıştırmada tamamlanmış
     dirs: int
+    unavailable: int = 0   # --available-only: verisi eldeki parçalarda olmadığı için atlanan dosya
+
+
+IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg")
+
+
+def is_image(s: Selected) -> bool:
+    return s.rel.lower().endswith(IMAGE_SUFFIXES)
+
+
+@dataclass(frozen=True)
+class Availability:
+    """--available-only: bayt aralığı tamamen eldeki parçaların içinde kalan girdiler ve kalmayanlar."""
+    kept: list[Selected]
+    unavailable: list[Selected]     # en az bir parçası eksik ya da boyutu yanlış (parça sınırına taşan dahil)
+    used_parts: list[int]           # merkezî dizin ve kept girdilerinin parçaları
+    missing_parts: list[int]        # unavailable girdilerin ihtiyaç duyduğu, elde olmayan parçalar
+
+
+def select_available(plan: Plan, reader: SplitReader) -> Availability:
+    ok = {i for i in plan.required_parts if reader.problem(i) is None}
+    kept, unavailable, used, missing = [], [], set(plan.cd_parts), set()
+    for s in plan.selected:
+        if s.entry.is_dir:  # klasör girdisinde okunacak veri yok
+            kept.append(s)
+            continue
+        parts = set(plan.layout.parts_for(s.entry.offset, s.entry.end))
+        if parts <= ok:
+            kept.append(s)
+            used |= parts
+        else:
+            unavailable.append(s)
+            missing |= parts - ok
+    return Availability(kept, unavailable, sorted(used), sorted(missing))
 
 
 def _inside(path: Path, out_resolved: Path) -> bool:
@@ -652,20 +690,28 @@ def extract_entry(reader: SplitReader, entry: Entry, target: Path) -> None:
         raise
 
 
-def extract(plan: Plan, reader: SplitReader, out: Path, log=None) -> ExtractResult:
+def extract(plan: Plan, reader: SplitReader, out: Path, log=None, available_only: bool = False) -> ExtractResult:
     """İstenen öneklerdeki girdileri kök klasörü atarak <out> altına çıkarır. Önce her şeyi denetler (engelleyen
-    sorunlar, eksik ya da boyutu yanlış parçalar, boş alan), sonra yazar. Tamamlanmış dosyalar atlanır."""
+    sorunlar, eksik ya da boyutu yanlış parçalar, boş alan), sonra yazar. Tamamlanmış dosyalar atlanır.
+
+    available_only: eksik parçada durmak yerine yalnızca bayt aralığı tamamen eldeki parçalarda kalan girdiler
+    çıkarılır, diğerleri sayılıp atlanır. Engelleyen sorunlar bu durumda da çıkarmayı durdurur."""
     if plan.blocking:
         raise ZipPlanError("Arşivde engelleyen sorunlar var, hiçbir şey çıkarılmadı:\n  "
                            + "\n  ".join(plan.blocking[:EXAMPLES * 4]))
-    problems = reader.problems(plan.required_parts)
-    if problems:
-        raise ZipPlanError("Gereken parçalar hazır değil, hiçbir şey çıkarılmadı:\n  " + "\n  ".join(problems))
+    if available_only:
+        avail = select_available(plan, reader)
+        selected, unavailable = avail.kept, len([s for s in avail.unavailable if not s.entry.is_dir])
+    else:
+        problems = reader.problems(plan.required_parts)
+        if problems:
+            raise ZipPlanError("Gereken parçalar hazır değil, hiçbir şey çıkarılmadı:\n  " + "\n  ".join(problems))
+        selected, unavailable = plan.selected, 0
 
     out.mkdir(parents=True, exist_ok=True)
     out_resolved = out.resolve()
     todo, skipped, dirs = [], 0, 0
-    for s in sorted(plan.selected, key=lambda s: s.entry.offset):
+    for s in sorted(selected, key=lambda s: s.entry.offset):
         target = out.joinpath(*s.rel.rstrip("/").split("/"))
         if not _inside(target, out_resolved):
             raise ZipPlanError(f"Hedef --out dışına çıkıyor, durduruldu: {s.entry.name!r}")
@@ -688,7 +734,7 @@ def extract(plan: Plan, reader: SplitReader, out: Path, log=None) -> ExtractResu
     if log:
         log(f"{fmt_int(len(todo))} dosya çıkarılacak ({fmt_size(need)}), {fmt_int(skipped)} dosya zaten tamam")
 
-    for s in sorted(plan.selected, key=lambda s: s.entry.offset):
+    for s in sorted(selected, key=lambda s: s.entry.offset):
         if s.entry.is_dir:
             target = out.joinpath(*s.rel.rstrip("/").split("/"))
             target.mkdir(parents=True, exist_ok=True)
@@ -699,7 +745,7 @@ def extract(plan: Plan, reader: SplitReader, out: Path, log=None) -> ExtractResu
         extract_entry(reader, s.entry, target)
         if log and (n % 1000 == 0 or n == len(todo)):
             log(f"  {fmt_int(n)}/{fmt_int(len(todo))}")
-    return ExtractResult(len(todo), skipped, dirs)
+    return ExtractResult(len(todo), skipped, dirs, unavailable)
 
 
 # ---------- komut satırı ----------
@@ -720,7 +766,30 @@ def build_parser() -> argparse.ArgumentParser:
     common(ex)
     ex.add_argument("--out", type=Path, required=True,
                     help="çıktı klasörü, repo dışında (score_images'ın --root'u: <out>/Data/test, <out>/metas)")
+    ex.add_argument("--available-only", action="store_true",
+                    help="eksik parçada durma: yalnızca bayt aralığı tamamen eldeki parçalarda kalan girdileri çıkar, "
+                         "diğerlerini say ve atla")
     return parser
+
+
+def format_availability(avail: Availability) -> str:
+    """--available-only özeti: çıkarılan (zaten tamam olanlar dahil) ve atlanan görüntüler, kullanılan parçalar."""
+    kept_files = [s for s in avail.kept if not s.entry.is_dir]
+    lines = [
+        (f"Yalnızca eldeki parçalar (--available-only): {fmt_int(sum(map(is_image, kept_files)))} görüntü "
+         f"({fmt_int(len(kept_files))} dosya) çıkarılıyor, {fmt_int(sum(map(is_image, avail.unavailable)))} "
+         f"görüntü ({fmt_int(len(avail.unavailable))} dosya) eksik parça nedeniyle atlanıyor."),
+        f"Kullanılan parçalar ({len(avail.used_parts)}): {fmt_parts(avail.used_parts)}",
+    ]
+    if avail.missing_parts:
+        lines.append(f"Atlananlar için gereken, elde olmayan parçalar ({len(avail.missing_parts)}): "
+                     f"{fmt_parts(avail.missing_parts)}")
+    label = str(LABEL_FILE)
+    if any(s.rel == label for s in avail.unavailable):
+        lines.append(f"UYARI: {label} atlanıyor; o olmadan score_images çalışmaz. Gerektirdiği parçayı indirin.")
+    return "\n".join(lines)
+
+
 
 
 def check_out(out: Path, parts_dir: Path) -> str | None:
@@ -751,7 +820,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "plan":
                 print(format_plan(plan, reader))
                 return 0
-            result = extract(plan, reader, args.out, log=lambda m: print(m, file=sys.stderr))
+            if args.available_only:
+                print(format_availability(select_available(plan, reader)))
+            result = extract(plan, reader, args.out, log=lambda m: print(m, file=sys.stderr),
+                             available_only=args.available_only)
     except ZipPlanError as e:
         print(f"Hata: {e}", file=sys.stderr)
         return 2
@@ -760,6 +832,9 @@ def main(argv: list[str] | None = None) -> int:
         return 130
     print(f"Çıkarılan {fmt_int(result.written)} dosya, zaten tamam {fmt_int(result.skipped)}, "
           f"klasör girdisi {fmt_int(result.dirs)}. Hepsinin CRC32'si doğrulandı.")
+    if args.available_only:
+        print(f"Eksik parça nedeniyle atlanan {fmt_int(result.unavailable)} dosya; diskte olanlarla skorlamak için "
+              "score_images --only-present.")
     print(f"Sonraki adım: python -m deney1.score_images --root {args.out} --summary")
     return 0
 
