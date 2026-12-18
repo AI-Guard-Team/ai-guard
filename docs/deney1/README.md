@@ -151,8 +151,9 @@ indirilir (2. adım).
 
 ### Işık
 
-- README'deki ışık tablosu "Live, Normal, Strong, Back, Dark". Kodlar 0–4 sırasıyla varsayıldı (**doğrulanmalı**).
-  0 = "Live" yani etiket yok. Canlı görüntülerde ışık etiketi büyük olasılıkla yok.
+- README'deki ışık tablosu "Live, Normal, Strong, Back, Dark". Kodlar 0–4 sırasıyla varsayıldı; gerçek
+  test kümesinde kodların dağılımı makaledeki oranlarla tutarlı. 0 = "Live" yani etiket yok: canlı görüntülerde ışık
+  etiketi yok.
 - H1'in "normal" ışığı `Normal` (1), "düşük" ışığı `Dark` (4).
 - **Birincil test:** kartın üç saldırı grubundaki saldırılar birlikte, `Normal` ile `Dark` arasında hata (canlı kabul
   edilme) ve doğru sayıları, 2×2 `scipy.stats.chi2_contingency` (**Yates düzeltmesi açık**). Beklenen hücrelerden biri
@@ -227,8 +228,11 @@ cd vision
 ## Doğrulanacaklar (veri indirilince)
 
 - [x] Drive'daki dosya listesi ve boyutları (indirme planı, 1. adım; kesin parça boyutu `celeba_zip plan` çıktısından)
-- [ ] Test alt kümesinin görüntü sayısı ve canlı/sahte dağılımı
-- [ ] Işık ve ortam kodlarının sayısal karşılığı; canlılarda ışık etiketi olup olmadığı
+- [x] Test alt kümesinin görüntü sayısı ve canlı/sahte dağılımı: 67.170 görüntü, 19.923 canlı, 47.247 sahte
+  ([sonuçlar](sonuc-celeba-spoof.md))
+- [x] Işık kodlarının sayısal karşılığı: 1–4 (Normal, Strong, Back, Dark) varsayımıyla dağılım makaledeki oranlarla
+  tutarlı; canlılarda ışık etiketi yok (normal ışıktaki BPCER tüm canlılardan hesaplandı)
+- [ ] Ortam kodlarının sayısal karşılığı
 - [ ] "PC" türünün dizüstü ekranı olup olmadığı (makale ya da örnek görüntülerle)
 - [ ] ISO/IEC 30107-3'ün ACER hakkındaki ifadesi
 
