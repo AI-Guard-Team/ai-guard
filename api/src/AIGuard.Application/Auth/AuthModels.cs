@@ -42,9 +42,13 @@ public enum AuthOperationStatus
 
     /// <summary>Şifre değiştirirken mevcut şifre yanlış.</summary>
     WrongCurrentPassword,
+
+    /// <summary>Hesap kilitli; şifre değiştirmede de çok fazla hatalı deneme yapıldı (girişle aynı kilit).</summary>
+    LockedOut,
 }
 
-public sealed record AuthOperationResult(AuthOperationStatus Status, string? Error = null, TokenResponse? Tokens = null)
+public sealed record AuthOperationResult(
+    AuthOperationStatus Status, string? Error = null, TokenResponse? Tokens = null, DateTimeOffset? LockoutEndAt = null)
 {
     public static readonly AuthOperationResult Ok = new(AuthOperationStatus.Success);
 }

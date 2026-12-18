@@ -1,6 +1,6 @@
 # ER diyagramı
 
-Kod: `api/src/AIGuard.Domain/Entities` ve `api/src/AIGuard.Infrastructure/Persistence/Configurations`. Son göç: `20261124145316_A5_DataProtection`.
+Kod: `api/src/AIGuard.Domain/Entities` ve `api/src/AIGuard.Infrastructure/Persistence/Configurations`. Son göç: `20261218105632_K62_GuvenlikDamgasi`.
 
 Model değiştiğinde diyagram da aynı PR'da güncellenmeli. Tablo ve sütun adları veritabanındaki snake_case adlar; kararların gerekçeleri [MIMARI-KARARLAR.md](MIMARI-KARARLAR.md) dosyasında.
 
@@ -44,6 +44,7 @@ erDiagram
         varchar password_hash "null = davet bekliyor"
         varchar role "Admin | Reviewer | Candidate"
         bool is_active
+        varchar security_stamp "JWT sst; şifre değişince yenilenir (K-62)"
         varchar invite_token_hash UK "SHA-256"
         timestamptz invite_expires_at
         timestamptz invite_accepted_at

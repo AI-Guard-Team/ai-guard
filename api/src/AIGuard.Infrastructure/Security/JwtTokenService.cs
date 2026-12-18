@@ -32,6 +32,7 @@ public sealed class JwtTokenService(JwtSettings settings, TimeProvider clock) : 
                 [JwtClaimNames.Role] = user.Role.ToString(),
                 [JwtClaimNames.Email] = user.Email,
                 [JwtClaimNames.Name] = user.FullName,
+                [JwtClaimNames.SecurityStamp] = user.SecurityStamp,
                 // Her belirteç benzersiz; aynı saniyede üretilen iki belirteç aynı çıkmasın.
                 [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString(),
             },

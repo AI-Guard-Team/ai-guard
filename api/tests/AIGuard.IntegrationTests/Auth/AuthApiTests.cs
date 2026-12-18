@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using AIGuard.Application.Abstractions;
 using AIGuard.Application.Auth;
 using AIGuard.Application.Users;
 using AIGuard.Domain.Entities;
 using AIGuard.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AIGuard.IntegrationTests.Auth;
 
@@ -87,6 +89,7 @@ public class AuthApiTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(reviewer.Id.ToString(), payload.GetProperty("sub").GetString());
         Assert.Equal("Reviewer", payload.GetProperty("role").GetString());
         Assert.Equal(reviewer.Email, payload.GetProperty("email").GetString());
+        Assert.False(string.IsNullOrEmpty(payload.GetProperty("sst").GetString())); // güvenlik damgası (K-62)
         var lifetime = payload.GetProperty("exp").GetInt64() - payload.GetProperty("iat").GetInt64();
         Assert.Equal(15 * 60, lifetime);
     }
@@ -246,6 +249,138 @@ public class AuthApiTests(PostgresFixture fx) : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, oldRefresh.StatusCode);
         Assert.Equal(HttpStatusCode.OK, newLogin.StatusCode);
+    }
+
+    [SkippableFact]
+    public async Task Guessing_the_current_password_locks_the_account_like_login()
+    {
+        // Ele geçirilmiş bir erişim belirteciyle mevcut şifre sınırsız denenip hesap devralınamamalı.
+        Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
+        var user = await SavedUserAsync(UserRole.Candidate);
+        var tokens = await LoginAsync(user.Email);
+        var client = Api.WithToken(tokens.AccessToken);
+
+        for (var i = 1; i < AuthPolicy.MaxFailedLogins; i++)
+        {
+            var wrong = await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = $"yanlis-{i}", newPassword = "Yeni-Sifre-789" });
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        var locking = await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = "yanlis-son", newPassword = "Yeni-Sifre-789" });
+        var correctWhileLocked = await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = Password, newPassword = "Yeni-Sifre-789" });
+        var refresh = await Api.Anonymous().PostAsJsonAsync("/api/auth/refresh", new { refreshToken = tokens.RefreshToken });
+        var login = await Api.Anonymous().PostAsJsonAsync("/api/auth/login", new { email = user.Email, password = Password });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, locking.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, correctWhileLocked.StatusCode); // güvenlik damgası değişti: belirteç de geçersiz (K-62)
+        Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode); // oturumlar kapandı
+        Assert.Equal(HttpStatusCode.TooManyRequests, login.StatusCode); // girişle aynı kilit
+
+        await using var db = fx.CreateContext();
+        Assert.True(await db.AuditLogs.AnyAsync(a => a.TargetId == user.Id && a.Action == "user.lockout"));
+        var stored = await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
+        Assert.True(new Infrastructure.Security.IdentityPasswordHasher().Verify(stored.PasswordHash!, Password)); // şifre değişmedi
+    }
+
+    [SkippableFact]
+    public async Task Forgot_password_does_not_wait_for_the_email_so_timing_reveals_nothing()
+    {
+        // SMTP yavaşken kayıtlı e-postada yanıt gecikseydi, süre farkından hesabın varlığı anlaşılırdı.
+        Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
+        var user = await SavedUserAsync(UserRole.Candidate);
+        var slow = new SlowEmailSender(TimeSpan.FromSeconds(3));
+        var api = new TestApi(fx, services: s => s.AddSingleton<IEmailSender>(slow));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var response = await api.Anonymous().PostAsJsonAsync("/api/auth/forgot-password", new { email = user.Email });
+        watch.Stop();
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Yanıt {watch.Elapsed.TotalMilliseconds:0} ms sürdü.");
+        Assert.Equal(user.Email, await slow.Sent.Task.WaitAsync(TimeSpan.FromSeconds(10))); // e-posta yine gidiyor
+    }
+
+    private sealed class SlowEmailSender(TimeSpan delay) : IEmailSender
+    {
+        public TaskCompletionSource<string> Sent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task SendInviteAsync(string email, string fullName, string inviteToken, DateTimeOffset expiresAt, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public async Task SendPasswordResetAsync(string email, string fullName, string resetToken, DateTimeOffset expiresAt, CancellationToken ct = default)
+        {
+            await Task.Delay(delay, ct);
+            Sent.TrySetResult(email);
+        }
+    }
+
+    [SkippableFact]
+    public async Task Old_access_token_is_rejected_right_after_a_password_change_or_reset()
+    {
+        // K-62: yenileme belirteçlerini iptal etmek yetmiyordu; erişim belirteci 15 dakika daha geçerli kalıyordu.
+        Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
+        var changed = await SavedUserAsync(UserRole.Candidate);
+        var changedClient = Api.WithToken((await LoginAsync(changed.Email)).AccessToken);
+        var other = Api.WithToken((await LoginAsync(changed.Email)).AccessToken); // ikinci cihaz
+        var reset = await SavedUserAsync(UserRole.Reviewer);
+        var resetClient = Api.WithToken((await LoginAsync(reset.Email)).AccessToken);
+
+        Assert.Equal(HttpStatusCode.OK, (await other.GetAsync("/api/exams")).StatusCode);
+        var change = await changedClient.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = Password, newPassword = "Yeni-Sifre-789" });
+        await Api.Anonymous().PostAsJsonAsync("/api/auth/forgot-password", new { email = reset.Email });
+        var resetResponse = await Api.Anonymous().PostAsJsonAsync("/api/auth/reset-password",
+            new { token = Assert.Single(Api.Emails.ResetTokensFor(reset.Email)), password = "Yeni-Sifre-789" });
+
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, resetResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/api/exams")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await resetClient.GetAsync("/api/exams")).StatusCode);
+
+        // Yeni şifreyle alınan belirteç çalışıyor (önyüz şifre değişince yeniden giriş yapıyor).
+        var fresh = Api.WithToken((await LoginAsync(changed.Email, "Yeni-Sifre-789")).AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await fresh.GetAsync("/api/exams")).StatusCode);
+    }
+
+    [SkippableFact]
+    public async Task Token_without_the_security_stamp_is_rejected()
+    {
+        // Göçten önce verilmiş belirteçlerde damga yok; imzası geçerli olsa da reddedilmeli (K-62).
+        Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
+        var user = await SavedUserAsync(UserRole.Admin);
+        var now = DateTime.UtcNow;
+        var token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
+        {
+            Issuer = "aiguard-api",
+            Audience = "aiguard-web",
+            IssuedAt = now,
+            NotBefore = now,
+            Expires = now.AddMinutes(15),
+            SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
+                new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(TestApi.JwtSecret)),
+                Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
+            Claims = new Dictionary<string, object> { ["sub"] = user.Id.ToString(), ["role"] = "Admin" },
+        });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Api.WithToken(token).GetAsync("/api/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Api.As(user).GetAsync("/api/users")).StatusCode);
+    }
+
+    [SkippableFact]
+    public async Task Changing_the_password_invalidates_a_pending_reset_link()
+    {
+        Skip.If(fx.ConnectionString is null, "PostgreSQL yok.");
+        var user = await SavedUserAsync(UserRole.Candidate);
+        await Api.Anonymous().PostAsJsonAsync("/api/auth/forgot-password", new { email = user.Email });
+        var resetToken = Assert.Single(Api.Emails.ResetTokensFor(user.Email));
+        var client = Api.WithToken((await LoginAsync(user.Email)).AccessToken);
+
+        var changed = await client.PostAsJsonAsync("/api/auth/change-password", new { currentPassword = Password, newPassword = "Yeni-Sifre-789" });
+        var reset = await Api.Anonymous().PostAsJsonAsync("/api/auth/reset-password", new { token = resetToken, password = "Saldirgan-Sifre-1" });
+
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, reset.StatusCode);
+        var login = await Api.Anonymous().PostAsJsonAsync("/api/auth/login", new { email = user.Email, password = "Yeni-Sifre-789" });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
     [SkippableFact]

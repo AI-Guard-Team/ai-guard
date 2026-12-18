@@ -26,10 +26,23 @@ internal sealed class FakeFaceService : IFaceService
     /// <summary>Servise ulaşılamıyor.</summary>
     public bool Unavailable { get; set; }
 
-    public Task<FaceEnrollResult> EnrollAsync(byte[] image, CancellationToken ct = default)
+    /// <summary>Servis fotoğrafı işlerken araya giren işlem (ör. adayın aynı anda rızasını geri alması).</summary>
+    public Func<Task>? DuringEnroll { get; set; }
+
+    public async Task<FaceEnrollResult> EnrollAsync(byte[] image, CancellationToken ct = default)
     {
         Calls++;
-        return Unavailable ? throw new FaceServiceUnavailableException("test") : Task.FromResult(EnrollResult);
+        if (Unavailable)
+        {
+            throw new FaceServiceUnavailableException("test");
+        }
+
+        if (DuringEnroll is not null)
+        {
+            await DuringEnroll();
+        }
+
+        return EnrollResult;
     }
 
     public async Task<FaceVerifyResult> VerifyAsync(IReadOnlyList<byte[]> frames, float[] referenceVector, CancellationToken ct = default)

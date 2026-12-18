@@ -51,9 +51,10 @@ public static class AuthenticationSetup
                         }
 
                         var auth = context.HttpContext.RequestServices.GetRequiredService<AuthService>();
-                        if (!await auth.IsTokenUserValidAsync(userId, role, context.HttpContext.RequestAborted))
+                        var stamp = principal.FindFirst(JwtClaimNames.SecurityStamp)?.Value;
+                        if (!await auth.IsTokenUserValidAsync(userId, role, stamp, context.HttpContext.RequestAborted))
                         {
-                            context.Fail("Kullanıcı pasif veya rolü değişmiş.");
+                            context.Fail("Kullanıcı pasif, rolü değişmiş ya da şifresi değişmiş.");
                         }
                     },
                 };

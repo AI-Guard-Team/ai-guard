@@ -32,6 +32,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         // ExecuteDelete interceptor'a uğramıyor; 1 yıldan yeni bir kayıt gelse tetikleyici yine reddeder (K-32).
         AuditLogs.Where(a => a.OccurredAt < cutoff).ExecuteDeleteAsync(cancellationToken);
 
+    public async Task LockUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Kullanıcı kilidi yalnızca açık bir işlem içinde alınabilir.");
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM users WHERE id = {userId} FOR UPDATE", cancellationToken);
+    }
+
     public async Task LockExamSessionAsync(Guid sessionId, CancellationToken cancellationToken = default)
     {
         if (Database.CurrentTransaction is null)

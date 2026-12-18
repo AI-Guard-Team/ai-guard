@@ -27,6 +27,15 @@ public class User : Entity
     /// </summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Güvenlik damgası (K-62). Erişim belirtecine yazılıyor ve her istekte bu değerle karşılaştırılıyor; şifre
+    /// değişince, sıfırlanınca ya da hesap kilitlenince yenileniyor. Böylece eski erişim belirteci 15 dakikası
+    /// dolmadan reddediliyor.
+    /// </summary>
+    public string SecurityStamp { get; set; } = NewSecurityStamp();
+
+    public static string NewSecurityStamp() => Guid.NewGuid().ToString("N");
+
     // Davet bağlantısındaki belirtecin kendisi değil SHA-256 özeti tutuluyor.
     public string? InviteTokenHash { get; set; }
 

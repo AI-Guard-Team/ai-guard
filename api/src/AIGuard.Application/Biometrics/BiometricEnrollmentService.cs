@@ -99,6 +99,9 @@ public sealed class BiometricEnrollmentService(
             return ConsentGrantStatus.NotCandidate;
         }
 
+        // Aynı anda gelen iki istek iki ayrı rıza kaydı açmasın; geri almayla da sıraya giriyor.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.LockUserAsync(userId, ct);
         if (await ActiveConsentQuery(userId).AnyAsync(c => c.TextVersion == textVersion, ct))
         {
             return ConsentGrantStatus.Granted;
@@ -117,6 +120,7 @@ public sealed class BiometricEnrollmentService(
             OccurredAt = now,
         });
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return ConsentGrantStatus.Granted;
     }
 
@@ -175,6 +179,26 @@ public sealed class BiometricEnrollmentService(
             throw new FaceServiceUnavailableException("Görüntü servisi geçersiz bir yüz vektörü döndü.");
         }
 
+        // Görüntü servisi birkaç saniye sürebiliyor. Bu arada aday rızasını geri almış ya da sınava başlamış olabilir;
+        // kontroller kullanıcı kilidi altında yeniden yapılıyor. Yoksa rızası geri alınmış adayın vektörü kaydedilir
+        // (FR-05, KVKK) ya da referans sınav sırasında değişirdi (K-27).
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.LockUserAsync(candidateId, ct);
+        if (!await IsActiveCandidateAsync(candidateId, ct))
+        {
+            return new(EnrollStatus.NotCandidate);
+        }
+
+        if (!await db.ConsentRecords.AnyAsync(c => c.Id == consentRecord.Id && c.WithdrawnAt == null, ct))
+        {
+            return new(EnrollStatus.ConsentRequired);
+        }
+
+        if (await db.ExamSessions.AnyAsync(s => s.CandidateId == candidateId && StatesLockingReference.Contains(s.State), ct))
+        {
+            return new(EnrollStatus.SessionActive);
+        }
+
         var now = clock.GetUtcNow();
         var encrypted = encryptor.Encrypt(FaceVector.ToBytes(enrolled.Vector!), TemplateContext(candidateId));
         var template = await db.ReferenceFaceTemplates.SingleOrDefaultAsync(t => t.UserId == candidateId, ct);
@@ -201,6 +225,7 @@ public sealed class BiometricEnrollmentService(
         });
 
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return new(EnrollStatus.Enrolled);
     }
 
@@ -217,9 +242,9 @@ public sealed class BiometricEnrollmentService(
     /// iptal edilir (FR-05). Tekrar çağrılması zararsız.
     /// </summary>
     /// <remarks>
-    /// İptal, durum makinesinin izin verdiği oturumlarda yapılıyor (K-24): rıza adımı ve sınav sırası.
-    /// Eşleştirme ve doğrulama adımındaki oturumlar için tabloda Cancelled geçişi yok; bunlar olduğu
-    /// yerde kalıyor ve vektör silindiği için doğrulamayı geçemiyor (S-23).
+    /// İptal, durum makinesinin izin verdiği oturumlarda yapılıyor (K-24): sınav öncesi bütün adımlar (rıza,
+    /// eşleştirme, doğrulama; eşleştirme ve doğrulama K-62'de, S-23) ve sınav sırası. Sınav başlamadan iptal edilen
+    /// oturumda hak kullanılmadığı için aday yeniden rıza verip fotoğrafı yüklenince yeni oturum açabiliyor.
     /// </remarks>
     public async Task<WithdrawResult> WithdrawConsentAsync(Guid userId, CancellationToken ct = default)
     {
@@ -230,6 +255,9 @@ public sealed class BiometricEnrollmentService(
 
         var now = clock.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        // Aynı anda süren fotoğraf yüklemesi şablonu bu işlemden sonra yazamasın (EnrollCoreAsync aynı kilidi alıyor).
+        await db.LockUserAsync(userId, ct);
 
         var consents = await db.ConsentRecords
             .Where(c => c.UserId == userId && c.Type == ConsentType.Biometric && c.WithdrawnAt == null)
