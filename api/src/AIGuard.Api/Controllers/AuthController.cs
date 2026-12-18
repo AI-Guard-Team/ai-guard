@@ -124,6 +124,7 @@ public sealed class AuthController(AuthService auth) : ControllerBase
     [RequestSizeLimit(2048)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken ct)
     {
         var result = await auth.ChangePasswordAsync(User.GetUserId(), request, ct);
@@ -132,6 +133,10 @@ public sealed class AuthController(AuthService auth) : ControllerBase
             AuthOperationStatus.Success => NoContent(),
             AuthOperationStatus.InvalidPassword => Problem(statusCode: StatusCodes.Status400BadRequest,
                 title: "Şifre kurala uymuyor.", detail: result.Error),
+            AuthOperationStatus.LockedOut => Problem(
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Hesap geçici olarak kilitlendi.",
+                detail: $"Çok fazla hatalı giriş denemesi. {MinutesLeft(result.LockoutEndAt)} dakika sonra tekrar deneyin."),
             // 401 değil 400: 401 önyüzde belirteç yenilemeyi tetikleyip kullanıcıyı çıkarırdı.
             _ => Problem(statusCode: StatusCodes.Status400BadRequest, title: "Mevcut şifre hatalı.",
                 detail: "Mevcut şifreniz hatalı."),

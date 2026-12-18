@@ -45,6 +45,13 @@ public interface IAppDbContext
     Task LockExamSessionAsync(Guid sessionId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Kullanıcı satırını açık işlem bitene kadar kilitliyor (SELECT … FOR UPDATE). Aynı adayın biyometrik rızası
+    /// ve yüz şablonu üzerindeki işlemleri (rıza verme, geri alma, fotoğraf yükleme) sıraya sokmak için; çağıran açık
+    /// bir işlem içinde olmalı.
+    /// </summary>
+    Task LockUserAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Verilen andan önceki denetim kayıtlarını siliyor; yalnızca saklama süresi görevi için (A5, K-32). Denetim
     /// kaydını silmenin tek yolu bu: SaveChanges silmeyi reddediyor, veritabanı tetikleyicisi de yalnızca 1 yılı
     /// dolan kaydın silinmesine izin veriyor.

@@ -47,7 +47,11 @@ public static class SessionStateMachine
         (SessionState.PermissionPending, SessionState.Completed),         // süre doldu
         (SessionState.Disconnected, SessionState.Completed),              // süre doldu
 
-        // Biyometrik rıza sınav sırasında geri alındı (FR-05)
+        // Biyometrik rıza geri alındı (FR-05). Eşleştirme ve doğrulama adımı K-62'de eklendi (S-23): bu adımlarda
+        // kalan oturum yüz vektörü silindiği için doğrulanamıyor ve yeni fotoğraf da yüklenemiyordu; aday takılı
+        // kalıyordu. Hak sınav başlamadan kullanılmadığı için aday yeniden rıza verince yeni oturum açabiliyor.
+        (SessionState.AgentPairing, SessionState.Cancelled),
+        (SessionState.IdentityVerification, SessionState.Cancelled),
         (SessionState.InProgress, SessionState.Cancelled),
         (SessionState.PermissionPending, SessionState.Cancelled),
         (SessionState.Disconnected, SessionState.Cancelled),

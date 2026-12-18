@@ -21,6 +21,8 @@ public class SessionStateMachineTests
         (SessionState.InProgress, SessionState.Completed),
         (SessionState.PermissionPending, SessionState.Completed),
         (SessionState.Disconnected, SessionState.Completed),
+        (SessionState.AgentPairing, SessionState.Cancelled),
+        (SessionState.IdentityVerification, SessionState.Cancelled),
         (SessionState.InProgress, SessionState.Cancelled),
         (SessionState.PermissionPending, SessionState.Cancelled),
         (SessionState.Disconnected, SessionState.Cancelled),

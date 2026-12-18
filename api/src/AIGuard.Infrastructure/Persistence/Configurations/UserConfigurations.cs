@@ -17,6 +17,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(u => u.PasswordHash).HasMaxLength(512);
         b.Property(u => u.InviteTokenHash).HasMaxLength(128);
         b.Property(u => u.PasswordResetTokenHash).HasMaxLength(128);
+        b.Property(u => u.SecurityStamp).HasMaxLength(32);
 
         // Aynı e-postayla iki hesap açılamaz (büyük/küçük harf duyarsız).
         b.HasIndex(u => u.NormalizedEmail).IsUnique();

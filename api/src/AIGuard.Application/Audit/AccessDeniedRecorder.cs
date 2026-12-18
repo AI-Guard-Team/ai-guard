@@ -17,14 +17,20 @@ public sealed class AccessDeniedRecorder(IAppDbContext db, TimeProvider clock)
     /// <param name="status">401 (giriş yok ya da belirteç geçersiz) veya 403 (yetki yok).</param>
     /// <param name="route">Uç şablonu (ör. <c>api/review/sessions/{sessionId}</c>); yoksa istek yolu.</param>
     /// <param name="path">Gerçek istek yolu; hangi kayda erişilmek istendiği görülsün.</param>
-    public async Task RecordAsync(Guid? userId, int status, string method, string route, string path, CancellationToken ct = default)
+    /// <param name="suppressed">
+    /// Girişsiz retlerde bu kayıttan önce aynı IP ve uçtan gelip ayrıca yazılmayan ret sayısı (K-62); diğerlerinde 0.
+    /// </param>
+    public async Task RecordAsync(
+        Guid? userId, int status, string method, string route, string path, int suppressed = 0, CancellationToken ct = default)
     {
         db.AuditLogs.Add(new AuditLog
         {
             ActorUserId = userId,
             Action = Action,
             TargetType = "endpoint",
-            NewValue = JsonSerializer.Serialize(new { status, method, route, path }),
+            NewValue = suppressed > 0
+                ? JsonSerializer.Serialize(new { status, method, route, path, suppressed })
+                : JsonSerializer.Serialize(new { status, method, route, path }),
             OccurredAt = clock.GetUtcNow(),
         });
         await db.SaveChangesAsync(ct);

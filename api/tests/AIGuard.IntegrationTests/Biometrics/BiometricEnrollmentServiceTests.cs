@@ -1,5 +1,6 @@
 ﻿using AIGuard.Application.Abstractions;
 using AIGuard.Application.Biometrics;
+using AIGuard.Application.Sessions;
 using AIGuard.Domain.Entities;
 using AIGuard.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -123,6 +124,58 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
     }
 
     [SkippableFact]
+    public async Task Consent_withdrawn_while_the_photo_is_processed_leaves_no_vector()
+    {
+        // Görüntü servisi birkaç saniye sürüyor; aday bu sırada rızasını geri alırsa vektör yazılmamalı (FR-05, KVKK).
+        RequireDb();
+        await using var db = fx.CreateContext();
+        var candidate = TestData.Candidate();
+        var admin = TestData.UserWithRole(UserRole.Admin);
+        db.Users.AddRange(candidate, admin);
+        await db.SaveChangesAsync();
+        var faces = new FakeFaceService();
+        faces.DuringEnroll = async () =>
+        {
+            // Ayrı bağlantı: adayın kendi isteği.
+            await using var other = fx.CreateContext();
+            await Enrollment(other, new FakeFaceService()).WithdrawConsentAsync(candidate.Id);
+        };
+        var enrollment = Enrollment(db, faces);
+        await enrollment.GrantConsentAsync(candidate.Id, ConsentText.CurrentBiometricVersion);
+
+        var status = await enrollment.EnrollAsync(admin.Id, candidate.Id, Jpeg());
+
+        Assert.Equal(EnrollStatus.ConsentRequired, status.Status);
+        db.ChangeTracker.Clear();
+        Assert.False(await db.ReferenceFaceTemplates.AnyAsync(t => t.UserId == candidate.Id));
+        Assert.False(await db.AuditLogs.AnyAsync(a => a.Action == "biometric.enroll" && a.ActorUserId == admin.Id));
+    }
+
+    [SkippableFact]
+    public async Task Exam_started_while_the_photo_is_processed_keeps_the_old_reference()
+    {
+        // Aynı arada aday doğrulama adımına geçerse referans sınavın ortasında değişmemeli (K-27).
+        RequireDb();
+        await using var db = fx.CreateContext();
+        var session = await PendingSessionAsync(db, SessionState.AgentPairing);
+        var before = await db.ReferenceFaceTemplates.AsNoTracking().SingleAsync(t => t.UserId == session.CandidateId);
+        var faces = new FakeFaceService { EnrollResult = FaceEnrollResult.Ok(Vector(2)) };
+        faces.DuringEnroll = async () =>
+        {
+            await using var other = fx.CreateContext();
+            await other.ExamSessions.Where(s => s.Id == session.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.State, SessionState.IdentityVerification));
+        };
+
+        var status = await Enrollment(db, faces).EnrollAsync(session.CandidateId, session.CandidateId, Jpeg());
+
+        Assert.Equal(EnrollStatus.SessionActive, status.Status);
+        db.ChangeTracker.Clear();
+        var after = await db.ReferenceFaceTemplates.AsNoTracking().SingleAsync(t => t.UserId == session.CandidateId);
+        Assert.Equal(before.EncryptedVector, after.EncryptedVector);
+    }
+
+    [SkippableFact]
     public async Task Photo_without_a_single_clear_face_stores_nothing()
     {
         RequireDb();
@@ -172,25 +225,32 @@ public class BiometricEnrollmentServiceTests(PostgresFixture fx) : IClassFixture
         Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "session.cancel" && a.TargetId == running.Id));
     }
 
-    [SkippableFact]
-    public async Task Session_in_agent_pairing_stays_but_can_no_longer_be_verified_after_withdrawal()
+    [SkippableTheory]
+    [InlineData(SessionState.AgentPairing)]
+    [InlineData(SessionState.IdentityVerification)]
+    public async Task Withdrawal_before_the_exam_cancels_the_session_so_the_candidate_is_not_stuck(SessionState state)
     {
+        // S-23 (K-62): önce bu adımlarda oturum kalıyordu; vektör silindiği için doğrulanamıyor, oturum doğrulama
+        // adımında olduğu için yeni fotoğraf da yüklenemiyordu. Artık iptal ediliyor ve aday yeniden başlayabiliyor.
         RequireDb();
         await using var db = fx.CreateContext();
-        var pairing = await PendingSessionAsync(db, SessionState.AgentPairing);
-
-        // Durum makinesinde AgentPairing → Cancelled geçişi yok (S-23); oturum olduğu yerde kalıyor.
-        var result = await Enrollment(db, new FakeFaceService()).WithdrawConsentAsync(pairing.CandidateId);
-        await db.Entry(pairing).ReloadAsync();
-        Assert.Equal(new WithdrawResult(true, 0), result);
-        Assert.Equal(SessionState.AgentPairing, pairing.State);
-
-        // Ajan adımı geçilse bile vektör olmadığı için doğrulama yapılamıyor; aday sınava giremiyor.
-        pairing.State = SessionState.IdentityVerification; // kurulum: Y2/Y4'ün geçişi
+        var pending = await PendingSessionAsync(db, state);
+        var admin = TestData.UserWithRole(UserRole.Admin);
+        db.Users.Add(admin);
         await db.SaveChangesAsync();
-        var verify = await Verification(db, new FakeFaceService(), new MemoryEvidenceStore(), Events.EventTestHelpers.Clock())
-            .VerifyAsync(pairing.Id, pairing.CandidateId, Frames());
+        var enrollment = Enrollment(db, new FakeFaceService { EnrollResult = FaceEnrollResult.Ok(Vector(3)) });
 
-        Assert.Equal(VerifyStatus.NoReferencePhoto, verify.Status);
+        var result = await enrollment.WithdrawConsentAsync(pending.CandidateId);
+        await db.Entry(pending).ReloadAsync();
+        Assert.Equal(new WithdrawResult(true, 1), result);
+        Assert.Equal(SessionState.Cancelled, pending.State);
+        Assert.True(await db.AuditLogs.AnyAsync(a => a.Action == "session.cancel" && a.TargetId == pending.Id));
+
+        // Aday fikrini değiştirdi: yeniden rıza, yönetici fotoğrafı yükleyebiliyor, sınav hakkı duruyor.
+        Assert.Equal(ConsentGrantStatus.Granted, await enrollment.GrantConsentAsync(pending.CandidateId, ConsentText.CurrentBiometricVersion));
+        Assert.Equal(EnrollStatus.Enrolled, (await enrollment.EnrollAsync(admin.Id, pending.CandidateId, Jpeg())).Status);
+        var clock = TimeProvider.System;
+        var restart = await new SessionService(db, Events.EventTestHelpers.Service(db, clock), clock).StartAsync(pending.ExamId, pending.CandidateId);
+        Assert.Equal(StartSessionStatus.Created, restart.Status);
     }
 }

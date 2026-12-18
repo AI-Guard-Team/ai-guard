@@ -2,6 +2,7 @@ using AIGuard.Application.Abstractions;
 using AIGuard.Domain.Entities;
 using AIGuard.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace AIGuard.Application.Auth;
 
@@ -9,7 +10,9 @@ namespace AIGuard.Application.Auth;
 /// Giriş, belirteç yenileme, çıkış, davetle şifre belirleme ve şifre değiştirme (E2, FR-01, FR-02).
 /// </summary>
 /// <remarks>Kararların gerekçeleri: MIMARI-KARARLAR K-20.</remarks>
-public sealed class AuthService(IAppDbContext db, IPasswordHasher hasher, ITokenService tokens, IEmailSender email, TimeProvider clock)
+public sealed class AuthService(
+    IAppDbContext db, IPasswordHasher hasher, ITokenService tokens, IEmailSender email, TimeProvider clock,
+    ILogger<AuthService>? logger = null)
 {
     // Var olmayan e-postayla gelen girişte de bir özet doğrulanıyor; yanıt süresinden
     // e-postanın kayıtlı olup olmadığı anlaşılmasın. Sınıf başına bir kez üretiliyor.
@@ -219,7 +222,22 @@ public sealed class AuthService(IAppDbContext db, IPasswordHasher hasher, IToken
         Audit(user.Id, "user.password_reset_request", user.Id, now);
         await db.SaveChangesAsync(ct);
 
-        await email.SendPasswordResetAsync(user.Email, user.FullName, token, user.PasswordResetExpiresAt.Value, ct);
+        // Gönderim beklenmiyor: SMTP birkaç saniye sürebiliyor ve kayıtlı olmayan e-postada hemen dönülüyor; yanıt
+        // süresinden e-postanın kayıtlı olup olmadığı anlaşılmasın (A07). Gönderici tekil, veritabanı kullanmıyor.
+        _ = SendResetInBackgroundAsync(user.Email, user.FullName, token, user.PasswordResetExpiresAt.Value);
+    }
+
+    private async Task SendResetInBackgroundAsync(string address, string fullName, string token, DateTimeOffset expiresAt)
+    {
+        try
+        {
+            await email.SendPasswordResetAsync(address, fullName, token, expiresAt, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // Göndericiler kendi hatalarını yakalıyor; buraya düşen beklenmeyen hata da kaybolmasın. Belirteç yazılmıyor.
+            logger?.LogError(ex, "Şifre sıfırlama e-postası gönderilemedi.");
+        }
     }
 
     /// <summary>
@@ -251,6 +269,7 @@ public sealed class AuthService(IAppDbContext db, IPasswordHasher hasher, IToken
         user.PasswordResetTokenHash = null;
         user.FailedLoginCount = 0;
         user.LockoutEndAt = null;
+        user.SecurityStamp = User.NewSecurityStamp();
         await RevokeAllAsync(user.Id, now, ct);
         Audit(user.Id, "user.password_reset", user.Id, now);
         await db.SaveChangesAsync(ct);
@@ -263,11 +282,38 @@ public sealed class AuthService(IAppDbContext db, IPasswordHasher hasher, IToken
     /// </summary>
     public async Task<AuthOperationResult> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct = default)
     {
+        var now = clock.GetUtcNow();
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId && u.IsActive, ct);
         if (user?.PasswordHash is null || string.IsNullOrEmpty(request.CurrentPassword)
-            || !hasher.Verify(user.PasswordHash, request.CurrentPassword))
+            || request.CurrentPassword.Length > AuthPolicy.MaxPasswordLength)
         {
             return new(AuthOperationStatus.WrongCurrentPassword);
+        }
+
+        // Girişle aynı kilit: ele geçirilmiş bir erişim belirteciyle mevcut şifre burada sınırsız denenip hesap
+        // devralınamasın. Kilitliyken şifre denenmiyor.
+        if (user.LockoutEndAt > now)
+        {
+            return new(AuthOperationStatus.LockedOut, LockoutEndAt: user.LockoutEndAt);
+        }
+
+        if (!hasher.Verify(user.PasswordHash, request.CurrentPassword))
+        {
+            user.FailedLoginCount++;
+            if (user.FailedLoginCount < AuthPolicy.MaxFailedLogins)
+            {
+                await db.SaveChangesAsync(ct);
+                return new(AuthOperationStatus.WrongCurrentPassword);
+            }
+
+            // Belirteci elinde tutan şifreyi bilmiyor: oturumlar da kapanıyor, yenileme belirteciyle süremesin.
+            user.FailedLoginCount = 0;
+            user.LockoutEndAt = now + AuthPolicy.LockoutDuration;
+            user.SecurityStamp = User.NewSecurityStamp(); // elindeki erişim belirteci de hemen geçersiz
+            await RevokeAllAsync(user.Id, now, ct);
+            Audit(user.Id, "user.lockout", user.Id, now);
+            await db.SaveChangesAsync(ct);
+            return new(AuthOperationStatus.LockedOut, LockoutEndAt: user.LockoutEndAt);
         }
 
         if (AuthPolicy.ValidatePassword(request.NewPassword) is { } error)
@@ -275,8 +321,12 @@ public sealed class AuthService(IAppDbContext db, IPasswordHasher hasher, IToken
             return new(AuthOperationStatus.InvalidPassword, error);
         }
 
-        var now = clock.GetUtcNow();
         user.PasswordHash = hasher.Hash(request.NewPassword!);
+        user.FailedLoginCount = 0;
+        // Bekleyen sıfırlama bağlantısı da geçersiz: şifre değiştikten sonra eski bağlantıyla yeniden belirlenemesin.
+        user.PasswordResetTokenHash = null;
+        user.PasswordResetExpiresAt = null;
+        user.SecurityStamp = User.NewSecurityStamp();
         await RevokeAllAsync(user.Id, now, ct);
         Audit(user.Id, "user.password_change", user.Id, now);
         await db.SaveChangesAsync(ct);
@@ -287,8 +337,12 @@ public sealed class AuthService(IAppDbContext db, IPasswordHasher hasher, IToken
     /// JWT her istekte doğrulandıktan sonra çağrılıyor (FR-02): pasife alınan ya da rolü değişen
     /// kullanıcının elindeki belirteç, 15 dakikası dolmadan bir sonraki istekte reddediliyor.
     /// </summary>
-    public Task<bool> IsTokenUserValidAsync(Guid userId, UserRole role, CancellationToken ct = default) =>
-        db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.IsActive && u.Role == role, ct);
+    /// <remarks>
+    /// Güvenlik damgası da karşılaştırılıyor (K-62): şifre değişince ya da sıfırlanınca eski erişim belirteci de
+    /// hemen geçersiz; yalnızca yenileme belirteçlerini iptal etmek 15 dakikalık bir boşluk bırakıyordu.
+    /// </remarks>
+    public Task<bool> IsTokenUserValidAsync(Guid userId, UserRole role, string? securityStamp, CancellationToken ct = default) =>
+        db.Users.AsNoTracking().AnyAsync(u => u.Id == userId && u.IsActive && u.Role == role && u.SecurityStamp == securityStamp, ct);
 
     private TokenResponse IssueTokens(User user, DateTimeOffset now) => IssueTokens(user, now, out _);
 

@@ -57,4 +57,7 @@ public static class JwtClaimNames
     public const string Role = "role";
     public const string Email = "email";
     public const string Name = "name";
+
+    /// <summary>Kullanıcının güvenlik damgası (K-62); veritabanındakiyle aynı değilse belirteç reddediliyor.</summary>
+    public const string SecurityStamp = "sst";
 }

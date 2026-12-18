@@ -34,7 +34,7 @@ public static partial class ServerTexts
         ["Şifre kurala uymuyor."] = "The password does not meet the rules.",
         ["Şifre yalnızca boşluktan oluşamaz."] = "The password cannot be only spaces.",
         ["Belirteçte kullanıcı bilgisi eksik."] = "The token is missing user information.",
-        ["Kullanıcı pasif veya rolü değişmiş."] = "The user is inactive or their role has changed.",
+        ["Kullanıcı pasif, rolü değişmiş ya da şifresi değişmiş."] = "The user is inactive, or their role or password has changed.",
 
         // ---- Genel ----
         ["Geçersiz istek."] = "Invalid request.",

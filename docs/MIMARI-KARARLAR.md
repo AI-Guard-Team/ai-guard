@@ -4,7 +4,7 @@ Bu belgede `api/` tarafında aldığımız tasarım kararlarını ve gerekçeler
 
 Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve kodu aynı PR'da güncelleyelim. Yeni karar eklerken sıradaki numarayı kullanın; eski numaraları değiştirmeyin, çünkü kod yorumlarında bu numaralara atıf var.
 
-*Son güncelleme: 3 Aralık 2026 (D6)*
+*Son güncelleme: 18 Aralık 2026 (arka uç akış denetimi, K-62)*
 
 ---
 
@@ -58,6 +58,7 @@ Bir kararı değiştirmek gerekirse önce ekipte konuşalım, sonra belgeyi ve k
 | Deney 2 ikinci etiketleme | İki kişi bağımsız `_etiket_1/_2.csv`; `compare_labels` D7 kuralıyla (±2 sn örtüşme) eşleştirir, uyum ve 1 sn'lik dilimlerde kappa verir; oturumların %30'u; uzlaşılan dosya `_etiket.csv` (K-57) |
 | Deney 1 değerlendirmesi | Servisin fonksiyonları aynı süreçte (eşdeğerlik testi), eşik `config.yaml`'dan; yakalanamayanlar ISO tarzı (birincil) ve sistem düzeyinde (ikincil); APCER_max kartın üç grubundan, ACER boş grupta tanımsız; Normal–Dark 2×2 (Yates, gerekirse Fisher); H1 iki kısımlı ve yönlü; CelebA-Spoof resmî kaynaktan, repo dışında (K-58) |
 | Deney 2 analizi | Kayıt tarayıcıdaki gibi ölçülüyor (saniyede bir JPEG kare, 1 sn'lik WebM/Opus), servisin fonksiyonları aynı süreçte; olayları API'nin gerçek C# kuralları üretiyor (`AIGuard.Deney2Replay`, veritabanısız); eşleştirme `compare_labels` ile; SPEECH bölünmesi ve fısıltı ayrı; recall/precision senaryolu, saatlik yanlış alarm temiz oturumlardan; repoya yalnızca toplu tablo (K-61) |
+| Akış denetimi | Biyometrik rıza ve fotoğraf yükleme kullanıcı kilidiyle sırada; şifre değiştirmede hesap kilidi; sıfırlama e-postası yanıtı bekletmiyor; girişsiz retler IP ve uç başına dakikada bir kayda giriyor; nginx gövde sınırı 6 MB; açıklı paket sabitlendi; şifre değişince eski erişim belirteci de geçersiz (güvenlik damgası); rıza geri alınınca eşleştirme ve doğrulama adımındaki oturum da iptal (K-62) |
 
 ---
 
@@ -621,7 +622,7 @@ Hepsi yalnızca `Candidate` ve yalnızca kendi oturumu (K-20); her istekte IP ko
 | A3 | İlk doğrulama başarılı | `SessionService.BeginExamAsync(sessionId)`: süreyi ve hakkı başlatır |
 | A3 | Kesinti sonrası doğrulama başarılı | `SessionService.ResumeAfterReconnectAsync(sessionId)`: `Disconnected → InProgress` ve kesinti süresiyle `CONNECTION_LOST` olayı |
 | A3 | Kayıt fotoğrafı yoksa sınav başlamaz (FR-04) | A3'te oturum rızası adımında yapıldı (K-27); `StartAsync` değişmedi. E5a'da aday önce fotoğraf yüklemeli |
-| A3/A5 | Biyometrik rıza sınav sırasında geri alındı | `TransitionTo(Cancelled)` + denetim kaydı (FR-05) |
+| A3/A5 | Biyometrik rıza sınav öncesinde (eşleştirme, doğrulama) ya da sınav sırasında geri alındı | `TransitionTo(Cancelled)` + denetim kaydı (FR-05). Eşleştirme ve doğrulama adımı K-62'de eklendi (S-23) |
 | S4 | Kamera/mikrofon izni kaldırıldı / verildi | `SessionService.RevokePermissionAsync` / `RestorePermissionAsync`; uç `POST /api/sessions/{id}/permission` (K-30) |
 | Y4 | Ajansız / göstergeli devam | `TransitionTo(IdentityVerification)` + `Flags` |
 | A4 | Değerlendirici kararı | `TransitionTo(Decided)` |
@@ -1814,6 +1815,33 @@ Kart D7, H2 (Öneri Formu 1.1). Kod: `vision/deney2/` (`analyze.py` komut, `meas
 - Aynı gönüllünün aynı türdeki iki tekrarı bağımsız değil; Wilson aralığı bunu hesaba katmıyor.
 - Ağ gecikmesi, sıra dışı gelen ses sonuçları ve vision hataları (MONITORING_GAP) süreç içinde oluşmuyor; bunlar Deney 3'ün (K-55) konusu.
 
+---
+
+## K-62 · Arka uç akış denetimi: yarış, kilit ve kayıt düzeltmeleri
+
+Y6'nın OWASP taramasından (K-60) sonra arka uç, önyüz, nginx/Docker, vision ve ajan kodda tek tek yürütüldü. Arka uç akışları: kimlik doğrulama, kullanıcı yönetimi, biyometrik rıza ve kayıt fotoğrafı, sınav başı doğrulama, sınav oturumu (başlatma, sorular, cevap, teslim), tarayıcı olayları, kamera ve ses, ajan eşleştirme ve sinyal, sınav ve atama yönetimi, inceleme ve raporlar, bildirimler, platform ayarları, reddedilen isteklerin kaydı, saklama süresi. Her aday ucunda sahiplik kontrolü (`IsCandidateOfAsync` ya da servis sorgusunda aday kimliği) ve her yönetim/inceleme ucunda policy (K-32) doğrulandı. Bulunanlar ve düzeltmeler:
+
+| Bulgu | Etki | Düzeltme |
+|---|---|---|
+| Kayıt fotoğrafı yüklenirken rıza ve oturum durumu görüntü servisi çağrısından **önce** kontrol ediliyordu. Servis birkaç saniye sürerken aday rızasını geri alırsa vektör yine kaydediliyordu; aday bu arada doğrulama adımına geçerse referans değişebiliyordu | Rızası geri alınmış adayın yüz vektörü veritabanında kalıyordu (FR-05, KVKK); referans sınav sırasında değişebiliyordu (K-27) | Kullanıcı satırı kilidi (`IAppDbContext.LockUserAsync`, `SELECT … FOR UPDATE`). Fotoğraf yükleme servis yanıtından sonra kilit altında aday, rıza ve oturum durumunu yeniden kontrol ediyor; rıza verme ve geri alma da aynı kilidi alıyor. Test: servis çalışırken rıza geri alınınca vektör yok; doğrulama adımına geçilince eski referans kalıyor (düzeltme olmadan iki test de kırılıyor) |
+| Şifre değiştirmede yanlış mevcut şifrenin sınırı yalnızca IP başına hız sınırıydı (dakikada 30); hesap kilidi işlemiyordu | Ele geçirilmiş bir erişim belirteciyle mevcut şifre denenip hesap devralınabilirdi | Girişle aynı sayaç ve kilit: 5 hatada 15 dk kilit, `user.lockout` kaydı, yenileme belirteçleri iptal; kilitliyken doğru şifre de denenmiyor (429) |
+| Şifre değişince bekleyen sıfırlama bağlantısı geçerli kalıyordu | Daha önce istenmiş bir bağlantıyla şifre yeniden belirlenebilirdi | Başarılı şifre değişikliği sıfırlama belirtecini siliyor |
+| "Şifremi unuttum" kayıtlı e-postada SMTP gönderimini bekliyordu, kayıtsızda hemen dönüyordu | Yanıt süresinden e-postanın kayıtlı olup olmadığı anlaşılabilirdi (A07) | E-posta arka planda gönderiliyor (gönderici tekil, veritabanı kullanmıyor, hatayı günlüğe yazıyor); yanıt süresi e-postaya bağlı değil |
+| Reddedilen her istek (S-27) denetim kaydına yazılıyordu; girişsiz 401'ler de sınırsızdı. Kayıt 1 yıl silinemiyor (K-32) ve yol bilgisi bazı uçlarda birkaç KB olabiliyordu | Kimlik bilgisi olmayan biri ardı ardına istekle silinemeyen tabloyu şişirebilirdi | Girişsiz 401: aynı IP, yöntem ve **uç şablonu** için dakikada bir kayıt; aradaki retler sonraki kayda `suppressed` sayısıyla giriyor, iz kaybolmuyor. Kimlik değiştirerek (farklı guid) atlatılamıyor. Giriş yapmış kullanıcının 403'leri eskisi gibi tek tek. Yol ve şablon en fazla 300 karakter |
+| nginx'te `client_max_body_size` yoktu (varsayılan 1 MB); API kayıt fotoğrafını ve sınav başı doğrulama karelerini ~5 MB'a kadar kabul ediyor | Docker'da 1 MB'tan büyük fotoğraf ve doğrulama isteği API'ye ulaşmadan 413 alıyordu; yerelde (Vite) görünmüyordu | `location /api/` için 6 MB. Her ucun asıl sınırı API'de kalıyor |
+| `Microsoft.Bcl.Cryptography` 10.0.13 (MailKit → MimeKit → `System.Security.Cryptography.Pkcs` üzerinden) yüksek önem dereceli DoS açığı içeriyor (CVE-2026-128145), Y6'dan sonra yayımlandı | Bağımlılık açığı (A06) | Infrastructure'da düzeltilmiş 10.0.16 doğrudan sabitlendi; MailKit güncellenince kaldırılabilir. npm, PyPI (vision) ve ajan paketleri temiz |
+| Şifre değişince ya da sıfırlanınca yenileme belirteçleri iptal ediliyordu ama elde kalan erişim belirteci 15 dakika daha geçerliydi | Şifresi ele geçirilip değiştirilen hesapta saldırganın açık oturumu birkaç dakika sürebiliyordu | Güvenlik damgası (`User.SecurityStamp`, JWT'de `sst`). Her istekte aktiflik ve rolle birlikte karşılaştırılıyor; şifre değişince, sıfırlanınca ve şifre değiştirmede hesap kilitlenince yenileniyor. Önyüz şifre değişince yeniden giriş yaptığı için kullanıcı oturumu düşmüyor. Göç `K62_GuvenlikDamgasi` var olan kullanıcılara rastgele damga veriyor; damgasız eski belirteçler bir sonraki istekte reddedilip yenileme belirteciyle yenileniyor |
+| S-23: rıza eşleştirme ya da doğrulama adımında geri alınınca oturum iptal edilemiyordu | Aday takılı kalıyordu: vektör silindiği için doğrulanamıyor, oturum doğrulama adımında olduğu için yeni fotoğraf da yüklenemiyordu | Durum makinesine `AgentPairing → Cancelled` ve `IdentityVerification → Cancelled` eklendi (FR-05; K-24 tablosu güncellendi). Hak sınav başlamadan kullanılmadığı için aday yeniden rıza verip fotoğrafı yüklenince yeni oturum açabiliyor (testli) |
+
+**Kontrol edilip belgeyle uyumlu bulunanlar** (değişiklik yok): önyüzün çağırdığı bütün uçlar ve istek alanları arka uçla birebir aynı; önyüzde HTML enjeksiyonuna açık kod yok, belirteçler sekmeye özel `sessionStorage`'da, girişten sonraki yönlendirme yalnızca uygulama içi adrese, ajana giden istekte JWT yok; nginx CSP ve güvenlik başlıkları, güvenilen vekil (yalnızca nginx'in adresi, tek atlama), Docker'da veritabanı ve API portları yalnızca bu bilgisayara, vision iç ağda; vision servis anahtarı sabit zamanlı karşılaştırma ve görüntü boyutu açmadan önce kontrol; ajan yalnızca loopback'te, Host ve Origin kontrolüyle; yönetim uçlarında alan doğrulamaları (uzunluk, aralık, e-posta, yalnızca https adres, NaN); sınav başı doğrulamada deneme sınırı yok, her başarısız deneme kanıt karesiyle olay (GAB FR-13 ve Senaryo 2 güncel hâliyle "birkaç kez daha dener"); sınav başlamadan gelen tarayıcı ve ajan olayları "Sınav başlamadan önce …" gerekçesiyle kaydediliyor (K-16); bağlantı kesikken cevap kabul edilip "izlenmeyen" işaretleniyor (FR-09, FR-26); atama rolü kullanıcı rolüyle aynı olmak zorunda (K-23); platform ayarlarının okuma ucunda gizli değer yok; toplu rapor tekil raporla aynı erişim kuralını kullanıyor.
+
+**Kabul edilen riskler ve sınırlılıklar**
+
+- SignalR bağlantısı kimliği bağlanırken doğruluyor; şifre değişince açık hub bağlantısı belirtecin süresi dolana kadar (en fazla 15 dk, `CloseOnAuthenticationExpiration`) açık kalıyor. Hub yalnızca aday adı içermeyen "inceleme bekleyen oturum" bildirimi gönderiyor (K-31).
+- Oturum kimliğini bilen biri bozuk imzalı ajan sinyaliyle o oturuma `AGENT_SIGNAL_INVALID` yazdırabilir. Kart geçersiz sinyalin de kaydedilmesini istiyor (Y2); oturum kimliği tahmin edilemiyor (K-02) ve risk motoru aynı türün katkısını sınırlıyor (K-17).
+
+---
+
 ## Açık konular
 
 | # | Konu | İlgili | Öneri |
@@ -1841,12 +1869,12 @@ Kart D7, H2 (Öneri Formu 1.1). Kod: `vision/deney2/` (`analyze.py` komut, `meas
 | S-20 | Kamera olay kuralları ("art arda 3 ölçümde yüz yok", "art arda 5 ölçümde bakış sapması") nerede çalışacak? | Ayşe, Dilan (D4) | **Çözüldü (D4):** kurallar API'de (CameraEpisodeTracker), bölüm bitince süresiyle tek kayıt (K-45) |
 | S-21 | `POST /internal/analyze/frame` isteğinde `referenceVector` D4 kartında yok, ama vision vektör saklamadığı için 60 sn'lik kimlik kontrolünde gerekli | Ayşe, Dilan (D4) | Yalnızca `tasks` içinde `identity` varken gönderilsin; vision bu durumda alanı zorunlu tutuyor |
 | S-22 | Ses parçasının uzunluğu ve biçimi belirlenmedi | Yağmur (S4), Dilan (D5) | **Çözüldü (S4):** ~1 sn WebM/Opus, her parça kendi başına tam dosya; API WebM ve WAV kabul ediyor, en fazla 256 KiB (K-30). Vision 16 kHz mono'ya kendisi dönüştürüyor. D5'te doğrulandı: vision her parçayı ayrı çözüyor, WebM'de Opus ve WAV'da PCM kabul ediyor, en fazla 10 sn (K-51) |
-| S-23 | Biyometrik rıza geri alınınca `AgentPairing` ve `IdentityVerification` adımındaki oturumlar iptal edilemiyor: durum makinesinde bu adımlardan `Cancelled` geçişi yok (GAB 3.4.4) | Ayşe (A3), Esma (E4) | Şimdilik oturum olduğu adımda kalıyor, vektör silindiği için doğrulamayı geçemiyor ve son başlangıç zamanını kaçıran takılı oturumlarla (K-24'teki S-16) aynı şekilde ele alınıyor. Tabloya bu iki geçişin eklenmesi önerilir |
+| S-23 | Biyometrik rıza geri alınınca `AgentPairing` ve `IdentityVerification` adımındaki oturumlar iptal edilemiyor: durum makinesinde bu adımlardan `Cancelled` geçişi yok (GAB 3.4.4) | Ayşe (A3), Esma (E4) | **Çözüldü (K-62):** durum makinesine `AgentPairing → Cancelled` ve `IdentityVerification → Cancelled` eklendi; rıza geri alınınca bu adımlardaki oturum da iptal ediliyor, aday yeniden başlayabiliyor |
 | S-24 | Tarayıcı ses parçasını WebM/Opus olarak kaydedemiyorsa (`MediaRecorder` yok ya da `audio/webm` desteklenmiyor) ses gönderilmiyor; kareler gidiyor | Yağmur (S4), Dilan (D5) | **Çözüldü (D5, K-52):** kareler gelirken 10 sn ses parçası gelmezse ses kaynaklı `MONITORING_GAP` (`code: NO_AUDIO`), ses gelince süresiyle tek kayıt; izin ve bağlantı kesintisiyle çakışmıyor. Tarayıcıda WAV'a dönüştürme yapılmadı; desteklenen tarayıcılar S4 denemesine göre |
 | S-25 | GAB 3.3.8: "Silinen veriler en geç 7 gün içinde yedeklerden de çıkar" | Yağmur (E1b), Ayşe | **Çözüldü (A5, K-50):** proje yedek almıyor; elle alınan yedek en fazla 7 gün, şifreli diskte (README "Veritabanı yedekleri") |
 | S-26 | GAB'da olaylar ve kararlar "saklama süresi sonunda (itiraz süreci bitmişse)" siliniyor; itiraz (FR-32) henüz yok | Ayşe, Esma | Şimdilik saklama süresi itirazı beklemiyor (K-32). FR-32 eklenirse açık itirazı olan oturum saklama görevinde atlanmalı |
 | S-27 | GAB 3.3.2: reddedilen istekler denetim kaydına yazılmalı | Ayşe, Esma | **Çözüldü (A5, K-50):** GAB'da yazdığı gibi her 401 ve 403 `access.denied` olarak kayda giriyor; büyümeyi 1 yıllık saklama sınırlıyor |
-| S-28 | Web kayıt fotoğrafı formu `biometricConsent` ve `textVersion` alanlarını gönderiyor, API `consent` ve `consentTextVersion` bekliyor; tarayıcıdan yükleme rıza hatası alır | Şeyma (S2), Ayşe (A3) | Önyüzde alan adlarının düzeltilmesi; sürümün sabit yerine `GET /api/consent-texts/Biometric` yanıtından alınması (K-32) |
+| S-28 | Web kayıt fotoğrafı formu `biometricConsent` ve `textVersion` alanlarını gönderiyor, API `consent` ve `consentTextVersion` bekliyor; tarayıcıdan yükleme rıza hatası alır | Şeyma (S2), Ayşe (A3) | **Çözüldü (UI1, K-62'de doğrulandı):** fotoğrafı yönetici yüklüyor (`POST /api/users/{id}/photo`); aday rızayı JSON ile veriyor (`POST /api/me/biometric-consent`, `{ textVersion }`), sürüm `GET /api/consent-texts/Biometric`'ten. Alan adları API ile aynı |
 | S-29 | Sorular kamera/mikrofon açılmadan önyüzde gizleniyor, ama sunucu `InProgress`'te soruları yine döndürüyor; değiştirilmiş bir istemci kamera açmadan soruları okuyabilir | Yağmur (S4), Esma (E4) | **Çözüldü (A5, K-50):** sunucu soruları yalnızca son 15 sn'de kamera karesi kabul edilen oturuma veriyor; önyüz ilk karede oturumu yeniden okuyor. GAB 3.3.2 ve FR-17'ye dayanıyor; tarayıcıda sahte kamerayla denendi |
 | S-30 | Risk ağırlıkları şu an platform geneli ve salt okunur (`riskconfig.json`, K-41); Stitch 29 sınav başına düzenleme gösteriyordu | Ayşe | **Çözüldü (UI1):** `GET/PUT/DELETE /api/exams/{id}/risk-settings`; ilk oturumdan sonra kilitli, böylece bir sınavın bütün skorları aynı ayarla (K-49) |
 | S-31 | API'nin hata metinleri (ProblemDetails) yalnızca Türkçe; İngilizce arayüzde istemci genel metin gösteriyor | Ekip | **Çözüldü (UI1):** istemci `Accept-Language` gönderiyor, sunucu `title`/`detail`'ı çeviriyor (K-48) |
