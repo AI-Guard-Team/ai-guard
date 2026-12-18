@@ -12,6 +12,11 @@ sırasıyla: kare sınırını aşarsa VALIDATION_ERROR (çözülmeden), çözü
 birden fazla yüz varsa MULTIPLE_FACES. Servisle eşdeğerlik testi: tests/test_deney1_score.py.
 
 Eşik CSV'nin her satırına config.yaml'dan (verify.liveness_threshold) yazılır; betikte eşik sayısı yok.
+
+--only-present: etiket dosyasında olup diskte olmayan görüntüler atlanır (bölünmüş arşivin yalnızca bir kısmı
+indirildiyse, celeba_zip extract --available-only). Kapsam ("test kümesinin alt kümesi: N/T görüntü") özete,
+CSV'nin ilk satırına ("# kapsam: N/T …", sütun başlığından önce) ve report.py ile rapora yazılır. Bayrak yoksa
+eksik görüntüde durulur ve CSV'de kapsam satırı olmaz.
 CSV'de görüntü yok, yalnızca göreli yol, etiketler ve skorlar; yine de veri setinden türetildiği için repo içine
 yazılmaz (lisans: türetilmiş veri dağıtılmaz).
 """
@@ -20,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 import time
 from dataclasses import dataclass
@@ -42,6 +48,39 @@ STATUSES = (OK, NO_FACE, MULTIPLE_FACES, INVALID_IMAGE, VALIDATION_ERROR)
 
 COLUMNS = ("path", "live", "spoof_type", "illumination", "environment", "status", "face_count", "score",
            "p0", "p1", "p2", "threshold")
+
+# --only-present: CSV'nin ilk satırı (sütun başlığından önce). Bayrak yoksa yazılmaz, CSV eskisiyle aynı.
+COVERAGE_PREFIX = "# kapsam: "
+COVERAGE_RE = re.compile(r"# kapsam: (\d+)/(\d+)(?:\D|$)")
+
+
+def fmt_int(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+@dataclass(frozen=True)
+class Coverage:
+    """Skorlanan görüntü sayısı / etiket dosyasındaki görüntü sayısı (test kümesinin alt kümesi)."""
+    present: int
+    labeled: int
+
+    @property
+    def missing(self) -> int:
+        return self.labeled - self.present
+
+    def text(self) -> str:
+        return f"test kümesinin alt kümesi: {fmt_int(self.present)}/{fmt_int(self.labeled)} görüntü"
+
+    def csv_line(self) -> str:
+        return (f"{COVERAGE_PREFIX}{self.present}/{self.labeled} ({self.text()}; etiket dosyasındaki diğer "
+                f"{fmt_int(self.missing)} görüntü skorlanmadı, --only-present)\n")
+
+    @classmethod
+    def parse(cls, line: str) -> Coverage:
+        m = COVERAGE_RE.match(line)
+        if not m or not 0 < int(m[1]) <= int(m[2]):
+            raise ValueError(f"Kapsam satırı okunamadı: {line.strip()!r}")
+        return cls(int(m[1]), int(m[2]))
 
 
 @dataclass(frozen=True)
@@ -100,11 +139,13 @@ def csv_row(sample: celeba_spoof.Sample, result: ImageScore, threshold: float) -
 
 
 def score_all(models, root: Path, samples: list[celeba_spoof.Sample], threshold: float, out: Path,
-              log=None) -> dict[str, int]:
-    """Her örneği skorlar, CSV'ye yazar; durum sayılarını döner."""
+              log=None, coverage: Coverage | None = None) -> dict[str, int]:
+    """Her örneği skorlar, CSV'ye yazar; durum sayılarını döner. coverage verilirse ilk satır kapsam satırı."""
     counts = dict.fromkeys(STATUSES, 0)
     start = time.perf_counter()
     with open(out, "x", newline="", encoding="utf-8") as f:  # "x": var olan dosyanın üzerine yazılmaz
+        if coverage is not None:
+            f.write(coverage.csv_line())
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
         for i, sample in enumerate(samples, 1):
@@ -128,6 +169,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", type=Path, help="çıktı CSV'si (repo dışında; var olan dosyanın üzerine yazılmaz)")
     parser.add_argument("--summary", action="store_true", help="yalnızca etiket özetini yaz (model yüklenmez)")
     parser.add_argument("--limit", type=int, help="yalnızca ilk N görüntü (deneme için; yola göre sıralı)")
+    parser.add_argument("--only-present", action="store_true",
+                        help="etiket dosyasında olup diskte olmayan görüntüleri atla (arşivin yalnızca bir kısmı "
+                             "indirildiyse); kapsam özete, CSV'nin ilk satırına ve rapora yazılır")
     parser.add_argument("--model-dir", type=Path, default=VISION_DIR / "models")
     return parser
 
@@ -147,7 +191,19 @@ def main(argv: list[str] | None = None) -> int:
     except (celeba_spoof.LabelError, ValueError) as e:
         print(f"Etiket dosyası okunamadı: {e}", file=sys.stderr)
         return 2
+    coverage = None
+    if args.only_present:
+        labeled = len(samples)
+        samples = [s for s in samples if celeba_spoof.resolve(args.root, s).is_file()]
+        if not samples:
+            print(f"Etiket dosyasındaki {labeled} görüntünün hiçbiri diskte yok: {args.root}", file=sys.stderr)
+            return 2
+        coverage = Coverage(len(samples), labeled)
+        print(f"Kapsam: {coverage.text()}; diskte olmayan {fmt_int(coverage.missing)} görüntü atlandı.",
+              file=sys.stderr)
     if args.summary:
+        if coverage is not None:
+            print(f"Kapsam: {coverage.text()} (diskte olmayan {fmt_int(coverage.missing)} görüntü atlandı)\n")
         print(celeba_spoof.label_summary(samples))
         return 0
 
@@ -165,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.limit is not None:
         samples = samples[:args.limit]
+        if coverage is not None:
+            coverage = Coverage(len(samples), coverage.labeled)
     missing = [s.path for s in samples if not celeba_spoof.resolve(args.root, s).is_file()]
     if missing:
         print(f"{len(missing)} görüntü eksik, ör. {missing[0]}", file=sys.stderr)
@@ -179,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{len(samples)} görüntü, eşik {threshold}; skorlanıyor…", file=sys.stderr)
     models = load_models(args.model_dir)
     counts = score_all(models, args.root, samples, threshold, args.out,
-                       log=lambda m: print(m, file=sys.stderr))
+                       log=lambda m: print(m, file=sys.stderr), coverage=coverage)
     print("Durumlar: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
     print(f"CSV: {args.out}")
     return 0

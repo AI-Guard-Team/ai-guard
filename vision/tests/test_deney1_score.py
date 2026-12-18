@@ -303,3 +303,87 @@ def test_main_bad_labels(tmp_path):
     make_dataset(root, ITEMS)
     root.joinpath(*cs.LABEL_FILE.parts).write_text("{bozuk", encoding="utf-8")
     assert si.main(["--root", str(root), "--summary"]) == 2
+
+
+# ---------- --only-present (arşivin bir kısmı indirildiyse) ----------
+
+def read_csv_with_coverage(path):
+    with open(path, newline="", encoding="utf-8") as f:
+        first = f.readline()
+        return first, list(csv.DictReader(f))
+
+
+def test_main_only_present_summary(tmp_path, capsys):
+    root = tmp_path / "celeba"
+    make_dataset(root, ITEMS)
+    root.joinpath("Data", "test", "1", "live", "a.png").unlink()
+    assert si.main(["--root", str(root), "--summary", "--only-present"]) == 0
+    out = capsys.readouterr().out
+    assert "Kapsam: test kümesinin alt kümesi: 3/4 görüntü (diskte olmayan 1 görüntü atlandı)" in out
+    assert "Toplam 3 görüntü: canlı 0, sahte 3" in out
+
+
+def test_main_summary_without_flag_unchanged(tmp_path, capsys):
+    root = tmp_path / "celeba"
+    make_dataset(root, ITEMS)
+    root.joinpath("Data", "test", "1", "live", "a.png").unlink()
+    assert si.main(["--root", str(root), "--summary"]) == 0
+    out = capsys.readouterr().out
+    assert "Kapsam" not in out and "Toplam 4 görüntü" in out
+
+
+def test_main_only_present_scores_and_writes_coverage_line(tmp_path, monkeypatch, capsys):
+    from deney1 import report
+
+    root = tmp_path / "celeba"
+    make_dataset(root, ITEMS)
+    root.joinpath("Data", "test", "1", "live", "a.png").unlink()
+    monkeypatch.setattr("app.models.load_models", lambda model_dir: fake_models())
+    out = tmp_path / "skor.csv"
+    assert si.main(["--root", str(root), "--out", str(out), "--only-present"]) == 0
+    assert "Kapsam: test kümesinin alt kümesi: 3/4 görüntü; diskte olmayan 1" in capsys.readouterr().err
+
+    first, rows = read_csv_with_coverage(out)
+    assert first.startswith("# kapsam: 3/4 (test kümesinin alt kümesi: 3/4 görüntü;")
+    assert [r["path"] for r in rows] == [p for p, _, _ in ITEMS[1:]]
+    rows_read, coverage = report.read_scores(out)
+    assert len(rows_read) == 3 and coverage == si.Coverage(3, 4)
+
+
+def test_main_only_present_with_limit(tmp_path, monkeypatch):
+    root = tmp_path / "celeba"
+    make_dataset(root, ITEMS)
+    monkeypatch.setattr("app.models.load_models", lambda model_dir: fake_models())
+    out = tmp_path / "skor.csv"
+    assert si.main(["--root", str(root), "--out", str(out), "--only-present", "--limit", "2"]) == 0
+    first, rows = read_csv_with_coverage(out)
+    assert first.startswith("# kapsam: 2/4") and len(rows) == 2
+
+
+def test_main_without_flag_writes_no_coverage_line(tmp_path, monkeypatch):
+    root = tmp_path / "celeba"
+    make_dataset(root, ITEMS)
+    monkeypatch.setattr("app.models.load_models", lambda model_dir: fake_models())
+    out = tmp_path / "skor.csv"
+    assert si.main(["--root", str(root), "--out", str(out)]) == 0
+    assert out.read_text(encoding="utf-8").startswith("path,")
+
+
+def test_main_only_present_none_on_disk(tmp_path):
+    root = tmp_path / "celeba"
+    make_dataset(root, ITEMS)
+    for p, _, _ in ITEMS:
+        root.joinpath(*p.split("/")).unlink()
+    assert si.main(["--root", str(root), "--summary", "--only-present"]) == 2
+
+
+@pytest.mark.parametrize("line", ["# kapsam: x/4\n", "# kapsam: 5/4\n", "# kapsam: 0/4\n", "# baska\n"])
+def test_coverage_parse_rejects_bad_lines(line):
+    with pytest.raises(ValueError):
+        si.Coverage.parse(line)
+
+
+def test_coverage_roundtrip():
+    c = si.Coverage(2200, 67170)
+    assert si.Coverage.parse(c.csv_line()) == c
+    assert c.text() == "test kümesinin alt kümesi: 2.200/67.170 görüntü"
