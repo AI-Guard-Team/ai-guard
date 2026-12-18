@@ -71,3 +71,17 @@ Bir etiketle örtüşen (±2 sn) başka türden sistem olayları: etiket sayıs�
 | PHONE | 29 (5) | 0 | 1 (0) | 0 | 5 (1) |
 | SPEECH | 0 | 2 (0) | 0 | 2 (0) | 0 |
 | SPEECH_WHISPER | 0 | 4 (2) | 0 | 2 (0) | 0 |
+
+## Etiketçiler arası uyum
+
+İkinci etiketçi 10 gönüllünün 20 oturumunu bağımsız etiketledi; genel kappa 0,93. Uyum ±2 sn eşleşmeyle, kappa 1 sn'lik dilimlerde hesaplandı. Analizde birinci etiketçinin etiketleri kullanıldı.
+
+| Tür | Uyum | Kappa |
+| --- | ---: | ---: |
+| FACE_MISSING | 0,93 | 0,92 |
+| MULTIPLE_FACES | 1,00 | 0,96 |
+| GAZE_AWAY | 0,92 | 0,91 |
+| PHONE | 1,00 | 0,96 |
+| SPEECH | 0,98 | 0,94 |
+| SPEECH_WHISPER | 0,98 | 0,89 |
+| Toplam | 0,96 | 0,93 |
