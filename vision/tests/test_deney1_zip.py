@@ -1,6 +1,7 @@
 """D6: bölünmüş CelebA-Spoof zip'inden yalnızca test kısmı (celeba_zip). Sentetik arşivler, gerçek veri yok."""
 
 import io
+import json
 import random
 import zipfile
 
@@ -10,6 +11,11 @@ from zip_helpers import CD_KEY, Item, build_zip, expected_parts, split
 from deney1 import celeba_zip as cz
 
 ROOT = "CelebA_Spoof"
+# score_images --summary'nin okuyabildiği etiketler (celeba_spoof.py: 44 eleman, [40] tür … [43] canlı/sahte).
+LABEL_JSON = json.dumps({
+    "Data/test/10/live/a.png": [0] * 44,
+    "Data/test/11/spoof/b.png": [0] * 40 + [9, 4, 2, 1],
+}).encode()
 
 
 def blob(n: int, seed: int) -> bytes:
@@ -28,7 +34,7 @@ def dataset_items(root: str = ROOT, method: int = 8, descriptor: bool = False) -
         item("Data/test/10/live/a.png", blob(3000, 3)),
         item("Data/test/10/live/a_BB.txt", b"12 34 56 78 0.99\n"),
         item("Data/test/11/spoof/b.png", blob(2500, 4)),
-        item("metas/intra_test/test_label.json", b'{"Data/test/10/live/a.png": []}'),
+        item("metas/intra_test/test_label.json", LABEL_JSON),
         item("metas/protocol/train.txt", blob(4000, 5)),
         item("Data/train/2/spoof/t3.png", blob(6000, 6)),
     ]
@@ -290,3 +296,231 @@ def test_cli_plan_error_exit_code(tmp_path, capsys):
 def test_fmt_parts():
     assert cz.fmt_parts([1, 2, 3, 6, 8, 9, 74]) == "1–3, 6, 8–9, 74"
     assert cz.fmt_parts([]) == ""
+
+
+# ---------- extract ----------
+
+def prepare(tmp_path, items=None, zip64=False, part_size=4096):
+    """Arşivi böler, plan çıkarır ve klasörde yalnızca gereken parçaları bırakır (gerçek kullanımdaki gibi)."""
+    items = items or dataset_items()
+    last, _, _ = make_parts(tmp_path, items, part_size=part_size, zip64=zip64, only_last=False)
+    plan = cz.make_plan(last)
+    for p in last.parent.iterdir():
+        if int(p.suffix[1:]) not in plan.required_parts:
+            p.unlink()
+    assert len(list(last.parent.iterdir())) < plan.layout.count  # gerçekten eksik parça var
+    return last, plan, items
+
+
+def run_extract(plan, last, out):
+    with cz.SplitReader(plan.layout, last.parent, last) as reader:
+        return cz.extract(plan, reader, out)
+
+
+def files_under(folder):
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+
+
+EXPECTED_FILES = sorted(n for n in SELECTED if not n.endswith("/"))
+
+
+@pytest.mark.parametrize("zip64", [False, True])
+@pytest.mark.parametrize("descriptor", [False, True])
+@pytest.mark.parametrize("method", [0, 8])
+def test_extract_content_and_crc(tmp_path, zip64, descriptor, method):
+    items = dataset_items(method=method, descriptor=descriptor)
+    last, plan, _ = prepare(tmp_path, items, zip64=zip64)
+    out = tmp_path / "out"
+
+    result = run_extract(plan, last, out)
+
+    assert result == cz.ExtractResult(written=4, skipped=0, dirs=1)
+    assert files_under(out) == EXPECTED_FILES  # kök klasör atıldı, eğitim verisi ve geçici dosya yok
+    by_name = {it.name: it.data for it in items}
+    for rel in EXPECTED_FILES:
+        assert (out / rel).read_bytes() == by_name[f"{ROOT}/{rel}"]
+    assert (out / "Data" / "test").is_dir()
+
+
+def test_extract_then_score_images_summary(tmp_path, capsys):
+    from deney1 import score_images
+
+    last, plan, _ = prepare(tmp_path)
+    out = tmp_path / "celeba-spoof"
+    run_extract(plan, last, out)
+    assert score_images.main(["--root", str(out), "--summary"]) == 0
+    assert "Toplam 2 görüntü: canlı 1, sahte 1" in capsys.readouterr().out
+
+
+def test_extract_missing_part_names_it_and_writes_nothing(tmp_path):
+    last, plan, _ = prepare(tmp_path)
+    missing = last.parent / plan.layout.name(plan.required_parts[0])
+    missing.unlink()
+    out = tmp_path / "out"
+    with pytest.raises(cz.ZipPlanError, match=f"{missing.name} eksik"):
+        run_extract(plan, last, out)
+    assert not out.exists() or files_under(out) == []
+
+
+def test_extract_truncated_part_is_refused(tmp_path):
+    last, plan, _ = prepare(tmp_path)
+    part = last.parent / plan.layout.name(plan.required_parts[0])
+    part.write_bytes(part.read_bytes()[:-10])
+    with pytest.raises(cz.ZipPlanError, match="boyutu"):
+        run_extract(plan, last, tmp_path / "out")
+
+
+@pytest.mark.parametrize("method", [0, 8])
+def test_extract_corrupt_data_fails_without_leaving_files(tmp_path, method):
+    items = dataset_items(method=method)
+    last, plan, _ = prepare(tmp_path, items)
+    entry = next(s.entry for s in plan.selected if s.rel.endswith("b.png"))
+    # b.png'nin verisinin ortasındaki bir baytı boz (parçanın içindeki yerinde).
+    pos = entry.offset + 30 + len(entry.raw_name) + entry.csize // 2
+    part = last.parent / plan.layout.name(plan.layout.part_of(pos))
+    data = bytearray(part.read_bytes())
+    data[pos - plan.layout.start(plan.layout.part_of(pos))] ^= 0xFF
+    part.write_bytes(bytes(data))
+    out = tmp_path / "out"
+
+    with pytest.raises(cz.ZipPlanError, match="CRC32|Deflate|Boyut"):
+        run_extract(plan, last, out)
+    assert not (out / "Data/test/11/spoof/b.png").exists()
+    assert not any(p.name.endswith(cz.TMP_SUFFIX) for p in out.rglob("*"))
+
+
+def test_extract_wrong_declared_crc(tmp_path):
+    items = dataset_items()
+    items[3].crc = 0x12345678
+    last, plan, _ = prepare(tmp_path, items)
+    with pytest.raises(cz.ZipPlanError, match="CRC32 uyuşmuyor.*a.png"):
+        run_extract(plan, last, tmp_path / "out")
+
+
+def test_extract_stops_when_data_exceeds_declared_size(tmp_path):
+    items = dataset_items()
+    items[5].usize = 100  # beyan 100 bayt, gerçek 2500 (zip bombası)
+    last, plan, _ = prepare(tmp_path, items)
+    out = tmp_path / "out"
+    with pytest.raises(cz.ZipPlanError, match="aşıyor"):
+        run_extract(plan, last, out)
+    assert not (out / "Data/test/11/spoof/b.png").exists()
+
+
+@pytest.mark.parametrize("bad", [
+    "Data/test/../../../kacak.txt",
+    "Data/test/..\\..\\..\\kacak.txt",
+    "Data/test/C:kacak.txt",
+    "Data/test/a.png:kacak",
+])
+def test_extract_path_traversal_rejected(tmp_path, bad):
+    items = dataset_items() + [Item(f"{ROOT}/{bad}", b"kacak")]
+    last, plan, _ = prepare(tmp_path, items)
+    out = tmp_path / "a" / "out"
+    with pytest.raises(cz.ZipPlanError, match="engelleyen"):
+        run_extract(plan, last, out)
+    assert not any("kacak" in p.name for p in tmp_path.rglob("*"))
+    assert not out.exists() or files_under(out) == []
+
+
+def test_extract_symlink_entry_rejected(tmp_path):
+    link = Item(f"{ROOT}/Data/test/10/live/bag", b"C:/Windows", made_by=3 << 8, external_attr=0o120777 << 16)
+    last, plan, _ = prepare(tmp_path, dataset_items() + [link])
+    with pytest.raises(cz.ZipPlanError, match="sembolik bağ"):
+        run_extract(plan, last, tmp_path / "out")
+    assert not (tmp_path / "out" / "Data/test/10/live/bag").exists()
+
+
+def test_extract_ignores_unsafe_names_outside_prefixes(tmp_path):
+    items = dataset_items() + [Item("../kacak.txt", b"x"), Item(f"{ROOT}/Data/train/../../kacak2.txt", b"y")]
+    last, plan, _ = prepare(tmp_path, items, part_size=8192)
+    out = tmp_path / "out"
+    run_extract(plan, last, out)
+    assert files_under(out) == EXPECTED_FILES
+    assert not any("kacak" in p.name for p in tmp_path.rglob("*"))
+
+
+def test_extract_refuses_junction_out_of_out(tmp_path):
+    _winapi = pytest.importorskip("_winapi")
+    last, plan, _ = prepare(tmp_path)
+    out, elsewhere = tmp_path / "out", tmp_path / "baska"
+    out.mkdir()
+    elsewhere.mkdir()
+    _winapi.CreateJunction(str(elsewhere), str(out / "Data"))
+    with pytest.raises(cz.ZipPlanError, match="--out dışına"):
+        run_extract(plan, last, out)
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_extract_resumes_after_interruption(tmp_path, monkeypatch):
+    last, plan, items = prepare(tmp_path)
+    out = tmp_path / "out"
+    real = cz.extract_entry
+    calls = []
+
+    def interrupted(reader, entry, target):
+        calls.append(entry.name)
+        if len(calls) == 3:  # üçüncü dosyada kesinti: yarım geçici dosya kalır
+            target.with_name(target.name + cz.TMP_SUFFIX).write_bytes(b"yarim")
+            raise KeyboardInterrupt
+        real(reader, entry, target)
+
+    monkeypatch.setattr(cz, "extract_entry", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        run_extract(plan, last, out)
+    assert len(files_under(out)) == 3  # 2 tamamlanmış dosya + yarım geçici dosya
+    monkeypatch.setattr(cz, "extract_entry", real)
+
+    result = run_extract(plan, last, out)
+
+    assert result == cz.ExtractResult(written=2, skipped=2, dirs=1)
+    assert files_under(out) == EXPECTED_FILES  # yarım geçici dosya baştan yazıldı ve taşındı
+    by_name = {it.name: it.data for it in items}
+    for rel in EXPECTED_FILES:
+        assert (out / rel).read_bytes() == by_name[f"{ROOT}/{rel}"]
+    assert run_extract(plan, last, out) == cz.ExtractResult(written=0, skipped=4, dirs=1)
+
+
+def test_extract_does_not_overwrite_different_file(tmp_path):
+    last, plan, _ = prepare(tmp_path)
+    out = tmp_path / "out"
+    target = out / "Data/test/10/live/a.png"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"baska dosya")
+    with pytest.raises(cz.ZipPlanError, match="üzerine yazılmaz"):
+        run_extract(plan, last, out)
+    assert target.read_bytes() == b"baska dosya"
+
+
+# ---------- extract komut satırı ----------
+
+def test_cli_extract(tmp_path, capsys):
+    last, _, _ = prepare(tmp_path)
+    out = tmp_path / "celeba-spoof"
+    assert cz.main(["extract", "--parts-dir", str(last.parent), "--last", str(last), "--out", str(out)]) == 0
+    assert "Çıkarılan 4 dosya" in capsys.readouterr().out
+    assert files_under(out) == EXPECTED_FILES
+
+
+def test_cli_extract_refuses_out_inside_repo(tmp_path, capsys):
+    from deney1.score_images import REPO_ROOT
+
+    last, _, _ = prepare(tmp_path)
+    out = REPO_ROOT / "vision" / "_celeba_zip_test_cikti"
+    assert cz.main(["extract", "--last", str(last), "--out", str(out)]) == 2
+    assert "repo içinde" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_cli_extract_refuses_out_in_parts_dir(tmp_path, capsys):
+    last, _, _ = prepare(tmp_path)
+    assert cz.main(["extract", "--last", str(last), "--out", str(last.parent / "cikti")]) == 2
+    assert "iç içe" in capsys.readouterr().err
+
+
+def test_cli_extract_missing_part_exit_code(tmp_path, capsys):
+    last, plan, _ = prepare(tmp_path)
+    (last.parent / plan.layout.name(plan.required_parts[0])).unlink()
+    assert cz.main(["extract", "--last", str(last), "--out", str(tmp_path / "out")]) == 2
+    err = capsys.readouterr().err
+    assert "hazır değil" in err and plan.layout.name(plan.required_parts[0]) in err

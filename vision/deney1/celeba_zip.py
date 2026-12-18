@@ -2,6 +2,9 @@
 
     cd vision
     .venv\\Scripts\\python -m deney1.celeba_zip plan --last C:\\datasets\\celeba-zip\\CelebA_Spoof.zip.074 --parts 74
+    .venv\\Scripts\\python -m deney1.celeba_zip extract --parts-dir C:\\datasets\\celeba-zip ^
+        --last C:\\datasets\\celeba-zip\\CelebA_Spoof.zip.074 --out C:\\datasets\\celeba-spoof
+    .venv\\Scripts\\python -m deney1.score_images --root C:\\datasets\\celeba-spoof --summary
 
 Arşiv 7-Zip tarzı düz bölünmüş tek bir zip: parçalar art arda eklenince zip dosyasının kendisi oluşur ve zip'teki
 bütün konumlar bu birleştirilmiş dosyaya göredir. EOCD (ve ZIP64 EOCD) son parçada, merkezî dizin büyük olasılıkla
@@ -13,17 +16,28 @@ Bir girdinin kapladığı aralık, yerel başlığının başından bir sonraki 
 dizine) kadardır: yerel başlıktaki ek alanın uzunluğu ve veri tanımlayıcısı (data descriptor) merkezî dizinden
 bilinmez, bu sınır ikisini de kapsar.
 
-Arşiv güvenilmeyen veri. İstenen öneklerdeki adlar sıkı kurallarla denetlenir (unsafe_reason); arşivin geri
-kalanındaki güvensiz adlar yalnızca uyarı olarak sayılır, onlar diske yazılmaz. Yalnızca standart kütüphane.
+`extract` yalnızca eldeki parçalarla, 7-Zip olmadan çıkarır (stored ve deflate). Kök klasör atılır: çıktı
+score_images'ın beklediği yapıda (<out>/Data/test/…, <out>/metas/intra_test/test_label.json). Gereken bir parça
+eksikse ya da boyutu yanlışsa hiçbir şey yazılmadan durur. Her dosyanın CRC32'si doğrulanır; dosya önce geçici adla
+yazılır, ancak doğrulanınca asıl adına taşınır. Yarıda kalırsa aynı komut yeniden çalıştırılır, tamamlanmış dosyalar
+atlanır.
+
+Arşiv güvenilmeyen veri. İstenen öneklerdeki adlar sıkı kurallarla denetlenir (unsafe_reason); biri güvensizse
+çıkarma başlamaz. Arşivin geri kalanındaki güvensiz adlar yalnızca uyarı olarak sayılır, onlar diske yazılmaz.
+Yalnızca --out altına, yalnızca düz dosya yazılır (sembolik bağ oluşturulmaz); --out repo içinde olamaz. Dosya
+adlarından hiçbir şey çalıştırılmaz. Yalnızca standart kütüphane.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import shutil
 import stat
 import struct
 import sys
+import zlib
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +66,8 @@ WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10
                     *(f"LPT{i}" for i in range(1, 10))}
 WINDOWS_INVALID = set('<>"|?*')
 EXAMPLES = 5  # uyarılarda gösterilen örnek sayısı
+CHUNK = 1 << 20
+TMP_SUFFIX = ".celeba_zip.tmp"  # CRC doğrulanana kadar; asıl ad yalnızca tamamlanmış dosyada
 
 
 class ZipPlanError(Exception):
@@ -560,6 +576,132 @@ def format_plan(plan: Plan, reader: SplitReader) -> str:
     return "\n".join(lines)
 
 
+# ---------- çıkarma ----------
+
+@dataclass(frozen=True)
+class ExtractResult:
+    written: int
+    skipped: int       # önceki çalıştırmada tamamlanmış
+    dirs: int
+
+
+def _inside(path: Path, out_resolved: Path) -> bool:
+    """resolve() var olan bağlantı noktalarını (junction) ve sembolik bağları izler: dışarı çıkan yol yakalanır."""
+    return path.resolve().is_relative_to(out_resolved)
+
+
+def extract_entry(reader: SplitReader, entry: Entry, target: Path) -> None:
+    """Yerel başlığa gider, veriyi akış hâlinde <hedef>.celeba_zip.tmp'ye açar, CRC32 ve boyutu doğrular, sonra
+    asıl adına taşır. Hata ya da kesintide geçici dosya silinir; asıl ad yalnızca doğrulanmış dosyada oluşur."""
+    e = entry
+    (sig, _, _, method, _, _, _, _, _, name_len, extra_len) = LOCAL_HEADER.unpack(
+        reader.read(e.offset, LOCAL_HEADER.size))
+    if sig != LOCAL_SIG:
+        raise ZipPlanError(f"Yerel başlık beklenen yerde değil: {e.name} ({fmt_int(e.offset)}. bayt)")
+    if reader.read(e.offset + LOCAL_HEADER.size, name_len) != e.raw_name:
+        raise ZipPlanError(f"Yerel başlıktaki ad merkezî dizindekinden farklı: {e.name}")
+    if method != e.method or method not in SUPPORTED_METHODS:
+        raise ZipPlanError(f"Sıkıştırma yöntemi tutarsız ya da desteklenmiyor ({method}): {e.name}")
+    data_start = e.offset + LOCAL_HEADER.size + name_len + extra_len
+    if data_start + e.csize > e.end:
+        raise ZipPlanError(f"Girdinin verisi bir sonraki girdiyle örtüşüyor: {e.name}")
+
+    tmp = target.with_name(target.name + TMP_SUFFIX)
+    if tmp.is_symlink() or tmp.exists():  # önceki kesintiden kalan: baştan yazılır
+        tmp.unlink()
+    try:
+        with tmp.open("xb") as f:
+            crc = written = 0
+
+            def emit(data: bytes) -> None:
+                nonlocal crc, written
+                written += len(data)
+                if written > e.usize:  # beyan edilenden fazlası yazılmaz (zip bombası)
+                    raise ZipPlanError(f"Açılan veri beyan edilen boyutu ({fmt_int(e.usize)} bayt) aşıyor: {e.name}")
+                crc = zlib.crc32(data, crc)
+                f.write(data)
+
+            decomp = zlib.decompressobj(-15) if method == DEFLATED else None
+            pos, remaining = data_start, e.csize
+            while remaining:
+                chunk = reader.read(pos, min(CHUNK, remaining))
+                pos += len(chunk)
+                remaining -= len(chunk)
+                if decomp is None:
+                    emit(chunk)
+                    continue
+                while chunk:
+                    emit(decomp.decompress(chunk, CHUNK))
+                    chunk = decomp.unconsumed_tail
+            if decomp is not None:
+                emit(decomp.flush())
+                if not decomp.eof:
+                    raise ZipPlanError(f"Deflate akışı yarım: {e.name}")
+            if written != e.usize:
+                raise ZipPlanError(f"Boyut uyuşmuyor: {e.name} ({fmt_int(written)} bayt, beklenen "
+                                   f"{fmt_int(e.usize)})")
+            if crc != e.crc:
+                raise ZipPlanError(f"CRC32 uyuşmuyor: {e.name} ({crc:08x}, beklenen {e.crc:08x}); ilgili parça "
+                                   "bozuk indirilmiş olabilir")
+        os.replace(tmp, target)
+    except zlib.error as err:
+        tmp.unlink(missing_ok=True)
+        raise ZipPlanError(f"Deflate verisi bozuk: {e.name} ({err}); ilgili parça bozuk indirilmiş olabilir") from err
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def extract(plan: Plan, reader: SplitReader, out: Path, log=None) -> ExtractResult:
+    """İstenen öneklerdeki girdileri kök klasörü atarak <out> altına çıkarır. Önce her şeyi denetler (engelleyen
+    sorunlar, eksik ya da boyutu yanlış parçalar, boş alan), sonra yazar. Tamamlanmış dosyalar atlanır."""
+    if plan.blocking:
+        raise ZipPlanError("Arşivde engelleyen sorunlar var, hiçbir şey çıkarılmadı:\n  "
+                           + "\n  ".join(plan.blocking[:EXAMPLES * 4]))
+    problems = reader.problems(plan.required_parts)
+    if problems:
+        raise ZipPlanError("Gereken parçalar hazır değil, hiçbir şey çıkarılmadı:\n  " + "\n  ".join(problems))
+
+    out.mkdir(parents=True, exist_ok=True)
+    out_resolved = out.resolve()
+    todo, skipped, dirs = [], 0, 0
+    for s in sorted(plan.selected, key=lambda s: s.entry.offset):
+        target = out.joinpath(*s.rel.rstrip("/").split("/"))
+        if not _inside(target, out_resolved):
+            raise ZipPlanError(f"Hedef --out dışına çıkıyor, durduruldu: {s.entry.name!r}")
+        if s.entry.is_dir:
+            dirs += 1
+            continue
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise ZipPlanError(f"Hedef düz bir dosya değil: {target}")
+        if target.is_file():
+            if target.stat().st_size == s.entry.usize:
+                skipped += 1
+                continue
+            raise ZipPlanError(f"Dosya var ama boyutu arşivdekinden farklı, üzerine yazılmaz: {target}")
+        todo.append((s, target))
+
+    need = sum(s.entry.usize for s, _ in todo)
+    free = shutil.disk_usage(out_resolved).free
+    if need > free:
+        raise ZipPlanError(f"Boş alan yetmiyor: {fmt_size(need)} gerekiyor, {fmt_size(free)} boş")
+    if log:
+        log(f"{fmt_int(len(todo))} dosya çıkarılacak ({fmt_size(need)}), {fmt_int(skipped)} dosya zaten tamam")
+
+    for s in sorted(plan.selected, key=lambda s: s.entry.offset):
+        if s.entry.is_dir:
+            target = out.joinpath(*s.rel.rstrip("/").split("/"))
+            target.mkdir(parents=True, exist_ok=True)
+    for n, (s, target) in enumerate(todo, 1):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not _inside(target.parent, out_resolved):
+            raise ZipPlanError(f"Hedef klasör --out dışına çıkıyor, durduruldu: {target.parent}")
+        extract_entry(reader, s.entry, target)
+        if log and (n % 1000 == 0 or n == len(todo)):
+            log(f"  {fmt_int(n)}/{fmt_int(len(todo))}")
+    return ExtractResult(len(todo), skipped, dirs)
+
+
 # ---------- komut satırı ----------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -574,7 +716,23 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--parts-dir", type=Path, help="diğer parçaların klasörü (varsayılan son parçanın klasörü)")
 
     common(sub.add_parser("plan", help="gereken parçaları listele (yalnızca son parça yeterli)"))
+    ex = sub.add_parser("extract", help="test kısmını --out altına çıkar (yalnızca gereken parçalar)")
+    common(ex)
+    ex.add_argument("--out", type=Path, required=True,
+                    help="çıktı klasörü, repo dışında (score_images'ın --root'u: <out>/Data/test, <out>/metas)")
     return parser
+
+
+def check_out(out: Path, parts_dir: Path) -> str | None:
+    # score_images'taki kuralın aynısı; burada içe aktarılır, plan komutu ağır paketleri yüklemesin.
+    from deney1 import score_images
+
+    if score_images.is_inside(out, score_images.REPO_ROOT):
+        return f"Çıktı repo içinde olamaz: {out}"
+    o, p = out.resolve(), parts_dir.resolve()
+    if o.is_relative_to(p) or p.is_relative_to(o):
+        return f"--out ile parça klasörü iç içe olamaz: {out}, {parts_dir}"
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -583,12 +741,26 @@ def main(argv: list[str] | None = None) -> int:
         stream.reconfigure(encoding="utf-8")
     parts_dir = args.parts_dir or args.last.parent
     try:
+        if args.command == "extract":
+            problem = check_out(args.out, parts_dir)
+            if problem:
+                print(problem, file=sys.stderr)
+                return 2
         plan = make_plan(args.last, args.parts, args.part_size, parts_dir)
         with SplitReader(plan.layout, parts_dir, args.last) as reader:
-            print(format_plan(plan, reader))
+            if args.command == "plan":
+                print(format_plan(plan, reader))
+                return 0
+            result = extract(plan, reader, args.out, log=lambda m: print(m, file=sys.stderr))
     except ZipPlanError as e:
         print(f"Hata: {e}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("Yarıda kesildi. Aynı komutla yeniden çalıştırınca tamamlanmış dosyalar atlanır.", file=sys.stderr)
+        return 130
+    print(f"Çıkarılan {fmt_int(result.written)} dosya, zaten tamam {fmt_int(result.skipped)}, "
+          f"klasör girdisi {fmt_int(result.dirs)}. Hepsinin CRC32'si doğrulandı.")
+    print(f"Sonraki adım: python -m deney1.score_images --root {args.out} --summary")
     return 0
 
 

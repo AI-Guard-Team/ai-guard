@@ -28,6 +28,7 @@ class Item:
     external_attr: int = 0
     descriptor: bool = False      # yerel başlıkta boyutlar 0, veriden sonra veri tanımlayıcısı
     crc: int | None = None        # bozuk CRC beyan etmek için
+    usize: int | None = None      # yanlış açılmış boyut beyan etmek için (zip bombası)
 
 
 def build_zip(items: list[Item], zip64: bool = False, comment: bytes = b"") -> tuple[bytes, dict[str, tuple[int, int]]]:
@@ -43,14 +44,15 @@ def build_zip(items: list[Item], zip64: bool = False, comment: bytes = b"") -> t
         else:
             comp = it.data
         crc = zlib.crc32(it.data) if it.crc is None else it.crc
+        size = len(it.data) if it.usize is None else it.usize
         flags = it.flags | 0x0800 | (0x0008 if it.descriptor else 0)
         offset = len(out)
 
         if zip64:
             l_cs = l_us = U32
-            l_extra = struct.pack("<HHQQ", 1, 16, len(it.data), len(comp))
+            l_extra = struct.pack("<HHQQ", 1, 16, size, len(comp))
         else:
-            l_cs, l_us, l_extra = len(comp), len(it.data), b""
+            l_cs, l_us, l_extra = len(comp), size, b""
         l_crc = crc
         if it.descriptor:
             l_crc, l_cs, l_us = 0, (U32 if zip64 else 0), (U32 if zip64 else 0)
@@ -58,14 +60,14 @@ def build_zip(items: list[Item], zip64: bool = False, comment: bytes = b"") -> t
         out += raw + l_extra + comp
         if it.descriptor:
             fmt = "<IIQQ" if zip64 else "<IIII"
-            out += struct.pack(fmt, 0x08074B50, crc, len(comp), len(it.data))
+            out += struct.pack(fmt, 0x08074B50, crc, len(comp), size)
         spans[raw.decode("utf-8", "replace")] = (offset, len(out))
 
         if zip64:
             c_cs = c_us = c_off = U32
-            c_extra = struct.pack("<HHQQQ", 1, 24, len(it.data), len(comp), offset)
+            c_extra = struct.pack("<HHQQQ", 1, 24, size, len(comp), offset)
         else:
-            c_cs, c_us, c_off, c_extra = len(comp), len(it.data), offset, b""
+            c_cs, c_us, c_off, c_extra = len(comp), size, offset, b""
         cd += CENTRAL.pack(0x02014B50, it.made_by, version, flags, it.method, 0, 0x21, crc, c_cs, c_us, len(raw),
                            len(c_extra), 0, 0, 0, it.external_attr, c_off)
         cd += raw + c_extra
