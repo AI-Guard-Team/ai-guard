@@ -66,34 +66,34 @@ modelleri), gerçek ajanlar ve tarayıcı. Windows ajanı Yağmur'un, macOS ajan
 
 | # | Aday ne yapıyor | Beklenen olay | Panelde görüldü mü | Not |
 |---|---|---|---|---|
-| 1 | Telefonu yüz hizasında 8 sn tutar | `PHONE` (kanıt karesiyle) | | |
-| 2 | 8 sn normal sesle konuşur | `SPEECH` | | |
-| 3 | Başka sekmeye geçip 5 sn sonra döner | `TAB_BLUR` | | |
-| 4 | Tam ekrandan çıkar | `FULLSCREEN_EXIT` | | |
-| 5 | Kameranın görüş alanından 8 sn çıkar | `FACE_MISSING` | | |
-| 6 | İkinci bir kişi kadraja girer | `MULTIPLE_FACES` | | |
-| 7 | Sınavı sanal makinede açar (Windows: Yağmur, Y7a senaryoları) | `VM_DETECTED` | | |
-| 8 | macOS'ta yasaklı bir uygulama açar (Şeyma, S6) | `FORBIDDEN_APP` | | |
+| 1 | Telefonu yüz hizasında 8 sn tutar | `PHONE` (kanıt karesiyle) | Evet | |
+| 2 | 8 sn normal sesle konuşur | `SPEECH` | Evet | |
+| 3 | Başka sekmeye geçip 5 sn sonra döner | `TAB_BLUR` | Evet | |
+| 4 | Tam ekrandan çıkar | `FULLSCREEN_EXIT` | Evet | |
+| 5 | Kameranın görüş alanından 8 sn çıkar | `FACE_MISSING` | Evet | |
+| 6 | İkinci bir kişi kadraja girer | `MULTIPLE_FACES` | Evet | |
+| 7 | Sınavı sanal makinede açar (Windows: Yağmur, Y7a senaryoları) | `VM_DETECTED` | Evet | |
+| 8 | macOS'ta yasaklı bir uygulama açar (Şeyma, S6) | `FORBIDDEN_APP` | Evet | |
 
 4. Aday teslim eder. Değerlendirici panelde oturumu "karar bekliyor" olarak görür. Olaylar zaman çizelgesinde,
    telefon karesi bulanık ve "Kanıtı göster" ile açılıyor. Bir olayı yanlış alarm işaretleyip karar verir.
 5. Yönetici aday raporunu açar, PDF ve Excel indirir.
 
-Sonuçlar yukarıdaki tabloya, hatalar aşağıdaki tabloya yazılır.
+**Deneme yapıldı (1 Aralık, bütün ekip, Yağmur'un bilgisayarı).** Sekiz adımın sekizi de panelde beklenen olayla
+göründü. Teslimden sonra değerlendirici panelinde karar verildi ve aday raporu açıldı. Deneme, E5a akışıyla aynı
+oturumda yapıldı ([entegrasyon-E5a.md](entegrasyon-E5a.md)).
 
 ## Bulunan hatalar ve sorumluları
 
-Ekip denemesinden sonra doldurulacak. Her hata Trello'da sorumlusuna kart olarak açılır.
-
-| # | Bulgu | Etki | Sorumlu / kart | Durum |
-|---|---|---|---|---|
-| | | | | |
+Denemede yeni hata çıkmadı.
 
 **E5a'dan açık kalanlar** ([entegrasyon-E5a.md](entegrasyon-E5a.md)):
-- **B-2** hâlâ açık: oturum rıza metninde (`kvkk-session-v1`) "gözetmen" geçiyor. `kvkk-session-v2` yayımlanmalı.
-- **B-1** ve **B-3** için kod değişti; denemede yeniden kontrol edilecek.
+- **B-2** hâlâ açık (18 Aralık'ta kodda yeniden bakıldı): oturum rıza metninde (`kvkk-session-v1`,
+  `ConsentTextBodies.cs`) üç yerde "gözetmen" geçiyor. `kvkk-session-v2` yayımlanmalı. Kart: Ayşe (A5).
+- **B-1** ve **B-3** E5a belgesindeki durumda.
 
 ## Sonuç
 
 - Otomatik E2E testi **geçiyor** (olay → risk → inceleme → karar → rapor).
-- Gerçek görüntü servisi ve ajanlarla ekip denemesi yapılınca sonuçları bu belgeye eklenecek.
+- Ekip denemesi **başarılı** (1 Aralık): gerçek görüntü servisi, Windows ve macOS ajanlarıyla sekiz olayın hepsi
+  panelde göründü, karar ve rapor adımları çalıştı. Yeni hata çıkmadı; açık kalan B-2 kartlı.

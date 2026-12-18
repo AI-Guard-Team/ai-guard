@@ -34,6 +34,11 @@ Testin sahte bıraktığı parçalar (gerçek görüntü servisi, gerçek ajan, 
 5. Aday sınava başlar → rıza → Windows ajanı (Yağmur) / macOS ajanı (Şeyma) eşleşir → kamera ile doğrulama → sınav → teslim
 6. Ters senaryolar: telefondan gösterilen fotoğrafla doğrulama reddedilmeli; ajan kapalıyken "ajansız devam" seçeneği görünmeli
 
+**Deneme yapıldı (1 Aralık, bütün ekip, Yağmur'un bilgisayarı).** Akış baştan sona çalıştı. İki ters senaryo da
+beklendiği gibi: telefondan gösterilen fotoğrafla doğrulama reddedildi, ajan kapalıyken "ajansız devam" seçeneği
+göründü. Denemede yeni hata çıkmadı. Aynı oturumda E5b'nin olaydan karara akışı da denendi
+([entegrasyon-E5b.md](entegrasyon-E5b.md)).
+
 ## Bulunan hatalar ve sorumluları
 
 | # | Bulgu | Etki | Sorumlu / kart | Durum |
@@ -55,4 +60,6 @@ $psql = "C:\Program Files\PostgreSQL\16\bin\psql.exe"
 ## Sonuç
 
 - Otomatik E2E testi: **geçiyor** (11 adım, tek test, yaklaşık 4 sn).
-- Temel akış kod düzeyinde uçtan uca çalışıyor; gerçek görüntü servisi ve ajanla deneme Yağmur'un bilgisayarında ekip toplantısında yapılacak, sonuçları bu belgeye eklenecek.
+- Ekip denemesi **başarılı** (1 Aralık): gerçek görüntü servisi, Windows ve macOS ajanlarıyla akış baştan sona ve
+  iki ters senaryo çalıştı. Yeni hata çıkmadı.
+- B-4 çözüldü. B-2 açık ve Ayşe'ye (A5) kartlı. B-1 ve B-3 yukarıdaki tabloda.
