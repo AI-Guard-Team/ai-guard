@@ -74,7 +74,7 @@ Bir etiketle örtüşen (±2 sn) başka türden sistem olayları: etiket sayıs�
 
 ## Etiketçiler arası uyum
 
-İkinci etiketçi 10 gönüllünün 20 oturumunu bağımsız etiketledi; genel kappa 0,93. Uyum ±2 sn eşleşmeyle, kappa 1 sn'lik dilimlerde hesaplandı. Analizde birinci etiketçinin etiketleri kullanıldı.
+İkinci etiketçi 10 gönüllünün 20 oturumunu bağımsız etiketledi; genel kappa 0,93. Uyum ±2 sn eşleşmeyle, kappa 1 sn'lik dilimlerde hesaplandı. Uyuşmayan yerler iki etiketçi tarafından birlikte ele alındı; analizde birinci etiketçinin etiketlerinin esas alınmasına karar verildi.
 
 | Tür | Uyum | Kappa |
 | --- | ---: | ---: |
