@@ -5,7 +5,7 @@ Kurallar ve tanımlar: [README](README.md) "D7'ye notlar", MIMARI-KARARLAR K-61.
 ## Kapsam
 
 - Senaryolu oturum: 46; temiz oturum: 46 (3,83 saat).
-- Etiket kaynağı: `_etiket_1.csv` 92 oturum.
+- Etiket kaynağı: `_etiket.csv` 20 oturum, `_etiket_1.csv` 72 oturum.
 
 ## H2
 
