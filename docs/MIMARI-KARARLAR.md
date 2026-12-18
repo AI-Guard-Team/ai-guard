@@ -1736,7 +1736,7 @@ Kapsam (kart E7): Dilan'ın seçtiği oturumların %30'u; birinci etiketleyen Di
 
 ## K-58 · Deney 1 canlılık değerlendirmesi: CelebA-Spoof (D6)
 
-Kart D6, H1 (Öneri Formu 1.1). Kod: `vision/deney1/` (`score_images.py`, `report.py`, `metrics.py`, `celeba_spoof.py`), testler `vision/tests/test_deney1_*.py`. Ayrıntılar ve indirme planı: `docs/deney1/README.md`. Ek paketler `vision/requirements-deney.txt` (scipy, statsmodels); servise ve imaja girmiyor.
+Kart D6, H1 (Öneri Formu 1.1). Kod: `vision/deney1/` (`score_images.py`, `report.py`, `metrics.py`, `celeba_spoof.py`, `celeba_zip.py`), testler `vision/tests/test_deney1_*.py`. Ayrıntılar ve indirme planı: `docs/deney1/README.md`. Ek paketler `vision/requirements-deney.txt` (scipy, statsmodels); servise ve imaja girmiyor.
 
 | Karar | Gerekçe |
 |---|---|

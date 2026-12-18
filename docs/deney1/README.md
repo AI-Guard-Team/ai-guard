@@ -1,6 +1,7 @@
 # Deney 1: canlılık tespiti (H1)
 
-Kart: **D6**. Kod: `vision/deney1/` (`celeba_spoof.py`, `score_images.py`, `report.py`, `metrics.py`). Testler:
+Kart: **D6**. Kod: `vision/deney1/` (`celeba_spoof.py`, `score_images.py`, `report.py`, `metrics.py`; indirme için
+`celeba_zip.py`). Testler:
 `vision/tests/test_deney1_*.py` (sentetik veri, CI'daki vision işinde çalışır). Karar:
 **[K-58](../MIMARI-KARARLAR.md)**. İlgili kararlar: [K-28](../MIMARI-KARARLAR.md) (model ve ön işleme), [K-29](../MIMARI-KARARLAR.md)
 (doğrulama kuralları ve eşikler), [K-56](../MIMARI-KARARLAR.md) (Deney 2 kayıt aracı).
@@ -67,48 +68,73 @@ Her görüntüye servisin sırasıyla bir durum yazılır:
 
 ### Ne var (README ve resmî kod)
 
-- 625.537 görüntü, 10.177 kişi. Toplam boyut resmî olarak verilmiyor. Üçüncü taraf kopyalar ~77–78 GB gösteriyor
-  (**doğrulanmalı**).
-- Test alt kümesi (intra-test): üçüncü taraf bir kopyada 67.170 görüntü, ~5 GB (**doğrulanmalı**).
+- 625.537 görüntü, 10.177 kişi. Toplam boyut README'de verilmiyor; resmî Drive klasöründe arşiv 74 parça, ~73 GB
+  (aşağıdaki tablo). Üçüncü taraf kopyalar ~77–78 GB gösteriyor.
+- Test alt kümesi (intra-test): 67.170 görüntü (resmî arşivin merkezî dizininden, `celeba_zip plan`). Açılmış
+  boyutu ~29 GiB; üçüncü taraf bir kopyanın gösterdiği ~5 GB tutmuyor.
 - Etiketler `metas/intra_test/test_label.json` dosyasında. Anahtar görüntünün köke göre yolu, değer 44 elemanlı
   liste: `[0:40]` yüz öznitelikleri, `[40]` saldırı türü, `[41]` ışık, `[42]` ortam, `[43]` canlı (0) / sahte (1).
   Kod 43. indeksi doğruluyor ("43 is the index of Live/Spoof label").
 - Her görüntünün yanında `<ad>_BB.txt` (yüz kutusu, 224×224 çerçevesinde) var. Kullanılmıyor: kutuyu servisteki gibi
   MediaPipe buluyor (karar 3, `_BB.txt` ile ek analiz yok).
 
-### İndirme planı (indirme henüz yapılmadı)
+### İndirme planı
 
 Hedef klasör **`C:\datasets\celeba-spoof`**: repo dışında, OneDrive ile eşitlenmeyen bir yerde. Betikler bu klasörü
-`--root` ile alır. Skor CSV'leri için `C:\datasets\d6\`. Tam arşiv (~77 GB) çoğu dizüstü bilgisayarın boş alanına
-sığmaz (indirmeyi yapacak bilgisayarda C:'de ~20 GB boş); aşağıdaki 2. adıma göre ya yalnızca gereken parçalar ya
-da harici disk.
+`--root` ile alır. Parçalar için `C:\datasets\celeba-zip\`, skor CSV'leri için `C:\datasets\d6\`. Tam arşiv (~73 GB)
+indirmeyi yapacak bilgisayarın boş alanına (C:'de ~20 GB) sığmaz: yalnızca test kısmının bulunduğu parçalar
+indirilir (2. adım).
 
-1. **Dosya listesini çıkar.** Resmî Drive klasörünü tarayıcıda aç; her dosyanın adını ve boyutunu aşağıdaki tabloya
-   yaz. Hiçbir şeyi indirmeden önce yapılır.
+1. **Dosya listesi** (resmî Drive klasörü, tarayıcıdaki gösterim):
 
-   | Dosya | Boyut | İçerik (tahmin, doğrulanmalı) |
+   | Dosya | Boyut | İçerik |
    |---|---|---|
-   | _doldurulacak_ | | |
+   | `CelebA_Spoof.zip.001` … `CelebA_Spoof.zip.073` | her biri "1.000 MB" | Tek bir zip arşivinin eşit boyutlu parçaları (7-Zip tarzı düz bölme: parçalar art arda eklenince zip dosyasının kendisi oluşur). Kesin bayt değerini `celeba_zip plan` arşivden hesaplar |
+   | `CelebA_Spoof.zip.074` | 432,4 MB | Son parça: EOCD, ZIP64 kayıtları ve merkezî dizin burada |
+   | Toplam | ~73 GB | 74 parça |
 
-2. **Arşiv biçimini belirle ve yalnızca testi çıkar.** Tam arşivi açmadan yalnızca `Data/test/` ve `metas/intra_test/`
-   çıkarılır:
-   - **Klasörler ayrı dosyalarsa** (ör. `metas` ve `Data/test` ayrı): yalnızca onlar indirilir.
-   - **Tek zip, parçalara bölünmüşse** (`CelebA_Spoof.zip.001`, `.002`, … ya da `.z01` … `.zip`): bütün parçalar aynı
-     klasörde olmalı. 7-Zip ilk parçadan seçerek çıkarır:
+2. **Yalnızca gereken parçaları indir ve testi çıkar** (`vision/deney1/celeba_zip.py`, 7-Zip gerekmez). Arşivden
+   yalnızca `<kök>/Data/test/` ve `<kök>/metas/intra_test/` çıkarılır; kök klasörün adı (ör. `CelebA_Spoof`) arşivden
+   okunur ve çıktıda atılır, yani yapı `score_images`'ın beklediği gibi olur (`<out>\Data\test\…`,
+   `<out>\metas\intra_test\test_label.json`).
 
-     ```powershell
-     & "C:\Program Files\7-Zip\7z.exe" l E:\celeba-zip\CelebA_Spoof.zip.001 | Select-String "intra_test|Data\\test" | Select-Object -First 5
-     & "C:\Program Files\7-Zip\7z.exe" x E:\celeba-zip\CelebA_Spoof.zip.001 -oC:\datasets\celeba-spoof "CelebA_Spoof\Data\test\*" "CelebA_Spoof\metas\intra_test\*"
-     ```
+   ```powershell
+   cd vision
+   # a) Yalnızca son parçayı (.074) C:\datasets\celeba-zip\ klasörüne indir, sonra:
+   .venv\Scripts\python -m deney1.celeba_zip plan --last C:\datasets\celeba-zip\CelebA_Spoof.zip.074 --parts 74
+   # b) Çıktıdaki "İndirilmesi gereken" parçaları aynı klasöre indir; plan'ı yeniden çalıştırınca hepsi "Hazır" görünmeli.
+   # c) Çıkar:
+   .venv\Scripts\python -m deney1.celeba_zip extract --parts-dir C:\datasets\celeba-zip `
+       --last C:\datasets\celeba-zip\CelebA_Spoof.zip.074 --out C:\datasets\celeba-spoof
+   ```
 
-     Arşiv içindeki kök klasörün adı (`CelebA_Spoof\`) `7z l` çıktısından okunup komuta yazılır. Parçalar (~77 GB)
-     C:'ye sığmadığı için **harici disk** gerekir; çıkarılan test kısmı (~5 GB) C:'ye sığar.
-   - **Harici disk yoksa:** zip'in merkezî dizini son parçadadır. Önce yalnızca son parça indirilir, dizinden
-     `Data/test/` girdilerinin hangi parçalarda olduğu hesaplanır ve yalnızca o parçalar indirilir. "test", "train"den
-     önce sıralandığı için ilk parçalarda olabilir (**doğrulanmalı**). Bunun için küçük bir yardımcı gerekir; bu PR'da
-     yok, gerekirse ayrıca sorulacak.
-   - İndirilen arşivler ve çıkarılan dosyalar güvenilmeyen veri sayılır: kendi boş klasörlerine konur, içlerinden
-     betik çalıştırılmaz.
+   - `plan` yalnızca son parçayı okur. Parça boyutunu arşivin kendisinden hesaplar (son parçanın arşivdeki başlangıcı
+     / 73) ve tam bölünmezse durur; `--part-size` verilirse hesapla karşılaştırır. Yazdıkları: kök klasör, istenen
+     girdilerin sayısı ve açılmış boyutu, gereken parçaların numaraları, indirilecek toplam boyut. Merkezî dizin son
+     parçaya sığmıyorsa bunu söyler ve gereken önceki parçaları adıyla ister.
+   - Bir girdinin kapladığı aralık, yerel başlığından bir sonraki girdinin yerel başlığına kadar; bu yüzden aralığın
+     başka parçaya taştığı girdiler de doğru hesaplanır.
+   - **Gerçek arşivde `plan` çıktısı (18.12.2026):** test kısmı 1–30 numaralı parçalara aşağı yukarı eşit dağılmış
+     (parça başına ~2.200 görüntü, toplam 67.170 görüntü, ~29 GiB); `metas/intra_test/` son parçada (074).
+   - `extract` önce bütün gereken parçaların var olduğunu ve boyutlarının doğru olduğunu denetler (yarım indirilmiş
+     parça da yakalanır); biri eksikse adını yazar ve hiçbir şey yazmadan durur. Stored ve deflate desteklenir, başka
+     yöntem anlamlı bir hatayla reddedilir. Her dosyanın CRC32'si doğrulanır.
+   - **Parçaların bir kısmıyla çalışmak:** `extract … --available-only` eksik parçada durmaz; yalnızca bayt aralığı
+     tamamen eldeki parçalarda kalan girdileri çıkarır (sınıra taşan girdi, öbür parça yoksa atlanır). Çıkarılan ve
+     atlanan görüntü sayısını ve kullanılan parçaları yazar; `test_label.json` atlanırsa uyarır (074 her zaman
+     gerekli). Sonra skorlama `score_images --only-present` ile yapılır (aşağıda "Çalıştırma"). Eksik parçalar
+     sonradan indirilip aynı komut yeniden çalıştırılınca yalnızca yeni girdiler çıkarılır.
+   - **Yarıda kalırsa** (Ctrl+C, kapanma) aynı komut yeniden çalıştırılır: dosya önce geçici adla
+     (`….celeba_zip.tmp`) yazılır ve ancak CRC'si doğrulanınca asıl adına taşınır; tamamlanmış dosyalar atlanır.
+   - **Güvenlik:** arşiv güvenilmeyen veri. İstenen öneklerdeki adlar denetlenir: `..`, mutlak yol, sürücü harfi ve
+     `:`, ters bölü hileleri, Windows'a ayrılmış adlar ve sembolik bağlar reddedilir; biri bile varsa çıkarma
+     başlamaz. Arşivin geri kalanındaki güvensiz adlar diske yazılmadığı için yalnızca `plan` çıktısında uyarı
+     olarak sayılır. Yalnızca `--out` altına düz dosya yazılır (bağlantı noktasıyla dışarı çıkma da yakalanır);
+     `--out` repo içinde ya da parça klasörüyle iç içe olamaz.
+   - Çıkarma bitince parçalar silinebilir. Çıkarılan dosyalar da güvenilmeyen veri: içlerinden betik çalıştırılmaz.
+   - Harici disk varsa bütün parçaları indirip 7-Zip ile ilk parçadan seçerek çıkarmak da mümkün
+     (`7z x …\CelebA_Spoof.zip.001 -oC:\datasets\celeba-spoof "<kök>\Data\test\*" "<kök>\metas\intra_test\*"`);
+     bu durumda kök klasör çıktıda kalır, `--root` ona göre verilir.
 3. **Doğrula.** `python -m deney1.score_images --root C:\datasets\celeba-spoof --summary` model yüklemeden toplam
    sayıyı, tür × ışık ve tür × ortam sayılarını yazar. Sonuç bu belgeye işlenir ve aşağıdaki "Doğrulanacaklar"
    listesi kapatılır.
@@ -125,8 +151,9 @@ da harici disk.
 
 ### Işık
 
-- README'deki ışık tablosu "Live, Normal, Strong, Back, Dark". Kodlar 0–4 sırasıyla varsayıldı (**doğrulanmalı**).
-  0 = "Live" yani etiket yok. Canlı görüntülerde ışık etiketi büyük olasılıkla yok.
+- README'deki ışık tablosu "Live, Normal, Strong, Back, Dark". Kodlar 0–4 sırasıyla varsayıldı; gerçek
+  test kümesinde kodların dağılımı makaledeki oranlarla tutarlı. 0 = "Live" yani etiket yok: canlı görüntülerde ışık
+  etiketi yok.
 - H1'in "normal" ışığı `Normal` (1), "düşük" ışığı `Dark` (4).
 - **Birincil test:** kartın üç saldırı grubundaki saldırılar birlikte, `Normal` ile `Dark` arasında hata (canlı kabul
   edilme) ve doğru sayıları, 2×2 `scipy.stats.chi2_contingency` (**Yates düzeltmesi açık**). Beklenen hücrelerden biri
@@ -186,6 +213,11 @@ cd vision
 
 - Model dosyaları `vision/models/` içinde olmalı (`vision/README.md`).
 - `--limit N` yalnızca ilk N görüntüyü skorlar (deneme için).
+- `--only-present`: etiket dosyasında olup diskte olmayan görüntüler atlanır (test kısmının yalnızca bir bölümü
+  çıkarıldıysa). Kapsam ("test kümesinin alt kümesi: N/67.170 görüntü") `--summary` çıktısına ve CSV'nin ilk
+  satırına (`# kapsam: N/T …`) yazılır; `report.py` bunu rapora "Kapsam" bölümü olarak ekler ve CSV'deki satır
+  sayısıyla karşılaştırır. Alt küme parçalara göre oluştuğu için rastgele değil; rapor bunu belirtir. Bayrak yoksa
+  eksik görüntüde durulur, CSV'de kapsam satırı olmaz.
 - Benchmark'a göre (D1) görüntü başına ~15–25 ms; 67 bin görüntü tek iş parçacığıyla yaklaşık 20–30 dk.
 - Skorlama ile rapor ayrı adımlar. CSV'nin üzerine yazılmaz; rapor her çalıştırmada yeniden üretilir ve elle
   düzenlenmez.
@@ -195,9 +227,12 @@ cd vision
 
 ## Doğrulanacaklar (veri indirilince)
 
-- [ ] Drive'daki dosya listesi ve boyutları (indirme planı, 1. adım)
-- [ ] Test alt kümesinin görüntü sayısı ve canlı/sahte dağılımı
-- [ ] Işık ve ortam kodlarının sayısal karşılığı; canlılarda ışık etiketi olup olmadığı
+- [x] Drive'daki dosya listesi ve boyutları (indirme planı, 1. adım; kesin parça boyutu `celeba_zip plan` çıktısından)
+- [x] Test alt kümesinin görüntü sayısı ve canlı/sahte dağılımı: 67.170 görüntü, 19.923 canlı, 47.247 sahte
+  ([sonuçlar](sonuc-celeba-spoof.md))
+- [x] Işık kodlarının sayısal karşılığı: 1–4 (Normal, Strong, Back, Dark) varsayımıyla dağılım makaledeki oranlarla
+  tutarlı; canlılarda ışık etiketi yok (normal ışıktaki BPCER tüm canlılardan hesaplandı)
+- [ ] Ortam kodlarının sayısal karşılığı
 - [ ] "PC" türünün dizüstü ekranı olup olmadığı (makale ya da örnek görüntülerle)
 - [ ] ISO/IEC 30107-3'ün ACER hakkındaki ifadesi
 

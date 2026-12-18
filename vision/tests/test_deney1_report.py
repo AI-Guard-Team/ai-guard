@@ -252,3 +252,52 @@ def test_main_bad_csv(tmp_path):
     bad.write_text("a,b\n1,2\n", encoding="utf-8")
     assert rp.main([str(bad), "--out", str(tmp_path / "o.md")]) == 2
     assert rp.main([str(tmp_path / "yok.csv"), "--out", str(tmp_path / "o.md")]) == 2
+
+
+# ---------- kapsam (score_images --only-present) ----------
+
+def write_with_coverage(tmp_path, items, coverage, name="skor.csv"):
+    plain = write(tmp_path, items, name="_duz.csv")
+    path = tmp_path / name
+    path.write_text(coverage.csv_line() + plain.read_text(encoding="utf-8"), encoding="utf-8")
+    return path
+
+
+def test_read_scores_with_and_without_coverage(tmp_path):
+    items = h1_items(20)
+    rows, coverage = rp.read_scores(write(tmp_path, items))
+    assert coverage is None and len(rows) == len(items)
+    path = write_with_coverage(tmp_path, items, si.Coverage(len(items), 67170))
+    rows2, coverage2 = rp.read_scores(path)
+    assert coverage2 == si.Coverage(len(items), 67170) and rows2 == rows
+    assert rp.read_rows(path) == rows
+
+
+def test_read_scores_rejects_row_count_mismatch(tmp_path):
+    items = h1_items(20)
+    path = write_with_coverage(tmp_path, items, si.Coverage(len(items) + 5, 67170))
+    with pytest.raises(ValueError, match="yarıda"):
+        rp.read_scores(path)
+
+
+def test_render_coverage_section(tmp_path):
+    items = h1_items(20)
+    n = len(items)
+    rows, coverage = rp.read_scores(write_with_coverage(tmp_path, items, si.Coverage(n, 67170)))
+    text = rp.render(rows, "skor.csv", dt.date(2026, 12, 18), coverage)
+    section = text.split("## Kapsam")[1].split("## H1")[0]
+    assert f"**Test kümesinin alt kümesi: {n}/67.170 görüntü (%" in section
+    assert f"diğer {si.fmt_int(67170 - n)} görüntü skorlanmadı" in section
+    assert "rastgele seçilmedi" in section
+    assert text.index("## Kapsam") < text.index("## H1")
+    assert "## Kapsam" not in rp.render(rows, "skor.csv", dt.date(2026, 12, 18))
+    assert_tables_consistent(text)
+
+
+def test_main_writes_coverage(tmp_path, capsys):
+    items = h1_items(20)
+    path = write_with_coverage(tmp_path, items, si.Coverage(len(items), 67170))
+    out = tmp_path / "sonuc.md"
+    assert rp.main([str(path), "--out", str(out)]) == 0
+    assert "Kapsam: test kümesinin alt kümesi" in capsys.readouterr().out
+    assert "## Kapsam" in out.read_text(encoding="utf-8")

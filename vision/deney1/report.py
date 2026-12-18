@@ -34,7 +34,7 @@ from deney1.metrics import (
     acer,
     independence_test,
 )
-from deney1.score_images import COLUMNS, OK, STATUSES
+from deney1.score_images import COLUMNS, OK, STATUSES, Coverage, fmt_int
 
 ISO, SYSTEM = "iso", "sistem"
 THRESHOLD_RULE, ARGMAX_RULE = "esik", "argmax"
@@ -79,16 +79,28 @@ def parse_row(raw: dict) -> Row:
                status, int(raw["face_count"]), score, probs if status == OK else None, float(raw["threshold"]))
 
 
-def read_rows(path: Path) -> list[Row]:
+def read_scores(path: Path) -> tuple[list[Row], Coverage | None]:
+    """Satırlar ve (score_images --only-present ile yazıldıysa) ilk satırdaki kapsam."""
     with open(path, newline="", encoding="utf-8") as f:
+        first = f.readline()
+        coverage = Coverage.parse(first) if first.startswith("#") else None
+        if coverage is None:
+            f.seek(0)  # eski biçim: ilk satır sütun başlığı
         reader = csv.DictReader(f)
         if tuple(reader.fieldnames or ()) != COLUMNS:
             raise ValueError(f"{path}: sütunlar beklenenden farklı: {reader.fieldnames}")
         rows = [parse_row(raw) for raw in reader]
     if not rows:
         raise ValueError(f"{path}: satır yok")
+    if coverage is not None and len(rows) != coverage.present:
+        raise ValueError(f"{path}: kapsam satırı {coverage.present} görüntü diyor, CSV'de {len(rows)} satır var "
+                         "(skorlama yarıda kalmış olabilir)")
     threshold_of(rows)
-    return rows
+    return rows, coverage
+
+
+def read_rows(path: Path) -> list[Row]:
+    return read_scores(path)[0]
 
 
 def threshold_of(rows: Sequence[Row]) -> float:
@@ -246,7 +258,22 @@ def stat_cells(test: IndependenceTest | None, rates: Sequence[Rate]) -> list[str
             result]
 
 
-def render(rows: Sequence[Row], source: str, today: dt.date) -> str:
+def coverage_section(coverage: Coverage) -> list[str]:
+    return [
+        "## Kapsam",
+        "",
+        (f"**{coverage.text().capitalize()} "
+         f"({pct(coverage.present / coverage.labeled)}).** Etiket dosyasındaki diğer {fmt_int(coverage.missing)} "
+         "görüntü skorlanmadı (`score_images --only-present`: diskte olmayanlar atlandı)."),
+        "",
+        ("Alt küme rastgele seçilmedi: diskte bulunan görüntülerden oluşuyor (ör. bölünmüş arşivin yalnızca indirilen "
+         "parçaları, `celeba_zip extract --available-only`). Oranlar, aralıklar ve H1 kararı yalnızca bu alt küme "
+         "için geçerli; tüm test kümesini temsil etmeyebilir."),
+        "",
+    ]
+
+
+def render(rows: Sequence[Row], source: str, today: dt.date, coverage: Coverage | None = None) -> str:
     th = threshold_of(rows)
     light_names = cs.ILLUMINATIONS
     normal, low = cs.NORMAL_LIGHT, cs.LOW_LIGHT
@@ -257,6 +284,7 @@ def render(rows: Sequence[Row], source: str, today: dt.date) -> str:
          f"çalıştırın. Skor dosyası: `{source}` ({len(rows)} görüntü). Eşik {num(th, 3)} (`config.yaml`, "
          "`verify.liveness_threshold`). Yöntem: [README](README.md).*"),
         "",
+        *(coverage_section(coverage) if coverage is not None else []),
         "## H1",
         "",
         f"> {H1_TEXT}",
@@ -392,11 +420,13 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
     try:
-        rows = read_rows(args.scores)
+        rows, coverage = read_scores(args.scores)
     except (OSError, ValueError, KeyError) as e:
         print(f"CSV okunamadı: {e}", file=sys.stderr)
         return 2
-    args.out.write_text(render(rows, args.scores.name, dt.date.today()), encoding="utf-8")
+    args.out.write_text(render(rows, args.scores.name, dt.date.today(), coverage), encoding="utf-8")
+    if coverage is not None:
+        print(f"Kapsam: {coverage.text()}")
     for mode, name in ((ISO, "ISO tarzı"), (SYSTEM, "Sistem düzeyi")):
         print(f"H1 ({name}): {h1_verdict(rows, mode).verdict}")
     print(f"Rapor: {args.out}")
