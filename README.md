@@ -27,10 +27,6 @@
   <a href="#belgeler">Belgeler</a>
 </p>
 
-<p align="center">
-  <img src="docs/img/ekranlar/degerlendirici/oturum-detayi.webp" alt="Değerlendiricinin oturum ayrıntısı" width="900">
-</p>
-
 ---
 
 ## Genel bakış
@@ -203,6 +199,11 @@ Değerlendiricinin sınav sırasında ekran başında olması gerekmez. Sınav b
 | Karar bekleyen ve işaretli oturumlar en üstte. İşaretler rozet olarak görünür ve süzülebilir. | Riskli bir oturum bittiğinde panel SignalR ile sayfa yenilenmeden güncellenir. |
 
 **Oturum ayrıntısı:**
+
+<p align="center">
+  <img src="docs/img/ekranlar/degerlendirici/oturum-detayi.webp" alt="Değerlendiricinin oturum ayrıntısı" width="900">
+</p>
+
 - **Olay çizelgesi:** Olaylar kaynağına göre (kamera, ses, tarayıcı, cihaz, ağ, sistem) zaman ekseninde gösterilir; üstteki çizgi risk skorunun değişimidir.
 - **Kanıt kareleri:** Kısa ömürlü, imzalı bağlantıyla açılır.
 - **Yanlış alarm:** İşaretlenen olay silinmez; skordan çıkar ve kimin işaretlediği kayda geçer.
@@ -302,7 +303,6 @@ Sistemin bileşenleri ölçülebilir hipotezlerle sınandı. Sonuçlar, hedefi t
 
 | Değerlendirme | Hedef | Sonuç | Durum |
 |---|---|---|---|
-| **H1 · Canlılık tespiti** | Normal ışıkta ACER < %10 | Yöntem ve betikler hazır; CelebA-Spoof verisi indirilmediği için ölçülmedi | ⏸️ Ölçülmedi |
 | **H2 · Olay tespiti** (46 senaryolu + 46 temiz oturum) | Duyarlılık > 0,85 (bakış > 0,75); yanlış alarm < 2/saat | Yüz yok **0,99** · birden fazla yüz **0,88** · konuşma **0,92** · telefon 0,81 · bakış 0,48 · yanlış alarm 26,4/saat | ⚠️ Kısmen |
 | **H3 · Olay işleme gecikmesi** (60 koşu, Locust) | 25 aday, 1 kare/sn'de p95 < 3 sn | p95 **215 ms** (2 kare/sn'de 268 ms) | ✅ Desteklendi |
 | **Ajan · Windows** (14 senaryo) | Tanımlı göstergeler olay üretir; işlemci < %5 | Göstergeler doğru tespit edildi; işlemci **%0,6** | ✅ Karşılandı |
@@ -330,7 +330,6 @@ Darboğaz görüntü servisinin işçi sayısı. Sunucuya 8 çekirdek ve 12 GB b
 </details>
 
 Ayrıntılı raporlar:
-- **Deney 1:** [yöntem](docs/deney1/README.md)
 - **Deney 2:** [sonuçlar](docs/deney2/sonuclar.md)
 - **Deney 3:** [sonuçlar](docs/deney3/README.md)
 - **Ajan değerlendirmeleri:** [Windows](docs/y7a-windows-degerlendirme.md) · [macOS](docs/y7b-macos-degerlendirme.md)
@@ -563,7 +562,7 @@ ai-guard/
 | **Ayşe Nur Kendirci** | .NET arka uç (veritabanı, risk motoru, biyometrik akış, inceleme ve raporlar, veri koruma) · Deney 3 |
 | **Yağmur Erol** | Güvenlik ajanı (Windows) · sıfır güven bileşenleri · Docker ortamı · güvenlik testleri |
 | **Şeyma Mavideniz** | React önyüz · macOS ajanı |
-| **Dilan Özmen** | Görüntü ve ses işleme servisi · Deney 1 ve Deney 2 |
+| **Dilan Özmen** | Görüntü ve ses işleme servisi · Deney 2 |
 
 **Danışman:** Dr. Öğr. Üyesi Zeynep Behrin Güven Aydın
 
@@ -576,7 +575,7 @@ Proje Doğuş Üniversitesi YM 491 dersi kapsamında akademik amaçla geliştiri
 | Bileşen | Lisans |
 |---|---|
 | YOLO11n (Ultralytics) | **AGPL-3.0** (ağırlıklar dahil) |
-| ArcFace (InsightFace) · CelebA-Spoof veri seti | Yalnızca **ticari olmayan araştırma** |
+| ArcFace (InsightFace) | Yalnızca **ticari olmayan araştırma** |
 | MediaPipe Face Landmarker | Apache-2.0 |
 | Silent-Face-Anti-Spoofing (MiniFASNet) | Apache-2.0 (depo; ağırlıklar için ayrı lisans belirtilmemiş) |
 | Silero VAD | MIT |
