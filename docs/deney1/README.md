@@ -70,7 +70,8 @@ Her görüntüye servisin sırasıyla bir durum yazılır:
 
 - 625.537 görüntü, 10.177 kişi. Toplam boyut README'de verilmiyor; resmî Drive klasöründe arşiv 74 parça, ~73 GB
   (aşağıdaki tablo). Üçüncü taraf kopyalar ~77–78 GB gösteriyor.
-- Test alt kümesi (intra-test): üçüncü taraf bir kopyada 67.170 görüntü, ~5 GB (**doğrulanmalı**).
+- Test alt kümesi (intra-test): 67.170 görüntü (resmî arşivin merkezî dizininden, `celeba_zip plan`). Açılmış
+  boyutu ~29 GiB; üçüncü taraf bir kopyanın gösterdiği ~5 GB tutmuyor.
 - Etiketler `metas/intra_test/test_label.json` dosyasında. Anahtar görüntünün köke göre yolu, değer 44 elemanlı
   liste: `[0:40]` yüz öznitelikleri, `[40]` saldırı türü, `[41]` ışık, `[42]` ortam, `[43]` canlı (0) / sahte (1).
   Kod 43. indeksi doğruluyor ("43 is the index of Live/Spoof label").
@@ -113,9 +114,16 @@ indirilir (2. adım).
      parçaya sığmıyorsa bunu söyler ve gereken önceki parçaları adıyla ister.
    - Bir girdinin kapladığı aralık, yerel başlığından bir sonraki girdinin yerel başlığına kadar; bu yüzden aralığın
      başka parçaya taştığı girdiler de doğru hesaplanır.
+   - **Gerçek arşivde `plan` çıktısı (18.12.2026):** test kısmı 1–30 numaralı parçalara aşağı yukarı eşit dağılmış
+     (parça başına ~2.200 görüntü, toplam 67.170 görüntü, ~29 GiB); `metas/intra_test/` son parçada (074).
    - `extract` önce bütün gereken parçaların var olduğunu ve boyutlarının doğru olduğunu denetler (yarım indirilmiş
      parça da yakalanır); biri eksikse adını yazar ve hiçbir şey yazmadan durur. Stored ve deflate desteklenir, başka
      yöntem anlamlı bir hatayla reddedilir. Her dosyanın CRC32'si doğrulanır.
+   - **Parçaların bir kısmıyla çalışmak:** `extract … --available-only` eksik parçada durmaz; yalnızca bayt aralığı
+     tamamen eldeki parçalarda kalan girdileri çıkarır (sınıra taşan girdi, öbür parça yoksa atlanır). Çıkarılan ve
+     atlanan görüntü sayısını ve kullanılan parçaları yazar; `test_label.json` atlanırsa uyarır (074 her zaman
+     gerekli). Sonra skorlama `score_images --only-present` ile yapılır (aşağıda "Çalıştırma"). Eksik parçalar
+     sonradan indirilip aynı komut yeniden çalıştırılınca yalnızca yeni girdiler çıkarılır.
    - **Yarıda kalırsa** (Ctrl+C, kapanma) aynı komut yeniden çalıştırılır: dosya önce geçici adla
      (`….celeba_zip.tmp`) yazılır ve ancak CRC'si doğrulanınca asıl adına taşınır; tamamlanmış dosyalar atlanır.
    - **Güvenlik:** arşiv güvenilmeyen veri. İstenen öneklerdeki adlar denetlenir: `..`, mutlak yol, sürücü harfi ve
@@ -204,6 +212,11 @@ cd vision
 
 - Model dosyaları `vision/models/` içinde olmalı (`vision/README.md`).
 - `--limit N` yalnızca ilk N görüntüyü skorlar (deneme için).
+- `--only-present`: etiket dosyasında olup diskte olmayan görüntüler atlanır (test kısmının yalnızca bir bölümü
+  çıkarıldıysa). Kapsam ("test kümesinin alt kümesi: N/67.170 görüntü") `--summary` çıktısına ve CSV'nin ilk
+  satırına (`# kapsam: N/T …`) yazılır; `report.py` bunu rapora "Kapsam" bölümü olarak ekler ve CSV'deki satır
+  sayısıyla karşılaştırır. Alt küme parçalara göre oluştuğu için rastgele değil; rapor bunu belirtir. Bayrak yoksa
+  eksik görüntüde durulur, CSV'de kapsam satırı olmaz.
 - Benchmark'a göre (D1) görüntü başına ~15–25 ms; 67 bin görüntü tek iş parçacığıyla yaklaşık 20–30 dk.
 - Skorlama ile rapor ayrı adımlar. CSV'nin üzerine yazılmaz; rapor her çalıştırmada yeniden üretilir ve elle
   düzenlenmez.
