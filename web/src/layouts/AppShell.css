@@ -246,6 +246,9 @@
 @media (max-width: 1023px) {
   .app-shell {
     grid-template-columns: 1fr;
+    /* Üst çubuk kendi yüksekliğinde kalsın; auto satırlarda boş yükseklik ikisine bölünüyor, içerik yüklenirken
+       sayfa ~100px aşağıda başlayıp veri gelince yukarı zıplıyordu (telefon/tablette CLS ~0.4). */
+    grid-template-rows: auto 1fr;
   }
 
   .app-topbar {

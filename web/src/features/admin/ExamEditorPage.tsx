@@ -159,7 +159,12 @@ export function ExamEditorPage() {
                       {content}
                     </span>
                   ) : (
-                    <NavLink className="editor-step" to={item.key === 'general' ? `/admin/exams/${examId}` : `/admin/exams/${examId}/${item.key}`} end>
+                    <NavLink
+                      className="editor-step"
+                      // Yeni sınavda kimlik yok; genel adım /admin/exams/undefined'e gidiyordu.
+                      to={item.key === 'general' ? (isNew ? '/admin/exams/new' : `/admin/exams/${examId}`) : `/admin/exams/${examId}/${item.key}`}
+                      end
+                    >
                       {content}
                     </NavLink>
                   )}

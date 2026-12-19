@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { ScorePoint } from '../../api/review'
 import { defineMessages, useMessages } from '../../i18n/messages'
 import { formatTimeSeconds } from '../../lib/format'
+import '../../components/Table.css'
 
 const messages = defineMessages({
   tr: {

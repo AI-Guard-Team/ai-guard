@@ -54,6 +54,7 @@ describe('yönetici ekranları', () => {
     await renderApp('/admin/exams/new')
 
     expect(screen.getByText('2. Sorular').closest('[aria-disabled="true"]')).not.toBeNull()
+    expect(screen.getByText('1. Genel bilgiler').closest('a')).toHaveAttribute('href', '/admin/exams/new')
     await userEvent.type(screen.getByLabelText('Sınav adı'), 'Yeni sınav')
     await userEvent.click(screen.getByRole('button', { name: 'Kaydet ve devam et' }))
 

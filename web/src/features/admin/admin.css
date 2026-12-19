@@ -181,6 +181,8 @@
 
 .editor-card {
   display: grid;
+  /* Tek sütun karta sığsın; auto sütun en uzun kırılmayan içerik (ör. uzun e-posta) kadar genişleyip telefonda taşıyordu. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   min-width: 0;
   padding: var(--space-5) var(--space-6);
@@ -518,6 +520,7 @@
 
 .assign-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -552,6 +555,7 @@
   display: grid;
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .person {
@@ -1024,6 +1028,18 @@
 @media (max-width: 767px) {
   .editor-card {
     padding: var(--space-5) var(--space-4);
+  }
+
+  /* Dar ekranda "Hak kullanıldı · tarih" rozeti alt satıra, adın hizasına iner; aynı satırda kalınca adı
+     sıfıra sıkıştırıp kaldır düğmesini ekran dışına itiyordu. */
+  .assign-list li {
+    flex-wrap: wrap;
+  }
+
+  .assign-list li > .badge {
+    order: 1;
+    margin-left: calc(2.25rem + var(--space-3));
+    white-space: normal;
   }
 
   .role-picker {

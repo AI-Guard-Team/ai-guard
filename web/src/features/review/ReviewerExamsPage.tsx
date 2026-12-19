@@ -52,6 +52,7 @@ const messages = defineMessages({
     decided: 'Decided',
   },
 })
+import '../../components/DocumentCard.css'
 import './review.css'
 
 interface ExamWithQueue {
