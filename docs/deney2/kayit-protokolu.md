@@ -18,8 +18,8 @@ dosyalar ~5 dk.
    Ek paket gerekmez (PyAV, numpy, tkinter).
    - **macOS:** Python python.org'dan ya da uv ile kurulmalı (Homebrew Python'da `brew install python-tk@3.11` gerekir).
      Sistem Ayarları → Gizlilik ve Güvenlik → **Kamera** ve **Mikrofon**: kullandığın uçbirime (Terminal, iTerm ya da
-     VS Code) izin ver. Araç Mac'te ekipte henüz denenmedi; Mac'li operatör ilk gerçek kayıttan önce 4. adımdaki deneme
-     kaydını yapıp sonucu ekibe yazmalı.
+     VS Code) izin ver. Araç Deney 2 kayıtlarında Mac'te de kullanıldı; yeni bir Mac'te ilk gerçek kayıttan önce 4.
+     adımdaki deneme kaydı yapılmalı.
 2. **Şifreli disk: VeraCrypt.** Windows 11 Home'da BitLocker yok; ekipte ortak çözüm VeraCrypt (ücretsiz, Windows ve
    macOS). Kendi bilgisayarında ya da harici diskte bir **kayıt kabı** oluştur (ör. `deney2-kayit.hc`, en az 10 GB; gönüllü
    başına ~450 MB: deneme kaydında 30 sn = 18 MB). Güçlü bir parola seç; parola yalnızca ekipte, yazılı mesajla

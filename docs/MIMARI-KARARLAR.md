@@ -1710,7 +1710,7 @@ Deney 2 için gönüllü kayıtlarının nasıl yapılacağı. Kod: `vision/dene
 6. Deney 1 (D6) saldırı videoları ayrı onay ve ayrı seansla çekilir; bu kararın kapsamı dışında.
 
 **Sınırlılıklar.**
-- macOS yolu (avfoundation, Tk) yazıldı ama denenmedi; Mac'li operatör ilk gerçek kayıttan önce deneme kaydı yapmalı. Linux desteklenmiyor.
+- macOS yolu (avfoundation, Tk) Deney 2 kayıtlarında kullanıldı. Linux desteklenmiyor.
 - Windows'ta ASCII dışı aygıt adlarında FFmpeg'in alternatif adı kullanılıyor.
 - Yönerge zamanı gösterim anıdır; gönüllünün tepki süresini etiket ölçer.
 - PyAV wheel'indeki FFmpeg LGPL-3.0+ bildiriyor ama libx264 ile derlenmiş; x264 GPL-2.0+. Araç dağıtılmadığı, yalnızca ekip içinde çalıştığı için sorun değil; servis libx264 kullanmıyor.
