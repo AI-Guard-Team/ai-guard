@@ -154,8 +154,10 @@
   font-size: var(--font-size-sm);
 }
 
-/* Veri tablosu. */
+/* Veri tablosu. position: relative, tablo içindeki gizli etiketlerin (visually-hidden, absolute) sayfaya göre
+   konumlanıp telefonda sayfayı yana kaydırmasını önlüyor; böylece taşan tablo yalnızca kartın içinde kayar. */
 .table-card {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
