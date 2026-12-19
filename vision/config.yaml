@@ -1,4 +1,4 @@
-# AI-Guard vision eşikleri. Değerler kartlardan alınmıştır; null olanlar ilgili kartta ayarlanacak.
+# AI-Guard vision eşikleri. Değerler kartlardan alınmıştır; nasıl belirlendikleri her değerin yorumunda.
 
 enroll:
   # D2: yüz kutusunun (MediaPipe yüz ağının sınır kutusu) kısa kenarı, piksel. Altındaysa FACE_TOO_SMALL.
