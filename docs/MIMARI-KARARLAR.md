@@ -1771,6 +1771,8 @@ Ekip kararı (5 Aralık 2026): final haftası nedeniyle Deney 2 etiketlemesi kay
 | Doğru kare: açılışta video paketlerinden kare zamanları ve anahtar kareler çıkarılır; atlamada önceki anahtar kareye gidilip hedef kareye kadar çözülür. Zaman → kare "zamanı ≤ t olan son kare". Oynatmada saat sesin örnek sayacı; enerji şeridi 20 ms'lik RMS, dBFS | H.264 yalnızca anahtar karede çözülmeye başlar; kayıt değişken kare hızlı olduğu için fps × t kayar (K-56). dB ölçeğinde fısıltı da görünür |
 | Kaydetme `compare_labels.read_labels` ile doğrulanır (kopya kural yok): geçici dosyaya yazılır, doğrulanırsa yerine konur. Var olan etiket dosyası açılışta okunup düzenlemeye açılır; geçersizse araç açılmaz. `--out` verilmezse videonun klasörü; repo içi reddedilir (`record_session.validate_output_dir`). Taslağın zamanını etikete aktaran bir komut yok | Tek doğrulama kuralı; yarıda kesilen kayıt yarım dosya bırakmaz. Ayar oturumunda dört dosya aynı adı taşıdığı için ayrı klasör gerekiyor |
 
+**Gerçekleşen:** 46 gönüllü (hedef 50); ikinci etiketleme 20 oturum (%22, hedef %30).
+
 ## K-60 · Güvenlik testleri ve OWASP Top 10 düzeltmeleri (Y6)
 
 Y6'da OWASP Top 10 (2021) kategorileri kodda tek tek incelendi; bağımlılıklar (NuGet, npm, PyPI), git geçmişi (gitleaks) ve çalışan sistem (OWASP ZAP, web pasif ve API aktif tarama) tarandı. Bulgu ve düzeltmelerin tamamı `docs/y6-guvenlik-testleri.md`'de.
