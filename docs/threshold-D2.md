@@ -34,7 +34,7 @@
 
 - **%1 FAR'ın anlamı:** rastgele seçilen 100 yabancıdan biri bu eşikte eşleşir. Sınavda kopya çeken kişi rastgele değil, adaya benzeyen biri olabilir; LFW bunu ölçmüyor.
 - **İstatistiksel belirsizlik:** %1 FAR yalnızca 29 farklı kişi çiftine dayanıyor. Eşik, dağılımın en uç kısmında seçildiği için örnek değiştikçe birkaç binde bir oynayabilir.
-- **Alan farkı:** LFW, ünlülerin web fotoğrafları. Bizde karşılaştırılan çift, adayın yüklediği kayıt fotoğrafı ile sınav başında web kamerasından alınan 3–5 kare (kare benzerliklerinin ortalaması). Işık, kamera kalitesi ve zaman farkı FRR'yi artırabilir. Eşik D6'da gerçek kayıt fotoğrafı ve kamera kareleriyle yeniden ölçülmeli; değişirse yalnızca `config.yaml` değişir (K-27, S-19).
+- **Alan farkı:** LFW, ünlülerin web fotoğrafları. Bizde karşılaştırılan çift, adayın yüklediği kayıt fotoğrafı ile sınav başında web kamerasından alınan 3–5 kare (kare benzerliklerinin ortalaması). Işık, kamera kalitesi ve zaman farkı FRR'yi artırabilir. Eşik gerçek kayıt fotoğrafı ve kamera kareleriyle yeniden ölçülmedi (D6 yalnızca canlılığı ölçtü); gelecek çalışma. Değişirse yalnızca `config.yaml` değişir (K-27, S-19).
 - **Model:** MobileFaceNet (`w600k_mbf`). %99,05 doğruluk bu eşikte (FAR %1 kısıtıyla); en iyi doğruluk eşiği ayrıca aranmadı. K-28'e göre ölçüm yetersiz görülürse ResNet50'ye (`w600k_r50`) geçilir; bu sonuç bunu gerektirmiyor.
 
 ## Yeniden üretme

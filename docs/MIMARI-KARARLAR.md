@@ -815,12 +815,12 @@ Görüntü servisinin `/internal/face/enroll` ve `/internal/face/verify` uçlar�
 
 | Eşik | Değer | Nasıl belirlendi | Ne zaman yeniden bakılacak |
 |---|---|---|---|
-| `verify.match_threshold` | 0,164 | LFW'de (resmî `pairs.txt`, 6000 çift) bizim hattımızla (MediaPipe hizalama + `w600k_mbf`) FAR ≈ %1 eşiği: FAR %0,97, FRR %0,93, doğruluk %99,05 (`docs/threshold-D2.md`, `scripts/calibrate_threshold.py`). Literatürden alınan başlangıç değeri 0,32'ydi; bu hat için fazla katı çıktı | **D6**, gerçek kayıt fotoğrafı + kamera kareleriyle |
-| `verify.liveness_threshold` | 0,5 | Silent-Face `test.py` kararının tek sayıya indirgenmiş karşılığı (aşağıda) | H1 / D6 |
+| `verify.match_threshold` | 0,164 | LFW'de (resmî `pairs.txt`, 6000 çift) bizim hattımızla (MediaPipe hizalama + `w600k_mbf`) FAR ≈ %1 eşiği: FAR %0,97, FRR %0,93, doğruluk %99,05 (`docs/threshold-D2.md`, `scripts/calibrate_threshold.py`). Literatürden alınan başlangıç değeri 0,32'ydi; bu hat için fazla katı çıktı | Gerçek kayıt fotoğrafı + kamera kareleriyle; yapılmadı, gelecek çalışma |
+| `verify.liveness_threshold` | 0,5 | Silent-Face `test.py` kararının tek sayıya indirgenmiş karşılığı (aşağıda) | H1 (D6) bu eşikte ölçüldü, eşik değişmedi (`docs/deney1/sonuc-celeba-spoof.md`) |
 | `enroll.min_face_px` | 84 | Yüz ağı kutusu ArcFace'in 112×112 hizalı kesitinde medyan 84 px (LFW, p5–p95 78–91); daha küçük yüz büyütülerek hizalanıyor | Kayıt reddi şikâyetine göre |
 | `enroll.min_sharpness` | 20 | LFW'de net yüzlerin p5'i 28,9; σ = 1,5 px bulanıklığın medyanı 14,8, p95'i 26,8 | Kayıt reddi şikâyetine göre |
 
-- **LFW eşiğinin anlamı ve sınırı.** LFW'nin farklı kişi çiftleri rastgele eşleştirilmiş yabancılar. %1 FAR, rastgele 100 yabancıdan birinin eşleşmesi demek; adaya benzeyen birinin yerine girmesini ölçmüyor. %1 yalnızca 29 çifte dayanıyor ve LFW web fotoğrafı. Bu yüzden 0,164 bir başlangıç değeri: eşik **D6'da gerçek kayıt fotoğrafı ve kamera kareleriyle yeniden ölçülecek**, değişirse yalnızca `config.yaml` değişecek.
+- **LFW eşiğinin anlamı ve sınırı.** LFW'nin farklı kişi çiftleri rastgele eşleştirilmiş yabancılar. %1 FAR, rastgele 100 yabancıdan birinin eşleşmesi demek; adaya benzeyen birinin yerine girmesini ölçmüyor. %1 yalnızca 29 çifte dayanıyor ve LFW web fotoğrafı. Bu yüzden 0,164 bir başlangıç değeri. Gerçek kayıt fotoğrafı ve kamera kareleriyle yeniden ölçülmedi (D6 yalnızca canlılığı ölçtü); **gelecek çalışma**. Değişirse yalnızca `config.yaml` değişir.
 - **Canlılık eşiği ve `test.py`.** Skor, iki modelin softmax toplamında gerçek yüz sınıfının payı (toplam / 2). `test.py` bir görüntüyü toplam tahminin argmax'ı 1. sınıfsa "Real Face" sayıyor. Skor 0,5'in üstündeyse argmax kesin 1; 1/3'ün altındaysa kesin değil; 1/3–0,5 arasında sonuç diğer iki sınıfın (baskı ve ekran) dağılımına bağlı. Servis tek sayıyla karar verdiği için bu ara bölge "sahte" sayılıyor, yani 0,5 tutucu taraf. **H1'de ikisi de raporlanacak:** varsayılan eşikte (0,5) sonuç ve `test.py`'nin argmax kararı (`LivenessResult.probabilities` ile hesaplanıyor). İki sonuç arasındaki fark ara bölgedeki kare sayısını gösterecek.
 
 **Boyut sınırları**
