@@ -77,7 +77,8 @@ Varsayımlar:
 - Sınav başı doğrulama (3–5 kare) adaybaşına bir kez yapıldığı için sürekli yüke katılmadı.
 - Her işçi istekleri sırayla, `VISION_ORT_THREADS=1` ile yaklaşık bir çekirdekte işler. İşçi sayısı = ⌈gereken çekirdek / 0.7⌉; %70 kullanım payı MediaPipe'ın kendi iş parçacıkları, Base64/JPEG çözme, JSON ve ağ için.
 - p95 değerleri toplandığı için hesap kötümser; istekler aynı anda gelirse kuyruk gecikmesi hesaba katılmadı.
-- **Bu teorik bir hesap.** Gerçek eşzamanlılık H3 deneyinde (A6, Locust) 10, 25 ve 50 adayla ölçülecek.
+- **Bu teorik bir hesap.** H3'te (A6, [Deney 3](deney3/README.md)) ölçüldü: 50 adaya 4 işçi 1 kare/sn'de yetiyor
+  (p95 728 ms, işlenemeyen kare %1,9), 2 kare/sn'de yetmiyor (işlenemeyen kare %32,7; darboğaz vision işçileri).
 
 ## Varsayılanlar ve H3
 
