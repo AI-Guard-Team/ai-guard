@@ -13,9 +13,9 @@ Kart: **D6**. Kod: `vision/deney1/` (`celeba_spoof.py`, `score_images.py`, `repo
 
 İki kaynak var ve sonuçları **ayrı** raporlanır:
 
-1. **CelebA-Spoof test alt kümesi** (görüntü düzeyi). Bu PR'daki betikler.
-2. **Ekip saldırı kayıtları** (video düzeyi). Ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle, ayrı bir PR'da
-   (aşağıda "Sonraki PR").
+1. **CelebA-Spoof test alt kümesi** (görüntü düzeyi). `vision/deney1/` betikleri; sonuçlar
+   [sonuc-celeba-spoof.md](sonuc-celeba-spoof.md).
+2. **Ekip saldırı kayıtları** (video düzeyi). Yapılmadı; gelecek çalışma (aşağıda "Gelecek çalışma").
 
 ## Değerlendirilen sistem
 
@@ -245,10 +245,11 @@ cd vision
 - CelebA-Spoof ünlü fotoğraflarından ve çeşitli cihazlarla çekilmiş saldırılardan oluşuyor; web kamerası koşulları için
   ekip kayıtları gerekli.
 
-## Sonraki PR: ekip saldırı kayıtları (ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle)
+## Gelecek çalışma: ekip saldırı kayıtları (ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle)
 
-Bu PR'da yok: `vision/deney1/record_attack.py`, `vision/deney1/score_videos.py`,
-`docs/deney1/aydinlatma-ve-riza-v1.md` (Deney 1 rıza metni) ve kayıt protokolü.
+Proje süresinde yapılmadı; H1 yalnızca CelebA-Spoof ile değerlendirildi. Yapılacaksa gerekenler:
+`vision/deney1/record_attack.py`, `vision/deney1/score_videos.py`, `docs/deney1/aydinlatma-ve-riza-v1.md` (Deney 1
+rıza metni) ve kayıt protokolü. Tasarım:
 
 - **Koşullar** (Öneri Formu): canlı, basılı fotoğraf, telefon ekranında fotoğraf, dizüstü ekranında video; her biri
   normal ve düşük ışıkta. Işık kayıt sırasında lüks ölçerle ölçülüp meta dosyasına yazılır (eşik değerleri protokolde,
@@ -267,5 +268,5 @@ Bu PR'da yok: `vision/deney1/record_attack.py`, `vision/deney1/score_videos.py`,
 - **Rıza:** ekip üyeleri de katılımcı sayılır; Deney 1 için ayrı aydınlatma metni ve açık rıza (`deney1-riza-v1`).
   Metin şunları kapsar: fotoğrafın basılması ve ekranda gösterilmesi, basılı kopyaların deney sonunda imhası, yüz
   şablonu çıkarılmaması, saklama süresi. Kayıtlar, Deney 1 rıza metni hazırlanıp ekip üyeleri onay verdikten sonra yapılır.
-- Metrikler ve testler bu PR'daki `metrics.py` ile aynı. Rapor kaynak veri setinden ayrı bir dosyada
+- Metrikler ve testler `metrics.py` ile aynı. Rapor kaynak veri setinden ayrı bir dosyada
   (`sonuc-ekip.md`) yer alır.
