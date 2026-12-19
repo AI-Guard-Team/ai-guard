@@ -6,11 +6,11 @@ veri dağıtılmaz, repoya girmez). Etiket dosyası: <root>/metas/intra_test/tes
     [0:40] yüz öznitelikleri, [40] saldırı türü, [41] ışık, [42] ortam, [43] canlı (0) / sahte (1)
 Dizin anlamları resmî README'den ve intra_dataset_code/client.py'den ("43 is the index of Live/Spoof label").
 
-Doğrulanmalı (veri indirilince `python -m deney1.score_images --root … --summary` ile bakılacak):
-- Işık ve ortam kodlarının sayısal karşılığı. README tabloyu "Live, Normal, Strong, Back, Dark" ve "Live, Indoor,
-  Outdoor" sırasıyla veriyor; burada 0'dan başlayan sıra varsayıldı. Canlı görüntülerde ışık etiketi büyük olasılıkla
-  yok (kod 0 = "Live").
-- "PC" (7) türünün dizüstü ekranı olduğu. README yalnızca "PC" diyor; masaüstü monitörü de kapsıyor olabilir.
+Kodların sayısal karşılığı: README tabloları "Live, Normal, Strong, Back, Dark" ve "Live, Indoor, Outdoor" sırasıyla
+veriyor; 0'dan başlayan sıra varsayıldı.
+- Işık: gerçek test kümesinde dağılım makaledeki oranlarla tutarlı; canlı görüntülerde ışık etiketi yok (kod 0).
+- Açık kalanlar (docs/deney1/README.md, "Doğrulanacaklar"): ortam kodlarının karşılığı ve "PC" (7) türünün dizüstü
+  ekranı olduğu (README yalnızca "PC" diyor; masaüstü monitörü de kapsıyor olabilir).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ SPOOF_TYPES = {
     7: "PC", 8: "Pad", 9: "Phone", 10: "3D Mask",
 }
 LIVE_TYPE = 0
-# Kod 0 = "Live": ışık/ortam etiketi yok (canlı görüntüler). Sayısal karşılıklar doğrulanmalı (modül açıklaması).
+# Kod 0 = "Live": ışık/ortam etiketi yok (canlı görüntüler). Işık kodları doğrulandı, ortam kodları açık (modül açıklaması).
 ILLUMINATIONS = {0: "Live", 1: "Normal", 2: "Strong", 3: "Back", 4: "Dark"}
 ENVIRONMENTS = {0: "Live", 1: "Indoor", 2: "Outdoor"}
 NO_LABEL = 0
@@ -40,7 +40,7 @@ NORMAL_LIGHT, LOW_LIGHT = 1, 4
 CARD_GROUPS = {
     "basili": (1, 2, 3),   # Photo, Poster, A4
     "telefon": (9,),       # Phone
-    "dizustu": (7,),       # PC (dizüstü olduğu doğrulanmalı)
+    "dizustu": (7,),       # PC (dizüstü olduğu doğrulanmadı; açık madde)
 }
 GROUP_NAMES = {
     "basili": "Basılı fotoğraf (Photo, Poster, A4)",

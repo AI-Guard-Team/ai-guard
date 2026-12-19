@@ -115,6 +115,6 @@ pytest -q -m models  # yalnızca gerçek modelli testler
 
 Yüzlü test isteğe bağlı: `AIGUARD_TEST_FACE` = tek yüzlü bir fotoğrafın yolu (repoya eklenmez).
 
-Eşikler `config.yaml`'da; `null` olanlar ilgili kartta (D2, D4, D5) ayarlanacak.
+Eşikler `config.yaml`'da (D2, D4, D5); nasıl belirlendikleri her değerin yorumunda.
 
 **Veri setleri, gönüllü kayıtları ve model ağırlıkları bu klasöre konsa bile commit edilmez** (`.gitignore`).

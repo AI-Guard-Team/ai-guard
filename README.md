@@ -303,6 +303,7 @@ Sistemin bileşenleri ölçülebilir hipotezlerle sınandı. Sonuçlar, hedefi t
 
 | Değerlendirme | Hedef | Sonuç | Durum |
 |---|---|---|---|
+| **H1 · Canlılık tespiti** (CelebA-Spoof test kümesi, 67.170 görüntü) | Normal ışıkta ACER < %10; düşük ışıkta hata artar | ACER %23,86 · düşük ışıkta APCER %30,7 → %11,4 (artmadı, azaldı) | ❌ Doğrulanmadı |
 | **H2 · Olay tespiti** (46 senaryolu + 46 temiz oturum) | Duyarlılık > 0,85 (bakış > 0,75); yanlış alarm < 2/saat | Yüz yok **0,99** · birden fazla yüz **0,88** · konuşma **0,92** · telefon 0,81 · bakış 0,48 · yanlış alarm 26,4/saat | ⚠️ Kısmen |
 | **H3 · Olay işleme gecikmesi** (60 koşu, Locust) | 25 aday, 1 kare/sn'de p95 < 3 sn | p95 **215 ms** (2 kare/sn'de 268 ms) | ✅ Desteklendi |
 | **Ajan · Windows** (14 senaryo) | Tanımlı göstergeler olay üretir; işlemci < %5 | Göstergeler doğru tespit edildi; işlemci **%0,6** | ✅ Karşılandı |
@@ -330,6 +331,7 @@ Darboğaz görüntü servisinin işçi sayısı. Sunucuya 8 çekirdek ve 12 GB b
 </details>
 
 Ayrıntılı raporlar:
+- **Deney 1:** [sonuçlar](docs/deney1/sonuc-celeba-spoof.md)
 - **Deney 2:** [sonuçlar](docs/deney2/sonuclar.md)
 - **Deney 3:** [sonuçlar](docs/deney3/README.md)
 - **Ajan değerlendirmeleri:** [Windows](docs/y7a-windows-degerlendirme.md) · [macOS](docs/y7b-macos-degerlendirme.md)

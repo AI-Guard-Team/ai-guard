@@ -4,6 +4,7 @@ Kurallar ve tanımlar: [README](README.md) "D7'ye notlar", MIMARI-KARARLAR K-61.
 
 ## Kapsam
 
+- Gönüllü: 46 (hedef 50); ikinci etiketleme 20 oturum (%22).
 - Senaryolu oturum: 46; temiz oturum: 46 (3,83 saat).
 - Etiket kaynağı: `_etiket.csv` 20 oturum, `_etiket_1.csv` 72 oturum.
 

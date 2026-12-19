@@ -1,4 +1,4 @@
-# AI-Guard vision eşikleri. Değerler kartlardan alınmıştır; null olanlar ilgili kartta ayarlanacak.
+# AI-Guard vision eşikleri. Değerler kartlardan alınmıştır; nasıl belirlendikleri her değerin yorumunda.
 
 enroll:
   # D2: yüz kutusunun (MediaPipe yüz ağının sınır kutusu) kısa kenarı, piksel. Altındaysa FACE_TOO_SMALL.
@@ -16,7 +16,7 @@ verify:
   # 0,164: LFW (resmî pairs.txt, 6000 çift) bizim hattımızla (MediaPipe hizalama + w600k_mbf) FAR ≈ %1 eşiği;
   # FAR %0,97, FRR %0,93, doğruluk %99,05 (docs/threshold-D2.md, scripts/calibrate_threshold.py).
   # Ölçümden önceki başlangıç değeri 0,32'ydi (deepface'in ArcFace kosinüs uzaklığı eşiği 0,68 → 1 − 0,68).
-  # LFW web fotoğrafı; kayıt fotoğrafı ile web kamerası karşılaştırmasında D6'da yeniden ölçülmeli.
+  # LFW web fotoğrafı; kayıt fotoğrafı ile web kamerası karşılaştırmasında yeniden ölçülmedi (gelecek çalışma).
   match_threshold: 0.164
   # D2: Silent-Face-Anti-Spoofing skoru = iki modelin softmax toplamında gerçek yüz sınıfının payı (toplam / 2),
   # kullanılabilir karelerin ortalaması. livenessScore >= liveness_threshold ise canlı.
@@ -24,7 +24,7 @@ verify:
   # karşılığı: skor 0,5'in üstündeyse gerçek sınıfın toplamı 1'den büyük, diğer iki sınıfın toplamı 1'den küçük
   # olduğu için test.py kesin "Real Face" der. 1/3 ile 0,5 arasında test.py'nin kararı diğer iki sınıfın (baskı ve
   # ekran) nasıl paylaştığına bağlı; skor tek sayı olduğu için bu aralık "sahte" sayılıyor (0,5 tutucu taraf).
-  # H1 deneyi bu varsayılan eşikte ölçülecek; D6 sonucuna göre değişebilir.
+  # H1 (D6) bu eşikte ölçüldü (docs/deney1/sonuc-celeba-spoof.md); eşik değiştirilmedi.
   liveness_threshold: 0.5
 
 frame:
@@ -40,14 +40,14 @@ frame:
   # fotoğrafında skor >= 0,25 olan oran %1,00, >= 0,4 %0,53, >= 0,5 %0,33 (p99 0,247, p99,9 0,625). Telefon 3 sn'de
   # bir kontrol edildiği için (saatte ~1200 kontrol) bu, saatte ~12 yerine ~4 yanlış olay demek. Eşik yükseldikçe
   # kısmen görünen ya da küçük telefonlar kaçabilir; tespit oranı LFW'de ölçülemiyor (telefon yok).
-  # Deney 2'de gerçek kamera kareleriyle (telefonlu/telefonsuz) yeniden ayarlanacak.
+  # Deney 2 (D7) bu eşikte ölçüldü, eşik değişmedi (K-61). Gerçek kamera kareleriyle yeniden ayarı gelecek çalışma.
   phone_confidence: 0.5
 
 audio:
   # D5: Silero VAD olasılık eşiği; speech = prob >= vad_threshold. (Kart bu ayara speech_threshold diyor; sözleşmedeki
   # ad korundu.) 0,5: Silero'nun get_speech_timestamps varsayılanı (threshold=0.5). prob, tek pencerenin değil en az
   # min_speech_sec boyunca kesintisiz korunan olasılığın değeridir (app/audio_service.py, K-51).
-  # Deney 2'de gerçek sınav ortamı kayıtlarıyla yeniden bakılacak.
+  # Deney 2 (D7) bu eşikte ölçüldü, eşik değişmedi (K-61). Gerçek kayıtlarla yeniden ayarı gelecek çalışma.
   vad_threshold: 0.5
   # D5: konuşma sayılması için eşiğin art arda en az bu kadar saniye geçilmesi gerekir (32 ms'lik pencereler,
   # 0,25 sn → 8 pencere). Tek bir gürültü penceresi (tıkırtı, darbe) speech üretmesin. 0,25: Silero'nun
