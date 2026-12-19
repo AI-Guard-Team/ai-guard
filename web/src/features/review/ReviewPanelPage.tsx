@@ -20,6 +20,7 @@ import '../overview/overview.css'
 import { common } from '../../i18n/common'
 import { defineMessages, useMessages } from '../../i18n/messages'
 import { useReviewHub } from './useReviewHub'
+import '../../components/DocumentCard.css'
 import './review.css'
 
 type FilterKey = 'all' | 'risky' | SessionFlag

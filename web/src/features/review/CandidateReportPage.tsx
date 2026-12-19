@@ -15,6 +15,7 @@ import { docNumber, formatDate, formatDateTime, formatNumber, formatTimeRange } 
 import { common } from '../../i18n/common'
 import { getLocale } from '../../i18n/lang'
 import { defineMessages, useMessages } from '../../i18n/messages'
+import '../../components/DocumentCard.css'
 import './report.css'
 
 const messages = defineMessages({

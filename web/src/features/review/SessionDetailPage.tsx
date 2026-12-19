@@ -25,6 +25,11 @@ import { EvidencePanel } from './EvidencePanel'
 import { NotesPanel } from './NotesPanel'
 import { RiskChart } from './RiskChart'
 import { SignalStrip } from './SignalStrip'
+// Sayfa bu bileşenlerin sınıflarını (breadcrumbs, doc-card-no, table-empty) doğrudan kullanıyor; içe aktarılmazsa
+// doğrudan açılan sayfada stil yüklenmiyor ve breadcrumb düz numaralı liste görünüyordu.
+import '../../components/DocumentCard.css'
+import '../../components/PageHeader.css'
+import '../../components/Table.css'
 import './review.css'
 
 const messages = defineMessages({
