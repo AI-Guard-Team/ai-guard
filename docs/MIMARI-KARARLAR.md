@@ -1538,7 +1538,7 @@ Görüntü servisinin `/internal/analyze/audio` ucu (`docs/contracts.md` 6. böl
 - Kodda üretilen sessizlik ve gürültüler (dijital sessizlik; beyaz, pembe, kahverengi gürültü −60…−30 dBFS; 50 Hz uğultu; tıklama; klavye) ve 200 rastgele tohumlu parça: yanlış alarm yok, en yüksek `prob` 0,012.
 - İşlem süresi: ortalama ~11 ms, p95 ≤ 13 ms (i5-12450H, pilde, `VISION_ORT_THREADS=1`).
 
-**Sınırlılıklar.** Sentetik gürültülerin hiçbiri tek bir pencerede bile 0,5'e ulaşmadı; 250 ms kuralını kayıttaki 3–4 pencerelik kısa parçalar sınadı (ikisi de elendi). Bu kuralın bedeli: 250 ms'den kısa konuşma tek başına `speech` üretmiyor; sürekli konuşma komşu parçalarda yakalanıyor. Konuşma örneği tek bir konuşmacının temiz İngilizce kaydı; yakın ve uzak mikrofon, Türkçe, fısıltı ve gerçek sınav ortamındaki ses (TV, sokak, başka biri) **Deney 2'de** ölçülmeli; eşik değişirse yalnızca `config.yaml` değişir. Tarayıcı kaydı her parçada yeniden başlattığı için parçalar arasında birkaç ms kayboluyor ve her parça Opus kodlayıcı gecikmesiyle başlıyor; ölçümde etkisi görülmedi.
+**Sınırlılıklar.** Sentetik gürültülerin hiçbiri tek bir pencerede bile 0,5'e ulaşmadı; 250 ms kuralını kayıttaki 3–4 pencerelik kısa parçalar sınadı (ikisi de elendi). Bu kuralın bedeli: 250 ms'den kısa konuşma tek başına `speech` üretmiyor; sürekli konuşma komşu parçalarda yakalanıyor. Konuşma örneği tek bir konuşmacının temiz İngilizce kaydı; Türkçe konuşma ve fısıltı Deney 2'de bu eşikle ölçüldü (`docs/deney2/sonuclar.md`); eşiğin yeniden ayarı ve farklı ortam sesleri (TV, sokak, başka biri) **gelecek çalışma**. Eşik değişirse yalnızca `config.yaml` değişir. Tarayıcı kaydı her parçada yeniden başlattığı için parçalar arasında birkaç ms kayboluyor ve her parça Opus kodlayıcı gecikmesiyle başlıyor; ölçümde etkisi görülmedi.
 
 ---
 
@@ -1580,7 +1580,7 @@ S-20 gereği kurallar API'de; vision her ses parçası için yalnızca ölçüm 
 
 **Günlük.** Yalnızca oturum kimliği, olay türü, HTTP durumu ve hata kodu (K-27). Ses boşluğu başına bir uyarı ve bir bilgi; ses, olasılık ve skor yazılmıyor.
 
-**Sınırlılıklar.** Uzun konuşma panelde ancak bitince görünüyor. API yeniden başlarsa açık bölümler yazılmıyor. Konuşmacı ayrımı yok: adayın soruyu kendi kendine okuması da SPEECH; gürültülü ortamda art arda iki parça yanlış alarm verebilir. Eşik ve ağırlık Deney 2'de (K-51) ölçülmeli; gerekirse `SpeechMinChunks` ve `riskconfig.json` değişir. Vision yavaşsa ters sırada gelen bir parçanın sonucu atılıyor (bölüm sürüyor, yalnızca o parça sayılmıyor).
+**Sınırlılıklar.** Uzun konuşma panelde ancak bitince görünüyor. API yeniden başlarsa açık bölümler yazılmıyor. Konuşmacı ayrımı yok: adayın soruyu kendi kendine okuması da SPEECH; gürültülü ortamda art arda iki parça yanlış alarm verebilir. Deney 2 mevcut eşiklerle ölçüldü (K-61, `docs/deney2/sonuclar.md`); eşiklerin, `SpeechMinChunks`'ın ve `riskconfig.json` ağırlığının yeniden ayarı **gelecek çalışma**. Vision yavaşsa ters sırada gelen bir parçanın sonucu atılıyor (bölüm sürüyor, yalnızca o parça sayılmıyor).
 
 ---
 

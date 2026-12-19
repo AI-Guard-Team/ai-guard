@@ -40,14 +40,14 @@ frame:
   # fotoğrafında skor >= 0,25 olan oran %1,00, >= 0,4 %0,53, >= 0,5 %0,33 (p99 0,247, p99,9 0,625). Telefon 3 sn'de
   # bir kontrol edildiği için (saatte ~1200 kontrol) bu, saatte ~12 yerine ~4 yanlış olay demek. Eşik yükseldikçe
   # kısmen görünen ya da küçük telefonlar kaçabilir; tespit oranı LFW'de ölçülemiyor (telefon yok).
-  # Deney 2'de gerçek kamera kareleriyle (telefonlu/telefonsuz) yeniden ayarlanacak.
+  # Deney 2 (D7) bu eşikte ölçüldü, eşik değişmedi (K-61). Gerçek kamera kareleriyle yeniden ayarı gelecek çalışma.
   phone_confidence: 0.5
 
 audio:
   # D5: Silero VAD olasılık eşiği; speech = prob >= vad_threshold. (Kart bu ayara speech_threshold diyor; sözleşmedeki
   # ad korundu.) 0,5: Silero'nun get_speech_timestamps varsayılanı (threshold=0.5). prob, tek pencerenin değil en az
   # min_speech_sec boyunca kesintisiz korunan olasılığın değeridir (app/audio_service.py, K-51).
-  # Deney 2'de gerçek sınav ortamı kayıtlarıyla yeniden bakılacak.
+  # Deney 2 (D7) bu eşikte ölçüldü, eşik değişmedi (K-61). Gerçek kayıtlarla yeniden ayarı gelecek çalışma.
   vad_threshold: 0.5
   # D5: konuşma sayılması için eşiğin art arda en az bu kadar saniye geçilmesi gerekir (32 ms'lik pencereler,
   # 0,25 sn → 8 pencere). Tek bir gürültü penceresi (tıkırtı, darbe) speech üretmesin. 0,25: Silero'nun
