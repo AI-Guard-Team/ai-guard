@@ -351,8 +351,8 @@ def render(rows: Sequence[Row], source: str, today: dt.date, coverage: Coverage 
 
     # 4. Işık
     out += ["", "## 4. Işık koşulları", "",
-            ("Kartın üç saldırı grubu, ISO tarzı. Işık kodlarının anlamı veri indirildiğinde doğrulanmalı "
-             "(README)."), ""]
+            ("Kartın üç saldırı grubu, ISO tarzı. Işık kodları 1–4: Normal, Strong, Back, Dark; dağılım "
+             "makaledeki oranlarla tutarlı (README)."), ""]
     body = []
     for lt, lname in light_names.items():
         if lt == cs.NO_LABEL:

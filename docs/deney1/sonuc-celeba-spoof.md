@@ -1,6 +1,6 @@
 # Deney 1 (D6): CelebA-Spoof test alt kümesi sonuçları
 
-*2026-12-18 · `vision/deney1/report.py` ile üretildi; elle düzenlemeyin, betiği yeniden çalıştırın. Skor dosyası: `skorlar.csv` (67170 görüntü). Eşik 0,500 (`config.yaml`, `verify.liveness_threshold`). Yöntem: [README](README.md).*
+*2026-12-19 · `vision/deney1/report.py` ile üretildi; elle düzenlemeyin, betiği yeniden çalıştırın. Skor dosyası: `skorlar.csv` (67170 görüntü). Eşik 0,500 (`config.yaml`, `verify.liveness_threshold`). Yöntem: [README](README.md).*
 
 ## H1
 
@@ -58,7 +58,7 @@ Canlı satırında oran BPCER, diğerlerinde APCER. FTA: yüzü bulunamayan, bir
 
 ## 4. Işık koşulları
 
-Kartın üç saldırı grubu, ISO tarzı. Işık kodlarının anlamı veri indirildiğinde doğrulanmalı (README).
+Kartın üç saldırı grubu, ISO tarzı. Işık kodları 1–4: Normal, Strong, Back, Dark; dağılım makaledeki oranlarla tutarlı (README).
 
 | Işık | Basılı | Telefon | Dizüstü | Toplu hata/N | Toplu APCER | %95 Wilson | ACER |
 |---|---|---|---|---|---|---|---|
