@@ -1750,9 +1750,9 @@ Kart D6, H1 (Öneri Formu 1.1). Kod: `vision/deney1/` (`score_images.py`, `repor
 | CelebA-Spoof yalnızca resmî kaynaktan (GitHub README'deki Drive/Baidu) ve repo dışında (`--root`) kullanılır. Skor CSV'si de repo dışında; betik repo içine ve var olan dosyanın üzerine yazmayı reddeder. Repoya yalnızca toplu tablo girer | Lisans yalnızca ticari olmayan araştırmaya izin veriyor; veri seti ve türetilen veri dağıtılamaz. Üçüncü taraf kopyaların kaynağı belirsiz |
 | Kaynak veri seti ile ekip kayıtlarının sonuçları ayrı raporlanır | Kart |
 
-**Doğrulanacaklar (veri indirilince):** Drive'daki dosya listesi ve boyutları; ışık ve ortam kodlarının sayısal karşılığı ve canlılarda ışık etiketi olup olmadığı; "PC = dizüstü" eşlemesi; ISO/IEC 30107-3'ün ACER hakkındaki ifadesi.
+**Doğrulananlar (veriyle):** Drive'daki dosya listesi ve boyutları; ışık kodlarının sayısal karşılığı; canlılarda ışık etiketi yok. **Açık kalanlar:** ortam kodlarının karşılığı; "PC = dizüstü" eşlemesi; ISO/IEC 30107-3'ün ACER hakkındaki ifadesi. Sonuç: `docs/deney1/sonuc-celeba-spoof.md` (H1 doğrulanmadı).
 
-**Sonraki PR (ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle):** ekip saldırı kayıtları. Koşullar: basılı fotoğraf, telefon ekranında fotoğraf, dizüstü ekranında video; normal ve düşük ışık. Karar video düzeyinde: K-29 kuralı videodan örneklenen karelere uygulanır. Deneme sayıları kayıttan önce sabitlenir. Deney 1 için ayrı rıza metni hazırlanır; K-56'daki altyapı kullanılır, ayrı onay ve ayrı seansla. Kod: `record_attack.py`, `score_videos.py`.
+**Gelecek çalışma (yapılmadı; ekip üyelerinin kendi kayıtları, Deney 1 için ayrı rıza metniyle):** ekip saldırı kayıtları. Koşullar: basılı fotoğraf, telefon ekranında fotoğraf, dizüstü ekranında video; normal ve düşük ışık. Karar video düzeyinde: K-29 kuralı videodan örneklenen karelere uygulanır. Deneme sayıları kayıttan önce sabitlenir. Deney 1 için ayrı rıza metni hazırlanır; K-56'daki altyapı kullanılır, ayrı onay ve ayrı seansla. Kod: `record_attack.py`, `score_videos.py`.
 
 **Sınırlılık:** Silent-Face orijinalde başka bir yüz bulucunun kutusuyla eğitildi, servis ise MediaPipe kutusunu kullanıyor (K-28). Ölçülen, sistemin gerçek davranışı; kutu farkının etkisi ayrıca ölçülmüyor.
 
