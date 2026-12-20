@@ -56,7 +56,7 @@
 | **Kamera ve ses** | Yüz yok · birden fazla yüz · bakış sapması · telefon · kimlik uyuşmazlığı · konuşma tespiti (konuşmacı tanıma yok, ses saklanmaz) |
 | **Tarayıcı** | Sekmeden çıkma · tam ekrandan çıkma · kopyala-yapıştır · sağ tık · kamera/mikrofon iznini kaldırma |
 | **Güvenlik ajanı** | Sanal makine · uzak masaüstü ve ekran paylaşımı yazılımları · sanal kamera · VPN, vekil sunucu ve tünel · HMAC imzalı sinyal |
-| **Ağ** | Oturum boyunca IP değişimi · bilinen VPN/veri merkezi IP blokları |
+| **Ağ** | Oturum boyunca IP değişimi · bilinen VPN/veri merkezi IP blokları (denetim çalışır; adres listesi örnek düzeyindedir) |
 | **Değerlendirme** | Zamanla azalan açıklanabilir risk skoru · sınava özel ağırlık ve eşik · SignalR ile anlık bildirim · olay zaman çizelgesi · kanıt kareleri · yanlış alarm · Temiz / Şüpheli / İhlal kararı |
 | **Raporlama** | Aday raporu (PDF, Excel, yazdır) · sınavın toplu raporu (CSV) · değiştirilemez denetim kaydı |
 | **Dayanıklılık** | Bağlantı kesintisine dayanıklı sıralı cevap kuyruğu · sunucu saatine bağlı süre · görüntü servisi ya da ajan durduğunda sınav kesilmez |
@@ -308,7 +308,7 @@ Sistemin bileşenleri ölçülebilir hipotezlerle sınandı. Sonuçlar, hedefi t
 | **H3 · Olay işleme gecikmesi** (60 koşu, Locust) | 25 aday, 1 kare/sn'de p95 < 3 sn | p95 **215 ms** (2 kare/sn'de 268 ms) | ✅ Desteklendi |
 | **Ajan · Windows** (14 senaryo) | Tanımlı göstergeler olay üretir; işlemci < %5 | Göstergeler doğru tespit edildi; işlemci **%0,6** | ✅ Karşılandı |
 | **Ajan · macOS** (12 senaryo) | Tanımlı göstergeler olay üretir | 12/12 beklenen sonuç; yanlış alarm **0** | ✅ Karşılandı |
-| **Güvenlik testleri** (OWASP Top 10, ZAP) | Kritik veya yüksek riskli açık kalmaz | Kapanışta kritik/yüksek açık yok | ✅ Karşılandı |
+| **Güvenlik testleri** (OWASP Top 10, ZAP) ve teslim öncesi arka uç denetimi (K-62) | Kritik veya yüksek riskli açık kalmaz | İki çalışmanın kapanışında da kritik/yüksek açık yok | ✅ Karşılandı |
 
 <details>
 <summary><b>Deney 3: koşullara göre gecikme</b></summary>
@@ -326,7 +326,9 @@ Sistemin bileşenleri ölçülebilir hipotezlerle sınandı. Sonuçlar, hedefi t
 
 ![Olay gecikmesinin 95. yüzdeliği](docs/deney3/gecikme_p95_ms.png)
 
-Darboğaz görüntü servisinin işçi sayısı. Sunucuya 8 çekirdek ve 12 GB bellek verildi; grafik işlemcisi kullanılmadı.
+Darboğaz görüntü servisinin işçi sayısı. Sunucuya 8 çekirdek ve 12 GB bellek verildi (hedef 16 GB idi); grafik işlemcisi kullanılmadı. Yük ayrı bir bilgisayardan (4 çekirdek, 16 GB) aynı Wi-Fi ağı üzerinden üretildi; ağ gecikmesi sonuca dahildir.
+
+Sınırlılıklar: planlanan on videonun üçü yüz netliği eşiğinin altında kaldığı için ölçüm yedi videoyla yapıldı. 50 aday ve 2 kare/sn koşulunda planlanan yükün yalnızca %67'si uygulanabildi (aday başına fiilen ~1,35 kare/sn). Ajan sinyalleri, tarayıcı olayları ve cevap gönderimi yüke katılmadı.
 
 </details>
 
@@ -343,13 +345,13 @@ Ayrıntılı raporlar:
 
 | Alan | Uygulama |
 |---|---|
-| **Kimlik doğrulama** | PBKDF2 şifre özeti · 15 dk erişim belirteci · tek kullanımlık yenileme belirteci (tekrar kullanımda bütün oturumlar kapanır) · hesap kilidi · IP başına hız sınırı · şifre değişince eski belirteçler hemen geçersiz |
+| **Kimlik doğrulama** | PBKDF2 şifre özeti · 15 dk erişim belirteci · tek kullanımlık yenileme belirteci (tekrar kullanımda bütün oturumlar kapanır) · girişte ve şifre değiştirmede 5 hatada 15 dk kilit · IP başına hız sınırı · güvenlik damgası: şifre değişince ya da sıfırlanınca eski erişim belirteçleri süresi dolmadan reddedilir · "şifremi unuttum" yanıt süresi e-postanın kayıtlı olup olmadığını belli etmez |
 | **Yetkilendirme** | Her uç varsayılan olarak giriş ister · roller GAB erişim matrisinden policy olarak · kayıt düzeyinde sahiplik kontrolü · bütün uçları tarayan erişim matrisi testi |
 | **İstemciye güvenmeme** | Süre, skor ve cevap zamanı sunucuda · tarayıcı yalnızca beş olay türü gönderebilir; tür, süre ve hız sunucuda denetlenir |
 | **Ajan** | Yalnızca `127.0.0.1` · Host ve Origin kontrolü (DNS rebinding'e karşı) · HMAC imzalı, ±30 sn, tek kullanımlık sinyal |
 | **Kanıt** | AES-256-GCM ile şifreli dosya · panelde 5 dakikalık imzalı bağlantı |
-| **Altyapı** | Görüntü servisi dış ağa kapalı ve servis anahtarlı · veritabanı ve API portları yalnızca sunucuya açık · yetkisi kısıtlı veritabanı kullanıcısı · nginx'te CSP ve güvenlik başlıkları |
-| **Denetim** | Kritik işlemler ve reddedilen istekler, veritabanı tetikleyicisiyle korunan değiştirilemez kayda yazılır |
+| **Altyapı** | Görüntü servisi dış ağa kapalı ve servis anahtarlı · veritabanı ve API portları yalnızca sunucuya açık · yetkisi kısıtlı veritabanı kullanıcısı · nginx'te CSP ve güvenlik başlıkları · `/api/` istek gövdesi en fazla 6 MB |
+| **Denetim** | Kritik işlemler ve reddedilen istekler, veritabanı tetikleyicisiyle korunan değiştirilemez kayda yazılır. Girişsiz isteklerin reddi, kaydı şişirmemek için IP ve uç başına dakikada bir özet kayıtla tutulur |
 
 **Veri yaşam döngüsü (6698 sayılı KVKK):**
 
@@ -359,10 +361,14 @@ Ayrıntılı raporlar:
 | Referans yüz vektörü | Şifreli; hiçbir kullanıcı göremez | Son sınavdan 30 gün sonra ya da rıza geri alınınca |
 | Kamera karesi ve ses | Yalnızca bellekte | Analizden hemen sonra |
 | Kanıt karesi | AES-256-GCM ile şifreli dosya | Sınavın saklama süresi sonunda (varsayılan 30 gün) |
-| Olaylar ve ajan göstergeleri | Veritabanı | Saklama süresi sonunda; sınav sonucu ve karar kalır |
-| Rıza ve denetim kayıtları | Değiştirilemez kayıt | 1 yıl sonra |
+| Olaylar, doğrulama denemeleri ve ajan göstergeleri | Veritabanı | Sınavın saklama süresi sonunda |
+| Skor, cevaplar, notlar ve karar | Veritabanı | Silinmez; sınav sonucudur |
+| Rıza ve denetim kayıtları | Değiştirilemez kayıt | 1 yıl sonra. Geri alınan rızada süre geri alma anından sayılır; geçerli bir yüz vektörünün dayandığı rıza silinmez |
 
 Biyometrik veri ve sınav izlemesi için ayrı açık rıza alınır; rıza vermeyen adaya biyometrik olmayan alternatif sınav yolu bırakılır. Saklama süresi dolan veriler günde bir çalışan görevle silinir; silme de denetim kaydına yazılır.
+
+> [!NOTE]
+> Bilinçli olarak kabul edilen riskler: ajan paketleri kod imzasızdır; HTTPS kurumun ters vekilinde sonlanır; ajan oturum anahtarı API sürecinin belleğindedir ve süreç yeniden başlarsa kaybolur; şifre değiştikten sonra açık bir SignalR bağlantısı belirtecin süresi dolana kadar (en fazla 15 dk) açık kalabilir, bu bağlantı aday adı içermeyen bildirim taşır. Ayrıntılar: [K-62](docs/MIMARI-KARARLAR.md).
 
 ---
 
@@ -540,6 +546,8 @@ ai-guard/
 | [Veri modeli](docs/er-diagram.md) | ER diyagramı ve tablolar |
 | [Sözleşmeler](docs/contracts.md) | API, görüntü servisi ve ajan arasındaki JSON sözleşmeleri |
 | [Güvenlik testleri](docs/y6-guvenlik-testleri.md) | OWASP Top 10, ZAP, bağımlılık ve gizli anahtar taramaları |
+| [Uçtan uca denemeler](docs/entegrasyon-E5a.md) | Aday akışı (E5a) ve [olaydan karara akış (E5b)](docs/entegrasyon-E5b.md) |
+| [Deney 1 yöntemi](docs/deney1/README.md) | Canlılık ölçümünün veri seti, değerlendirme biçimi ve betikleri |
 | [Katkı rehberi](CONTRIBUTING.md) | Dal, commit ve PR kuralları |
 
 ---
@@ -560,11 +568,11 @@ ai-guard/
 
 | | Sorumluluk |
 |---|---|
-| **Esma İrem Öztürk** | Proje yönetimi · .NET arka uç (kimlik doğrulama, sınav ve oturum akışı) · CI ve entegrasyon |
-| **Ayşe Nur Kendirci** | .NET arka uç (veritabanı, risk motoru, biyometrik akış, inceleme ve raporlar, veri koruma) · Deney 3 |
-| **Yağmur Erol** | Güvenlik ajanı (Windows) · sıfır güven bileşenleri · Docker ortamı · güvenlik testleri |
+| **Esma İrem Öztürk** | Proje yönetimi · .NET arka uç (kimlik doğrulama, sınav ve oturum akışı) · CI ve entegrasyon · Deney 2 kayıtları ve etiketleme |
+| **Ayşe Nur Kendirci** | .NET arka uç (veritabanı, risk motoru, biyometrik akış, inceleme ve raporlar, veri koruma) · Deney 3 yük testi altyapısı · teslim öncesi arka uç denetimi |
+| **Yağmur Erol** | Güvenlik ajanı (Windows) · sıfır güven bileşenleri · Docker ortamı · güvenlik testleri · Deney 3 ölçümleri |
 | **Şeyma Mavideniz** | React önyüz · macOS ajanı |
-| **Dilan Özmen** | Görüntü ve ses işleme servisi · Deney 2 |
+| **Dilan Özmen** | Görüntü ve ses işleme servisi · Deney 1 ve Deney 2 |
 
 **Danışman:** Dr. Öğr. Üyesi Zeynep Behrin Güven Aydın
 
