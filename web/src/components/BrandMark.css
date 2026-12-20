@@ -1,0 +1,67 @@
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Mührün tuvali kare; daire ortada. Ölçek, daireyi rozetin kenarına getirir. */
+.logo-badge {
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #0b0f19;
+  flex-shrink: 0;
+}
+
+.logo-badge img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 48%;
+  transform: scale(1.79);
+  transform-origin: center;
+}
+
+.brand-mark {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+/* Uçuş bitene kadar yuva tamamen gizli (siyah daire görünmesin); yer kaplamaya devam eder. */
+html[data-logo-flight] .brand-mark {
+  opacity: 0;
+}
+
+.brand-text {
+  display: grid;
+  line-height: 1.2;
+}
+
+.brand-name {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.brand-subtitle {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.brand-dark .brand-name {
+  color: #fff;
+}
+
+.brand-dark .brand-subtitle {
+  color: var(--color-sidebar-text);
+}
+
+.brand-light .brand-name {
+  color: var(--color-text);
+}
+
+.brand-light .brand-subtitle {
+  color: var(--color-text-muted);
+}

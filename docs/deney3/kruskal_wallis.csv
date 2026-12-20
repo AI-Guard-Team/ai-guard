@@ -1,0 +1,13 @@
+karsilastirma,olcut,gruplar,H,p
+1 kare/sn: aday sayısı,gecikme_ort_ms,10 aday (n=10); 25 aday (n=10); 50 aday (n=10),25.3006,0.0
+2 kare/sn: aday sayısı,gecikme_ort_ms,10 aday (n=10); 25 aday (n=10); 50 aday (n=10),25.8065,0.0
+10 aday: kare hızı,gecikme_ort_ms,1 kare/sn (n=10); 2 kare/sn (n=10),0.5714,0.4497
+25 aday: kare hızı,gecikme_ort_ms,1 kare/sn (n=10); 2 kare/sn (n=10),7.8229,0.0052
+50 aday: kare hızı,gecikme_ort_ms,1 kare/sn (n=10); 2 kare/sn (n=10),14.2857,0.0002
+altı koşul,gecikme_ort_ms,10/1 (n=10); 10/2 (n=10); 25/1 (n=10); 25/2 (n=10); 50/1 (n=10); 50/2 (n=10),54.8374,0.0
+1 kare/sn: aday sayısı,gecikme_p95_ms,10 aday (n=10); 25 aday (n=10); 50 aday (n=10),25.8065,0.0
+2 kare/sn: aday sayısı,gecikme_p95_ms,10 aday (n=10); 25 aday (n=10); 50 aday (n=10),25.3006,0.0
+10 aday: kare hızı,gecikme_p95_ms,1 kare/sn (n=10); 2 kare/sn (n=10),0.28,0.5967
+25 aday: kare hızı,gecikme_p95_ms,1 kare/sn (n=10); 2 kare/sn (n=10),4.48,0.0343
+50 aday: kare hızı,gecikme_p95_ms,1 kare/sn (n=10); 2 kare/sn (n=10),14.2857,0.0002
+altı koşul,gecikme_p95_ms,10/1 (n=10); 10/2 (n=10); 25/1 (n=10); 25/2 (n=10); 50/1 (n=10); 50/2 (n=10),53.5443,0.0

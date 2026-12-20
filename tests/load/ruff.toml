@@ -1,0 +1,2 @@
+# Deney 3 betikleri; kurallar ruff varsayılanı (vision ile aynı), satır uzunluğu API ve web koduyla aynı.
+line-length = 120

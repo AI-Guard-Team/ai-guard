@@ -7,6 +7,10 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+# Y6 (OWASP A08): iş akışının GitHub belirteci yalnızca okuyabilsin; kontroller repoya yazmıyor.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -89,6 +93,7 @@ jobs:
         working-directory: vision
         run: |
           pip install -r requirements.txt
+          pip install -r requirements-deney.txt
           pip install ruff pytest
       - name: Lint (ruff)
         if: steps.check.outputs.exists == 'true'
@@ -104,9 +109,23 @@ jobs:
           # 5 = hiç test bulunamadı; iskelet aşamasında hata sayma
           if [ $code -eq 5 ]; then echo "Henüz test yok."; exit 0; fi
           exit $code
+      # Deney 3 (A6) betikleri: vision testlerinden sonra, aynı Python 3.11 ile. Ayrı iş açılmadı; dal kural setindeki
+      # zorunlu kontrol adları değişmesin.
+      - name: Deney 3 betikleri - bağımlılıklar
+        if: hashFiles('tests/load/requirements.txt') != ''
+        working-directory: tests/load
+        run: pip install -r requirements.txt
+      - name: Deney 3 betikleri - lint ve test
+        if: hashFiles('tests/load/requirements.txt') != ''
+        working-directory: tests/load
+        run: |
+          ruff check .
+          pytest -q
 
   # ---------- React web ----------
   web:
+    # Ad değişmemeli: dal kural setinde (main-dev-koruma) zorunlu kontrol bu adla kayıtlı.
+    # İş artık lint ve testleri de çalıştırıyor.
     name: web (build)
     runs-on: ubuntu-latest
     steps:
@@ -123,17 +142,97 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.check.outputs.exists == 'true'
         with:
-          node-version: '20'
+          # jsdom 31 ve vitest 5 Node 22.22+ / 24+ istiyor; 20'de testler hiç başlamıyor.
+          node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Kurulum
         if: steps.check.outputs.exists == 'true'
         working-directory: web
         run: npm ci
+      - name: Lint
+        if: steps.check.outputs.exists == 'true'
+        working-directory: web
+        run: npm run lint
+      - name: Test (vitest)
+        if: steps.check.outputs.exists == 'true'
+        working-directory: web
+        run: npm test
       - name: Build
         if: steps.check.outputs.exists == 'true'
         working-directory: web
         run: npm run build
+
+  # ---------- Docker Compose (E1b) ----------
+  compose:
+    name: compose (docker compose up + health)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # README'deki tek komutla aynı: örnek değerlerle çalıştır.
+      COMPOSE: docker compose --env-file .env.example
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compose kural testleri
+        run: |
+          pip install pytest
+          python -m pytest tests/compose -q
+      - name: Servisleri başlat
+        # api, migrate tamamlanmadan ve postgres/vision sağlıklı olmadan başlamaz;
+        # biri başarısız olursa bu adım hata verir.
+        run: $COMPOSE up -d --build
+      - name: api sağlık ucu
+        run: |
+          # API'nin açılması birkaç saniye sürebilir; 60 sn boyunca dene.
+          for i in $(seq 1 30); do
+            body=$(curl -fsS http://localhost:8080/health || true)
+            if [ "$body" = "Healthy" ]; then echo "api /health: $body"; exit 0; fi
+            sleep 2
+          done
+          echo "api /health yanıt vermedi (son yanıt: '$body')"; exit 1
+      - name: vision yalnızca iç ağda
+        run: |
+          # Dışarıdan erişilememeli.
+          if curl -fsS --max-time 3 http://localhost:8000/health; then
+            echo "HATA: vision bilgisayardan erişilebilir durumda"; exit 1
+          fi
+          # api ile aynı iç ağdan erişilebilmeli.
+          $COMPOSE run --rm --no-deps vision \
+            python -c "import urllib.request; print(urllib.request.urlopen('http://vision:8000/health', timeout=3).read().decode())"
+      - name: web ayakta ve /api'yi iletiyor
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://localhost:5173/; then break; fi
+            sleep 2
+          done
+          curl -fsS -o /dev/null http://localhost:5173/ || { echo "web yanıt vermedi"; exit 1; }
+          # /api isteği nginx'ten api'ye gitmeli. Giriş isteyen bir uca girişsiz istek atılıyor: api'den
+          # 401 gelirse iletim çalışıyor demek (api'ye ulaşılamazsa nginx 502 döner). E2'den beri her uç
+          # varsayılan olarak giriş istediği için yanıt 405 değil 401 (K-20).
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5173/api/users)
+          echo "web -> api: $code"
+          [ "$code" = "401" ] || { echo "HATA: /api iletimi beklenen 401 yerine $code döndü"; exit 1; }
+      - name: Sağlık kontrolü olan servisler "healthy"
+        run: |
+          # Sayfanın yanıt vermesi yetmiyor; container'ın kendi sağlık kontrolü de geçmeli.
+          for svc in web vision postgres; do
+            for i in $(seq 1 30); do
+              status=$(docker inspect --format '{{.State.Health.Status}}' "$($COMPOSE ps -q $svc)")
+              [ "$status" = "healthy" ] && break
+              sleep 2
+            done
+            echo "$svc: $status"
+            [ "$status" = "healthy" ] || { echo "HATA: $svc sağlıklı değil"; exit 1; }
+          done
+      - name: Loglar (hata olursa)
+        if: failure()
+        run: $COMPOSE logs --no-color
+      - name: Kapat
+        if: always()
+        run: $COMPOSE down -v
 
   # ---------- .NET agent ----------
   agent:
@@ -163,3 +262,28 @@ jobs:
         if: steps.check.outputs.exists == 'true'
         working-directory: agent
         run: dotnet test -c Release --no-build --verbosity normal
+      # macOS ajanı (Y7a) Intel ve Apple Silicon için derlenebiliyor mu. Çalıştırma ve eşleştirme denemesi Mac'te yapılıyor;
+      # burada çekirdeğe Windows'a özgü bir şey girip macOS derlemesini bozmasın diye kontrol ediliyor.
+      - name: macOS derlemesi
+        if: steps.check.outputs.exists == 'true'
+        working-directory: agent
+        shell: bash
+        run: |
+          for rid in osx-arm64 osx-x64; do
+            dotnet publish src/AIGuard.Agent.MacOS -c Release -r "$rid" --self-contained true -o "dist/macos-$rid"
+            test -f "dist/macos-$rid/aiguard-agent"
+          done
+      # Y4: tek dosyalık kurulum paketi üretilebiliyor mu (örnek adreslerle; gerçek paket kurum adresleriyle üretilir).
+      - name: Kurulum paketi
+        if: steps.check.outputs.exists == 'true'
+        shell: pwsh
+        run: |
+          ./agent/scripts/publish-windows.ps1 -ApiBaseUrl https://api.sinav.ornek.edu.tr -AllowedOrigins https://sinav.ornek.edu.tr -Output agent/dist/windows
+          $files = Get-ChildItem agent/dist/windows
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'aiguard-agent.exe') { throw "Paket tek dosya değil: $($files.Name -join ', ')" }
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.exists == 'true'
+        with:
+          name: aiguard-agent-windows-ornek
+          path: agent/dist/windows/aiguard-agent.exe
+          retention-days: 7

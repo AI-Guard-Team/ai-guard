@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Deney 2 analizi (D7, K-61): ölçümleri gerçek CameraMonitor kurallarından geçirir. Veritabanı yok. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AIGuard.Application\AIGuard.Application.csproj" />
+  </ItemGroup>
+
+</Project>

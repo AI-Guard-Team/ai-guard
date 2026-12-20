@@ -1,0 +1,205 @@
+# AI-Guard — tüm sistemi birlikte çalıştırma (E1b)
+#
+# Kullanım (repo kökünde):
+#   docker compose --env-file .env.example up -d --build    # örnek değerlerle tek komut
+#   cp .env.example .env && docker compose up -d --build    # kendi değerlerinle
+# Podman Desktop: aynı dosya "podman compose up -d --build" ile çalışır.
+#
+# Servisler: web (5173), api (8080), vision (yalnızca iç ağ), postgres (5432) ve tek seferlik migrate.
+# Docker yalnızca birlikte çalıştırma ve entegrasyon (E5a/E5b) için. Günlük geliştirme
+# Docker'sız yapılabiliyor (bkz. README "Yerel kurulum").
+
+name: aiguard
+
+services:
+  postgres:
+    # Docker'sız yerel kurulumla aynı ana sürüm (README: PostgreSQL 16).
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      # ":?" -> değişken yoksa compose anlaşılır bir hatayla durur; boş şifreyle DB açılmaz.
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER tanımlı değil (.env veya --env-file .env.example)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlı değil}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB tanımlı değil}
+    ports:
+      # Bilgisayardaki pgAdmin/psql ile bağlanabilmek için açılıyor; yalnızca bu bilgisayardan (Y6, OWASP A05):
+      # aynı ağdaki biri veritabanına doğrudan bağlanamasın.
+      # Yerelde ayrıca PostgreSQL kuruluysa 5432 çakışır; .env'de POSTGRES_PORT=5433 yap.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # Kalıcı volume: "docker compose down" veriyi silmez, yalnızca "down -v" siler.
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # migrate ve api, postgres bağlantı kabul etmeye başlamadan başlamasın diye.
+      # "$$" -> değişkeni compose değil container içindeki kabuk çözsün.
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - backend
+
+  # Tek seferlik adım: EF Core göçlerini uygular ve çıkar (MIMARI-KARARLAR K-07 / S-4).
+  # API açılışta göç uygulamadığı için bu adım olmadan tablolar oluşmaz.
+  migrate:
+    build:
+      context: ./api
+      target: migrate
+    environment:
+      # Container'lar arasında host adı servis adıdır (postgres), localhost değil.
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - backend
+
+  # Tek seferlik adım: API'nin bağlanacağı yetkisi kısıtlı kullanıcı (GAB 3.3.2 en az ayrıcalık, S-7, K-50).
+  # Göçlerden sonra tabloların sahibiyle docs/sql/uygulama-kullanicisi.sql'i çalıştırır: aiguard_app yalnızca
+  # veri okuyup yazabilir, tablo oluşturamaz/silemez, denetim kaydını güncelleyemez. Betik her açılışta yeniden
+  # çalışabilir (kullanıcı varsa şifresini günceller). Şifre betiğe ve çıktıya yazılmaz.
+  db-user:
+    image: postgres:16
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlı değil}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER tanımlı değil}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB tanımlı değil}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD tanımlı değil}
+    volumes:
+      - ./docs/sql:/sql:ro
+    # "$$" -> değişkeni compose değil container içindeki kabuk çözsün.
+    command: ["sh", "-c", "psql -h postgres -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -q -v app_password=\"$${APP_DB_PASSWORD}\" -f /sql/uygulama-kullanicisi.sql"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    networks:
+      - backend
+
+  vision:
+    build:
+      context: ./vision
+    restart: unless-stopped
+    environment:
+      VISION_SERVICE_KEY: ${VISION_SERVICE_KEY:?VISION_SERVICE_KEY tanımlı değil}
+      # uvicorn işçi sayısı; her işçi modelleri ayrı yükler (~600 MB). 2 işçi 25 adaya kadar yetiyor;
+      # H3'ün 50 adaylık senaryosunda .env'de 4 (docs/benchmark-D1.md, K-28).
+      VISION_WORKERS: ${VISION_WORKERS:-2}
+      # onnxruntime iş parçacığı sayısı; 1 ile oturumlar birbiriyle çekişmiyor (docs/benchmark-D1.md).
+      VISION_ORT_THREADS: ${VISION_ORT_THREADS:-1}
+    # Bilerek "ports" YOK: vision bilgisayara/dış ağa açılmaz. "expose" yalnızca
+    # aynı ağdaki container'lara (api) bilgi amaçlı port bildirir.
+    expose:
+      - "8000"
+    healthcheck:
+      # İmajda curl yok; Python zaten var.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      # Yalnızca iç ağda: postgres'e ve internete erişemez, ona yalnızca api erişir.
+      - vision-internal
+
+  api:
+    build:
+      context: ./api
+      target: api
+    restart: unless-stopped
+    environment:
+      # Development: örnek kullanıcılar ve sınav yüklensin (entegrasyon günleri için, K-06).
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      # .env.example'daki ConnectionStrings__Default localhost'u gösterir (Docker'sız kurulum);
+      # container içinde postgres servis adına gitmesi gerektiği için burada yeniden kuruluyor.
+      # Tabloların sahibi değil, db-user adımının açtığı yetkisi kısıtlı kullanıcı (S-7, K-50).
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=aiguard_app;Password=${APP_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET tanımlı değil}
+      VISION_SERVICE_KEY: ${VISION_SERVICE_KEY:?VISION_SERVICE_KEY tanımlı değil}
+      # Aynı nedenle: localhost:8000 değil, iç ağdaki vision servisi.
+      VISION_SERVICE_URL: http://vision:8000
+      EVIDENCE_ENCRYPTION_KEY: ${EVIDENCE_ENCRYPTION_KEY:?EVIDENCE_ENCRYPTION_KEY tanımlı değil}
+      # DevDataSeeder en az 12 karakter istiyor; boş verilirse açılışta hata verir.
+      Seed__DefaultPassword: ${Seed__DefaultPassword:?Seed__DefaultPassword tanımlı değil (en az 12 karakter)}
+      # Deney 3 (A6) sanal adayları; 0 ise açılmaz (K-55).
+      Seed__LoadTestCandidates: ${Seed__LoadTestCandidates:-0}
+      # X-Forwarded-For yalnızca web (nginx) container'ından kabul edilsin (K-16). Başka biri başlığı
+      # yazsa da yok sayılır; aday IP değişimini gizleyemez.
+      ForwardedHeaders__KnownNetworks__0: 172.30.47.10/32
+      # E-posta (K-49): SMTP_HOST boşsa gönderim yok, bağlantı loga yazılır.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURITY: ${SMTP_SECURITY:-StartTls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      Web__BaseUrl: ${Web__BaseUrl:-http://localhost:5173}
+      # Y6 (K-60): kimlik doğrulama uçlarının IP başına sınırı. Deney 3'te Locust tek bilgisayardan giriş yaptığı için
+      # .env'de yükseltiliyor (tests/load/README.md).
+      RateLimiting__AuthPerMinute: ${RateLimiting__AuthPerMinute:-30}
+      # Günlük saklama görevi (A5, K-32). Deney 3'te (A6) ölçüm ve analiz bitene kadar false: koşular güne
+      # yayılırsa ilk koşuların olayları 1 gün sonra silinmesin (tests/load/README.md).
+      Retention__Enabled: ${Retention__Enabled:-true}
+    volumes:
+      # Varsayılan yapılandırma dosyaları (GAB 3.3.7). İmajda zaten var; buradan bağlanınca pilot oturumda
+      # ağırlıklar (S-10) imajı yeniden derlemeden değiştirilebiliyor: düzenle + "docker compose restart api".
+      - ./api/src/AIGuard.Api/riskconfig.json:/app/riskconfig.json:ro
+      # Bilinen VPN/veri merkezi IP blokları (Y4, FR-23); aynı şekilde yeniden derlemeden değiştirilebiliyor.
+      - ./api/src/AIGuard.Api/vpn-ip-blocks.json:/app/vpn-ip-blocks.json:ro
+      # Şifreli kanıt kareleri (A3). Volume olmasa container yeniden oluşturulunca kareler kaybolur.
+      - evidence:/app/data/evidence
+    ports:
+      # Y6 (OWASP A05): varsayılan olarak yalnızca bu bilgisayardan; dışarıdan istek nginx'ten (web, 5173) gelsin,
+      # güvenlik başlıkları ve gerçek istemci IP'si orada. Sanal makine denemesinde konuk ajanı API'ye ana
+      # bilgisayarın ağ adresinden gidecekse .env'de API_BIND=0.0.0.0 (Y5, Y7b).
+      - "${API_BIND:-127.0.0.1}:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Göçler bitmeden API açılırsa tablolar yok ve örnek veri yüklenmez.
+      migrate:
+        condition: service_completed_successfully
+      # API'nin kullanıcısı göçlerden sonra açılıyor; o olmadan API bağlanamaz.
+      db-user:
+        condition: service_completed_successfully
+      vision:
+        condition: service_healthy
+    networks:
+      - backend          # postgres'e erişim + 8080'in dışarı açılması
+      - vision-internal  # vision'a erişim
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    ports:
+      # Vite'in geliştirme portuyla aynı; ajanın AllowedOrigins varsayılanı (http://localhost:5173) da bu.
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      # nginx imajında curl yok, wget var. "localhost" değil 127.0.0.1: container içinde localhost
+      # önce IPv6'ya (::1) çözülüyor, nginx ise yalnızca IPv4 dinliyor; kontrol hep başarısız oluyordu.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      backend:
+        # Sabit adres: API, X-Forwarded-For'u yalnızca bu adresten kabul ediyor.
+        ipv4_address: 172.30.47.10
+
+networks:
+  backend:
+    ipam:
+      config:
+        # web'e sabit adres verebilmek için ağın aralığı sabit.
+        - subnet: 172.30.47.0/24
+  vision-internal:
+    # internal: true -> bu ağdan dışarı çıkış ve port yayınlama yok.
+    internal: true
+
+volumes:
+  pgdata: {}
+  evidence: {}

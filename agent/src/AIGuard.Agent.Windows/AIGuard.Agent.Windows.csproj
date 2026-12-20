@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Windows 10/11 ajanı. Ortak çekirdeği başlatıyor ve Windows'a özgü cihaz incelemesini
+       (WMI, kayıt defteri, süreç listesi, uzak masaüstü oturumu) ekliyor (Y3). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <AssemblyName>aiguard-agent</AssemblyName>
+    <RootNamespace>AIGuard.Agent.Windows</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Win32_ComputerSystem ve Win32_BIOS sorguları; yönetici izni gerektirmiyor. -->
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AIGuard.Agent.Core\AIGuard.Agent.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Yasaklı yazılım listesi ajanın yanına kopyalanıyor; değiştirmek için yeniden derleme gerekmiyor. -->
+    <Content Update="forbidden-apps.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AIGuard.Agent.Windows.Tests" />
+  </ItemGroup>
+
+  <!-- Tek dosyalık kurulum paketi (Y4): agent/scripts/publish-windows.ps1 bu ayarlarla yayımlıyor.
+       Ayar dosyaları exe'nin içine gömülüyor ve ilk açılışta exe'nin yanındaki geçici klasöre çıkarılıyor;
+       aday yalnızca tek bir dosya indiriyor. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Web SDK'nın IIS ve statik dosya çıktıları ajanda kullanılmıyor. -->
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+
+  <!-- Web SDK appsettings.json'ı varsayılan olarak tek dosyanın dışında bırakıyor; ajanda içeride olmalı. -->
+  <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <Content Update="appsettings.json" ExcludeFromSingleFile="false" />
+    <Content Update="forbidden-apps.json" ExcludeFromSingleFile="false" />
+  </ItemGroup>
+
+  <!-- Kurum ayarları (sunucu adresi, sınav sitesi): betik deployment.json yazıp yolunu bu özellikle veriyor. -->
+  <ItemGroup Condition="'$(DeploymentSettingsFile)' != ''">
+    <None Include="$(DeploymentSettingsFile)" Link="deployment.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="false" />
+  </ItemGroup>
+
+</Project>

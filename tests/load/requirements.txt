@@ -1,0 +1,15 @@
+# Deney 3 (A6) betikleri. Sürümler sabit: Locust makinesi, sunucu ve CI aynı paketlerle çalışsın.
+locust==2.47.0
+# Videodan kare ve ses parçası (vision ile aynı sürüm; FFmpeg ve libopus wheel'in içinde).
+av==18.1.1
+pillow==13.0.0
+numpy==2.4.6
+# Analiz: Kruskal–Wallis ve grafikler.
+scipy==1.17.1
+matplotlib==3.11.2
+# Olayların kayıt anı veritabanından okunuyor (yalnızca okuma).
+psycopg[binary]==3.3.9
+# Docker'sız sunucuda işlemci ve bellek ölçümü.
+psutil==7.2.2
+pytest==9.2.0
+ruff==0.17.6

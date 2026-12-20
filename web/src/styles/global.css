@@ -1,0 +1,10 @@
+/*
+ * Stil girişi. Sıra önemli: önce değişkenler, sonra temel kurallar.
+ * Her bileşenin kendi stili bileşenin yanındaki .css dosyasında (ör. components/Button.css).
+ */
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-ext-500.css';
+@import './theme.css';
+@import './base.css';
+@import './patterns.css';

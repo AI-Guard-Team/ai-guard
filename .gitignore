@@ -18,21 +18,30 @@ secrets.json
 /vision/datasets/
 /vision/recordings/
 /vision/evidence/
+# Model dosyaları (scripts/download_models.py ve export_models.py üretir) ve ONNX üretme ortamı
+/vision/models/
+/vision/.venv-export/
 **/enroll_photos/
 *.mp4
 *.avi
 *.mov
 *.mkv
+/vision/tests/_data/
 *.wav
 *.mp3
 *.webm
 *.onnx
 *.pt
 *.pth
+*.task
 *.h5
 *.tflite
 *.caffemodel
 *.weights
+# Deney 2 (D3) kayıt çıktıları ve etiketleri (P07_senaryolu_A.mkv, _zaman.csv, _meta.json, _etiket.csv) ve VeraCrypt
+# kapları. Kayıt aracı repo içine yazmayı zaten reddediyor; elle kopyalanırsa da girmesin.
+P[0-9][0-9]_*
+*.hc
 
 # ===== .NET =====
 bin/
@@ -82,3 +91,7 @@ desktop.ini
 # ===== Loglar =====
 logs/
 *.log
+
+# Deney 3 (A6) sonuçları: oturum kimlikleri ve ölçümler; özet tablolar rapora elle aktarılıyor
+/tests/load/sonuclar/
+/tests/load/sonuclar-*/

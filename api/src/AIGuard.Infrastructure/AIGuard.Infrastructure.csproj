@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\AIGuard.Domain\AIGuard.Domain.csproj" />
+    <ProjectReference Include="..\AIGuard.Application\AIGuard.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- PasswordHasher ve yapılandırma için. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
+    <PackageReference Include="EFCore.NamingConventions" Version="8.0.3" />
+    <PackageReference Include="MailKit" Version="4.18.2" />
+    <!-- K-62: MailKit → MimeKit → System.Security.Cryptography.Pkcs üzerinden gelen 10.0.13'te DoS açığı
+         (CVE-2026-128145, GHSA-jhxf-6qff-p2jg). Düzeltilmiş sürüm doğrudan sabitleniyor; MailKit güncellenince kaldırılabilir. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="7.1.2" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
+    <PackageReference Include="QuestPDF" Version="2025.7.4" />
+  </ItemGroup>
+
+</Project>

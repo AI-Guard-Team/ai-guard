@@ -1,0 +1,20 @@
+/* Mühür ortadayken giriş ekranını kapatır; uçuşla birlikte açılır. */
+.logo-flight-veil {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  background: var(--color-bg);
+  pointer-events: auto;
+}
+
+.logo-flight {
+  position: fixed;
+  z-index: 80;
+  left: 50%;
+  top: 46%;
+  width: min(15rem, 46vw);
+  height: min(15rem, 46vw);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 28px 70px -20px rgb(0 0 0 / 45%);
+}
