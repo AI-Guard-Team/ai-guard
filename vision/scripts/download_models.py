@@ -15,7 +15,7 @@ Yalnızca standart kütüphane kullanılır; servisin ortamında ek paket gerekm
     python scripts/download_models.py --test-audio
 
 Gerçek modelle ses testleri (tests/test_audio_real.py, D5) için Silero VAD deposunun kendi test kaydını
-tests/_data/'ya indirir ve sha256'sını doğrular; model dosyalarına dokunmaz. Ses kaydı repoya eklenmez (CLAUDE.md).
+tests/_data/'ya indirir ve sha256'sını doğrular; model dosyalarına dokunmaz. Ses kaydı repoya eklenmez (CONTRIBUTING.md).
 """
 
 from __future__ import annotations

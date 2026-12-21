@@ -18,7 +18,7 @@ Bu belge, ana arka uç (`api`, .NET) ile görüntü/ses servisi (`vision`, FastA
 | Konu | Karar |
 |---|---|
 | Adres | `http://vision:8000` (Docker Compose iç ağı). Dışarıya port açılmaz; yalnızca `api` çağırır. |
-| Kimlik doğrulama | `/internal/*` isteklerinde `X-Service-Key: <VISION_SERVICE_KEY>` başlığı (CLAUDE.md, `.env.example`). Eksik veya yanlışsa `401`. Anahtar tanımlı değilse servis açılmaz. |
+| Kimlik doğrulama | `/internal/*` isteklerinde `X-Service-Key: <VISION_SERVICE_KEY>` başlığı (`.env.example`). Eksik veya yanlışsa `401`. Anahtar tanımlı değilse servis açılmaz. |
 | Gövde | `Content-Type: application/json`, UTF-8. |
 | Görüntü | **Base64 kodlu** görüntü (`data:` öneki olmadan). Kamera kareleri JPEG; kayıt fotoğrafı JPEG, PNG veya WebP olabilir (S2). Biçim dosyanın ilk baytlarından anlaşılır; her iki uçta da üç biçim kabul edilir. EXIF yönü uygulanır (yan kaydedilmiş telefon fotoğrafı dik okunur). |
 | Boyut sınırları | api'deki sınırlarla aynı (`ImageFile`): fotoğraf 5 MiB, kare 1 MiB. Base64 karşılıkları şemada üst sınırdır: `image` en fazla 6 990 508, her `frames` öğesi en fazla 1 398 104 karakter; aşan istek `VALIDATION_ERROR`. Çözülmüş görüntünün uzun kenarı en fazla **6000 piksel**; kenar başlıktan, çözmeden önce okunur, aşan görüntü `INVALID_IMAGE`. Ses parçası 256 KiB (api'deki `SessionMediaService.MaxAudioBytes`); `chunk` en fazla 349 528 karakter, aşan istek `VALIDATION_ERROR`. Çözülmüş ses en fazla 10 sn; aşan ses `INVALID_AUDIO`. |

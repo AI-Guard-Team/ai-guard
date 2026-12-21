@@ -3,7 +3,7 @@ import { defineMessages, live } from '../i18n/messages'
 
 export type ExamType = 'GeneralAptitude' | 'EnglishProficiency'
 
-/** Ortak adlar (CLAUDE.md); sunucudaki SessionState ile aynı yazım. */
+/** Ortak adlar (CONTRIBUTING.md); sunucudaki SessionState ile aynı yazım. */
 export type SessionState =
   | 'ConsentPending'
   | 'AgentPairing'
