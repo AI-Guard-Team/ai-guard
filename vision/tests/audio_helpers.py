@@ -1,4 +1,4 @@
-"""D5 testleri için bellekte ses üretimi. Repoya ses dosyası girmez (CLAUDE.md); her şey burada üretilir ya da
+"""D5 testleri için bellekte ses üretimi. Repoya ses dosyası girmez (CONTRIBUTING.md); her şey burada üretilir ya da
 `scripts/download_models.py --test-audio` ile indirilen Silero test kaydından kesilir.
 
 - wav_bytes: standart kütüphanedeki `wave` ile PCM WAV (8/16/24/32 bit tam sayı); float_wav_bytes: IEEE float WAV.

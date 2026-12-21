@@ -30,7 +30,7 @@ Kararı makine vermez: her olay gerekçesi, kanıtı ve skora katkısıyla göst
 
 ## Capabilities and Constraints
 
-- Ortak adlar (oturum durumları, olay türleri, roller, uçlar) `CLAUDE.md` ve `docs/MIMARI-KARARLAR.md`'de; değiştirilmez.
+- Ortak adlar (oturum durumları, olay türleri, roller, uçlar) `CONTRIBUTING.md` ve `docs/MIMARI-KARARLAR.md`'de; değiştirilmez.
 - Ekranda sunucuda karşılığı olmayan bilgi, sahte istatistik ya da uydurma iddia gösterilmez (K-34, K-38).
 - Kartta olmayan özellik eklenmez; gerekirse önce sorulur.
 - CSP: yalnızca kendi kaynakları; yazı tipleri pakette, CDN yok.

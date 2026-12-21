@@ -1533,7 +1533,7 @@ Görüntü servisinin `/internal/analyze/audio` ucu (`docs/contracts.md` 6. böl
 | `vad_threshold: 0.5`, `min_speech_sec: 0.25` | Silero'nun `get_speech_timestamps` varsayılanları (`threshold=0.5`, `min_speech_duration_ms=250`). Histerezis (`threshold − 0,15`) kullanılmıyor; sözleşmedeki eşitliği bozardı. Kart bu ayara `speech_threshold` diyor; sözleşmedeki ve config'deki ad korundu |
 | Silero durumu her istekte sıfırlanıyor | Vision durumsuz (S-20); parçalar farklı işçilere gidebiliyor |
 
-**Kabul ölçümü.** Konuşma örneği Silero VAD deposunun kendi test kaydı (`tests/data/test.wav`, MIT, 60 sn, 16 kHz mono); repoya girmiyor, `scripts/download_models.py --test-audio` sha256 ile indiriyor (CLAUDE.md). Kayıt 1 sn'lik parçalara bölünüp uca WAV ve tarayıcıdaki gibi WebM/Opus (32 kbps) olarak gönderildi. Etiketler kaydın tamamı Silero'dan durum taşınarak tek akış hâlinde geçirilerek belirlendi.
+**Kabul ölçümü.** Konuşma örneği Silero VAD deposunun kendi test kaydı (`tests/data/test.wav`, MIT, 60 sn, 16 kHz mono); repoya girmiyor, `scripts/download_models.py --test-audio` sha256 ile indiriyor (CONTRIBUTING.md). Kayıt 1 sn'lik parçalara bölünüp uca WAV ve tarayıcıdaki gibi WebM/Opus (32 kbps) olarak gönderildi. Etiketler kaydın tamamı Silero'dan durum taşınarak tek akış hâlinde geçirilerek belirlendi.
 - Konuşma parçaları: WAV 53/53, WebM 53/53. Kayıttaki oda sesi (4 sn, −48…−57 dB): 0/4 yanlış alarm. WAV ve WebM 60 parçanın hepsinde aynı kararı verdi.
 - Kodda üretilen sessizlik ve gürültüler (dijital sessizlik; beyaz, pembe, kahverengi gürültü −60…−30 dBFS; 50 Hz uğultu; tıklama; klavye) ve 200 rastgele tohumlu parça: yanlış alarm yok, en yüksek `prob` 0,012.
 - İşlem süresi: ortalama ~11 ms, p95 ≤ 13 ms (i5-12450H, pilde, `VISION_ORT_THREADS=1`).

@@ -5,7 +5,7 @@
     python scripts/download_models.py --test-audio   # tests/_data/silero_test.wav (Silero deposu, MIT)
     pytest -q tests/test_audio_real.py
 
-Konuşma örneği Silero VAD deposunun kendi 60 sn'lik test kaydı; ses repoya eklenmez (CLAUDE.md). Kayıt 1 sn'lik
+Konuşma örneği Silero VAD deposunun kendi 60 sn'lik test kaydı; ses repoya eklenmez (CONTRIBUTING.md). Kayıt 1 sn'lik
 parçalara bölünüp tarayıcının gönderdiği gibi WAV ve WebM/Opus olarak uca gönderilir.
 
 Etiketler: kaydın tamamı Silero'dan tek akış olarak (durum pencereden pencereye taşınarak, tam bağlamla) geçirilir.

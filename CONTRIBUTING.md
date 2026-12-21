@@ -74,8 +74,24 @@ chore(E1a): GitHub Actions iş akışı eklendi
 
 Uç (endpoint), olay türü ve oturum durumu adları Trello kartlarında tanımlıdır ve herkes için ortaktır. AI aracı farklı ad önerirse karttaki ad kullanılır; değişiklik gerekirse önce ekibe sorulur.
 
+Aşağıdaki adlar değiştirilmez:
+
+- **Oturum durumları (`SessionState`):** ConsentPending, AgentPairing, IdentityVerification, InProgress, PermissionPending, Disconnected, Completed, Cancelled, Decided
+- **Olay türleri (`EventType`):** FACE_MISSING, MULTIPLE_FACES, GAZE_AWAY, PHONE, IDENTITY_MISMATCH, VERIFICATION_FAILED, SPEECH, TAB_BLUR, FULLSCREEN_EXIT, COPY_PASTE, RIGHT_CLICK, PERMISSION_REVOKED, VM_DETECTED, HYPERVISOR_INFO, FORBIDDEN_APP, VPN_PROXY, IP_CHANGE, AGENT_SIGNAL_LOST, AGENT_SIGNAL_INVALID, CONNECTION_LOST, MONITORING_GAP
+- **Roller:** Admin, Reviewer, Candidate
+- **Vision uçları:** `/internal/face/enroll`, `/internal/face/verify`, `/internal/analyze/frame`, `/internal/analyze/audio`
+- **Kimlik doğrulama uçları ve gövdeleri:** `docs/MIMARI-KARARLAR.md` K-20
+
+## Kod kuralları
+
+- Her değişiklikle birlikte test yazılır; CI her PR'da build + test çalıştırır.
+- Testlerde Testcontainers kullanılmaz; testler yerel veya CI PostgreSQL'ine bağlanır (K-09).
+- **API'de her uç varsayılan olarak giriş ister** (K-20). Uca rol verilir (`[Authorize(Roles = nameof(UserRole.Admin))]`); herkese açık uç gerekiyorsa `[AllowAnonymous]` yazılır ve gerekçesi belirtilir. Aday oturum uçları `SessionAccessService.IsCandidateOfAsync` ile sahiplik kontrolü yapar.
+- **Oturum durumu yalnızca `session.TransitionTo(...)` ile değişir** (K-24); `State`'e doğrudan atama yapılmaz. Sınavı başlatmak ve kesintiden dönmek için `SessionService.BeginExamAsync` / `ResumeAfterReconnectAsync` kullanılır.
+- Kartta yazmayan bir özellik kendiliğinden eklenmez; gerekiyorsa önce ekibe sorulur.
+
 ## Gizli bilgi ve veri
 
-- `.env` dosyası, anahtarlar ve parolalar **asla** commit edilmez. Yalnızca `.env.example` örnek değerlerle güncellenir.
-- Veri setleri, gönüllü kayıtları ve yüz fotoğrafları repoya eklenmez (kökteki ve vision altındaki `data/`, `datasets/`, `recordings/` klasörleri yok sayılır).
+- `.env` dosyası, anahtarlar ve parolalar **asla** commit edilmez. Yalnızca `.env.example` örnek değerlerle güncellenir. Yapılandırma ortam değişkenlerinden veya user-secrets'tan okunur.
+- Veri setleri, gönüllü kayıtları, yüz fotoğrafları, ses/video kayıtları ve model ağırlıkları repoya eklenmez (kökteki ve vision altındaki `data/`, `datasets/`, `recordings/` klasörleri yok sayılır).
 - Yanlışlıkla gizli bilgi push edildiyse hemen Esma'ya haber ver; anahtar değiştirilir.
